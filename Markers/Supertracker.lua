@@ -98,6 +98,10 @@ function updatePointerFrame(questPointer)
     questPointer.timeHidden = not options.showTTA
     questPointer.QuestText:SetShown(options.showQuest)
 
+    -- "you're there" effect: new size and color, or switched to another effect / off
+    styleHereEffect(questPointer)
+    showHereEffect(questPointer)
+
     if pointer.circle then
         questPointer.texture:AddMaskTexture(questPointer.mask)
         questPointer.mask:Show()
@@ -132,6 +136,8 @@ function createPointerFrame(questID, questType)
         questPointer.texture:SetAtlas(Options.Pointers[pointerType].atlasID)
         questPointer.arrowTexture:Hide()
         questPointer.elapsed = 0
+        questPointer.here = nil
+        showHereEffect(questPointer)
         updatePointerFrame(questPointer)
         return questPointer
     end
@@ -237,6 +243,134 @@ function updateCorpseTarget()
     supertrackTargets[corpse].track = true
 end
 
+-- "You're there" (Options.HereShow): a target counts as reached within Options.HereYards, or for
+-- the tracked quest while inside its area (as for the glow). Then the arrival time says so
+-- (Common.lua), the optional effect shows (Options.HereEffect), and right at the target the
+-- pointer stops jumping around the compass: its direction is kept from the moment of arrival.
+-- Arriving counts at once; leaving only after being away for HERE_LEAVE_DELAY seconds in a row,
+-- so walking along the edge of an area or the distance limit does not switch it on and off.
+local IsInsideQuestBlob = C_Minimap and C_Minimap.IsInsideQuestBlob
+local HERE_LEAVE_DELAY = 0.5    -- seconds away before "there" ends
+local HERE_AREA_INTERVAL = 0.2  -- seconds between the quest area checks
+local RING_TEXTURE = HERE_RING_TEXTURE
+local CHECK_TEXTURE = [[Interface\RaidFrame\ReadyCheck-Ready]]
+
+-- "near" within the distance, "area" inside the tracked quest's area, else nil.
+local function hereState(questID, quest)
+    if not Options.HereShow or player.inInstance or not player.x then return end
+    -- a quest: to its place (the game's distance would be to the edge of its area, so "near" would
+    -- show before the player is in the area)
+    local frame = quest.frame
+    local distance = questID > 0 and HBD:GetWorldDistance(frame.instance, player.x, player.y, frame.x, frame.y)
+        or pointerDistance(frame)
+    if distance and distance <= Options.HereYards then return "near" end
+    if questID > 0 and IsInsideQuestBlob then
+        local now = GetTime()
+        if not quest.areaCheck or now >= quest.areaCheck then
+            quest.areaCheck = now + HERE_AREA_INTERVAL
+            quest.inArea = IsInsideQuestBlob(questID) or false
+        end
+        if quest.inArea then return "area" end
+    end
+end
+
+local function createHereEffect(frame)
+    local ring = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
+    ring:SetTexture(RING_TEXTURE)
+    ring:SetPoint("CENTER")
+    ring:Hide()
+    local pulse = ring:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local scale = pulse:CreateAnimation("Scale")
+    scale:SetScaleFrom(0.85, 0.85)
+    scale:SetScaleTo(1.15, 1.15)
+    scale:SetDuration(0.8)
+    scale:SetSmoothing("IN_OUT")
+    local alpha = pulse:CreateAnimation("Alpha")
+    alpha:SetFromAlpha(1)
+    alpha:SetToAlpha(0.4)
+    alpha:SetDuration(0.8)
+    alpha:SetSmoothing("IN_OUT")
+    frame.hereRing, frame.herePulse = ring, pulse
+
+    local check = frame:CreateTexture(nil, "OVERLAY", nil, 2)
+    check:SetTexture(CHECK_TEXTURE)
+    check:Hide()
+    frame.hereCheck = check
+end
+
+-- Size and color of the effect, after the pointer's size or the settings changed (updatePointerFrame).
+function styleHereEffect(frame)
+    if not frame.hereRing then return end
+    local width, height = frame:GetSize()
+    local size = math.max(width, height)
+    frame.hereRing:SetSize(size * 1.5, size * 1.5)
+    local c = Options.HereEffectColor
+    frame.hereRing:SetVertexColor(c.r, c.g, c.b, c.a)
+    local checkSize = size * 0.5
+    frame.hereCheck:SetSize(checkSize, checkSize)
+    frame.hereCheck:ClearAllPoints()
+    frame.hereCheck:SetPoint("CENTER", frame, "BOTTOMRIGHT", -checkSize * 0.3, checkSize * 0.3)
+end
+
+function showHereEffect(frame)
+    local kind = frame.here and Options.HereEffect or "NONE"
+    if kind ~= "NONE" and not frame.hereRing then
+        createHereEffect(frame)
+        styleHereEffect(frame)
+    end
+    if not frame.hereRing then return end
+    local ring = kind == "RING"
+    frame.hereRing:SetShown(ring)
+    if ring and not frame.herePulse:IsPlaying() then
+        frame.herePulse:Play()
+    elseif not ring then
+        frame.herePulse:Stop()
+    end
+    frame.hereCheck:SetShown(kind == "CHECK")
+end
+
+-- The "there" state from this update's check, with the delay before leaving.
+local function updateHere(quest, here)
+    if here or not quest.here or not Options.HereShow then
+        quest.hereLeaveAt = nil
+        return here
+    end
+    local now = GetTime()
+    if not quest.hereLeaveAt then
+        quest.hereLeaveAt = now + HERE_LEAVE_DELAY
+    end
+    if now < quest.hereLeaveAt then return quest.here end
+    quest.hereLeaveAt = nil
+end
+
+local function setHere(quest, here)
+    if quest.here == here then return end
+    local frame = quest.frame
+    if here == "near" then
+        quest.hereBearing = HBD:GetWorldVector(quest.instance, player.x, player.y, quest.x, quest.y)
+    else
+        quest.hereBearing = nil
+    end
+    local was = quest.here
+    quest.here = here
+    if frame then
+        frame.here = here
+        if was and not here then
+            -- on the way again: the arrival time starts afresh at the next text update
+            frame.ttaHistory, frame.ttaLastDistance = nil, nil
+            frame.elapsed = 1
+        end
+        showHereEffect(frame)
+    end
+end
+
+-- A pointer frame given back to the pool or to another target: not "there" any more.
+local function clearHere(frame)
+    frame.here = nil
+    showHereEffect(frame)
+end
+
 function setSupertrackerPointers()
     updateCorpseTarget()
     local vignetteGUID = GetSuperTrackedVignette()
@@ -301,6 +435,7 @@ function setSupertrackerPointers()
                 frame:Hide()
                 frame.minDistance = nil
                 frame.ttaLastDistance = nil
+                clearHere(frame)
                 HUD.pointers[questID] = nil
                 table.insert(pointerFramePool, frame)
             end
@@ -315,7 +450,11 @@ function setSupertrackerPointers()
             ClearAllSuperTracked()
         end
 		if not questHide and ((not Options.HideFar or (quest.instance == playerInstance)) and ((questID == trackedQuest) or (questID == mapPin and isTrackingUserWaypoint) or (questID == selectedPin and isTrackingPOI) or ((questID == tomTom or questID == corpse) and quest.track))) then
-			local angle = getPlayerFacingAngle(questID)
+            if quest.frame then setHere(quest, updateHere(quest, hereState(questID, quest))) end
+            -- right at the target the direction to it swings around: keep the one from the arrival
+            -- (not while leaving: then the pointer shows the way back again)
+            local near = quest.here == "near" and quest.hereBearing ~= nil and not quest.hereLeaveAt
+			local angle = near and bearingAngle(quest.hereBearing) or getPlayerFacingAngle(questID)
 			if quest.frame and angle then
                 if Options.Pointers[quest.frame.pointerType].enabled then
                     local visible = math.rad(Options.Degrees)/2
@@ -358,6 +497,7 @@ function setSupertrackerPointers()
                 quest.frame:Hide()
             end
         else
+            setHere(quest, nil)
             if quest.frame then
 			    quest.frame:Hide()
             end
@@ -444,6 +584,17 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     end
 
     local lx, ly, instance = HBD:GetWorldCoordinatesFromZone(x, y, HBDuiMapID)
+    -- Debug: a quest pointer that moves, and why (to find what makes it creep)
+    local old = supertrackTargets[questID]
+    if questID > 0 and Addon.db.profile.Debug and old.x and lx and old.instance == instance then
+        local moved = HBD:GetWorldDistance(instance, old.x, old.y, lx, ly)
+        if moved and moved > 0.5 then
+            Addon.DEBUG:Info(string.format("Quest pointer moved %.1f yd: quest %d, event %s, quest map %s, player map %s, map transition %s, in area %s",
+                moved, questID, tostring(pointerMoveEvent), tostring(uiMapID), tostring(playerUiMapId),
+                HBDuiMapID ~= uiMapID and "yes" or "no",
+                tostring(IsInsideQuestBlob and IsInsideQuestBlob(questID))))
+        end
+    end
     supertrackTargets[questID].x = lx
     supertrackTargets[questID].y = ly
     supertrackTargets[questID].uiMapID = uiMapID

@@ -101,6 +101,7 @@ Under the `Supertracker` submenu, you can configure visibility and behavior for 
 - `Pointers stay on HUD`: a pointer outside the field of view stays at the edge of the HUD (optionally with an out-of-HUD indicator).
 - `Hide pointers to other continents`.
 - `Use map transition for pointers`: when the target is in another zone, point to the way there suggested by the map (portal, entrance, ...).
+- `When you're there`: `Show when you're there` (on by default) marks a pointer whose target you have reached, within `Close enough` yards (5 by default) or inside the tracked quest's area. Its arrival time says `Arrived` or `In area` (both texts can be changed; the distance stays; for a quest, close means close to the quest's place), an optional `Effect on the pointer` shows (pulsing ring in a color of your choice, check mark, or none by default), and right at the target the pointer keeps its direction instead of jumping around the compass. It ends half a second after you have left. A quest pointer's distance is to the edge of the quest's area while you are outside it (like the game's own arrow) and to the quest's place in the middle inside it; `Sign before the distance inside a quest area` marks the second one: a drawn sign in the text's color (target by default, ring, crosshair, circle, diamond), a character (`~`, `»`, `·`, `±`, `°`, `@`, `*`), your own `Custom sign`, or none.
 
 *Choosing from pointer texture presets:*</br>
 ![PointerPresets](https://i.imgur.com/V1mzqaP.png)

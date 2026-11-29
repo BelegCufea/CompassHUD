@@ -6,6 +6,44 @@ setfenv(1, Addon.env)
 local pairs, ipairs, next, type, select, tostring, tonumber = pairs, ipairs, next, type, select, tostring, tonumber
 local math, string, table, wipe = math, string, table, wipe
 
+-- "You're there" (Markers/Supertracker.lua): the ring of its effect, and the signs that can stand
+-- before a quest pointer's distance inside the quest's area (Options.AreaDistanceGlyph). There the
+-- distance is to the quest's place in the middle of the area, outside it is to the edge.
+-- A sign is a texture (Media/Glyph*.tga, drawn in the text's color) or text (UTF-8 written as
+-- byte escapes, so the files stay ASCII). "CUSTOM" is Options.AreaDistanceGlyphCustom.
+HERE_RING_TEXTURE = [[Interface\Addons\]] .. ADDON_NAME .. [[\Media\HereRing]]
+local GLYPH_PATH = [[Interface\Addons\]] .. ADDON_NAME .. [[\Media\Glyph]]
+areaDistanceGlyphs = {
+    RING      = { name = "Ring", texture = GLYPH_PATH .. "Ring" },
+    TARGET    = { name = "Target", texture = GLYPH_PATH .. "Target" },
+    CROSSHAIR = { name = "Crosshair", texture = GLYPH_PATH .. "Crosshair" },
+    CIRCLE    = { name = "Circle", texture = GLYPH_PATH .. "Circle" },
+    DIAMOND   = { name = "Diamond", texture = GLYPH_PATH .. "Diamond" },
+    TILDE     = { name = "Tilde", text = "~" },
+    ARROWS    = { name = "Arrows", text = "\194\187" },     -- right-pointing double angle quotation mark
+    MIDDOT    = { name = "Middle dot", text = "\194\183" }, -- middle dot
+    PLUSMINUS = { name = "Plus-minus", text = "\194\177" }, -- plus-minus sign
+    DEGREE    = { name = "Degree", text = "\194\176" },     -- degree sign
+    AT        = { name = "At", text = "@" },
+    ASTERISK  = { name = "Asterisk", text = "*" },
+    CUSTOM    = { name = "Custom" },
+    NONE      = { name = "None" },
+}
+areaDistanceGlyphOrder = { "TARGET", "RING", "CROSSHAIR", "CIRCLE", "DIAMOND", "TILDE", "ARROWS", "MIDDOT",
+    "PLUSMINUS", "DEGREE", "AT", "ASTERISK", "CUSTOM", "NONE" }
+
+-- The sign as text for a font string, a texture in the given color (0-1); "" for none.
+function areaDistanceGlyphText(key, r, g, b)
+    local glyph = areaDistanceGlyphs[key]
+    if not glyph then return "" end
+    if glyph.texture then
+        return string.format("|T%s:0:0:0:0:64:64:0:64:0:64:%d:%d:%d|t", glyph.texture,
+            math.floor((r or 1) * 255 + 0.5), math.floor((g or 1) * 255 + 0.5), math.floor((b or 1) * 255 + 0.5))
+    end
+    if key == "CUSTOM" then return Options.AreaDistanceGlyphCustom or "" end
+    return glyph.text or ""
+end
+
 copyPointersDialogName = ADDON_NAME .. "_copyPointers"
 StaticPopupDialogs[copyPointersDialogName] = {
     text = "Do you want to proceed?",

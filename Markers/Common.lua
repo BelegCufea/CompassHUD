@@ -22,16 +22,38 @@ local GetNavigationDistance = C_Navigation.GetDistance
 -- Not used when the game leads to a waypoint on the way that the pointer does not aim at.
 -- C_Navigation.GetTargetState is no guide: it can be Invalid while the distance is right (e.g.
 -- with WaypointUI replacing the game's arrow), so only a distance of 0 counts as none.
+-- For a quest with an area the game measures to the edge of the area (how far until you are
+-- there, in the direction of the quest's place the pointer shows). Inside the area its point
+-- slides along with the player, so there the distance is to the quest's place.
+local IsInsideQuestBlob = C_Minimap and C_Minimap.IsInsideQuestBlob
+local AREA_CHECK_INTERVAL = 0.2 -- seconds; the texts are updated every frame
+
+local function questInArea(frame)
+    if not IsInsideQuestBlob then return false end
+    local now = GetTime()
+    if frame.areaQuestID ~= frame.questID or not frame.areaCheckAt or now >= frame.areaCheckAt then
+        frame.areaQuestID = frame.questID
+        frame.areaCheckAt = now + AREA_CHECK_INTERVAL
+        frame.inArea = IsInsideQuestBlob(frame.questID) or false
+    end
+    return frame.inArea
+end
+
 local function gameDistance(frame)
     if not (shownGameTarget and shownGameTarget.frame == frame) or frame.gameRoutesElsewhere then return end
+    if frame.questID and frame.questID > 0 and questInArea(frame) then return end
     local distance = GetNavigationDistance()
     if not distance or issecretvalue(distance) or distance <= 0 then return end
     return distance
 end
 
-local function pointerDistance(frame)
+-- The distance from the player to a supertracker pointer's target (also used for "you're there").
+function pointerDistance(frame)
     return gameDistance(frame) or HBD:GetWorldDistance(frame.instance, player.x, player.y, frame.x, frame.y)
 end
+
+-- The arrival time's place while the target is reached (frame.here, set by Supertracker.lua)
+local hereTextKeys = { near = "HereText", area = "HereAreaText" }
 
 local function formatTime(distance, speed)
     if not (distance and speed and speed > 0) then return "***" end
@@ -106,8 +128,19 @@ function questPointerSetTexts(frame, dt)
         -- BreakUpLargeNumbers shows a decimal below 1000 for non-integer values
         distance = math.floor(distance + 0.5)
     end
-    frame.DistanceText:SetText(BreakUpLargeNumbers(distance))
+    -- inside a quest's area the distance is to its place in the middle (gameDistance): a sign says so
+    local glyph = frame.questID and frame.questID > 0 and questInArea(frame)
+        and areaDistanceGlyphText(Options.AreaDistanceGlyph, frame.DistanceText:GetTextColor())
+    if glyph and glyph ~= "" then
+        frame.DistanceText:SetText(glyph .. " " .. BreakUpLargeNumbers(distance))
+    else
+        frame.DistanceText:SetText(BreakUpLargeNumbers(distance))
+    end
     if frame.timeHidden then return end
+    if frame.here then
+        frame.TimeText:SetText(Options[hereTextKeys[frame.here]])
+        return
+    end
     if frame.elapsed >= 1 then
         frame.elapsed = 0
         local lastDistance = frame.ttaLastDistance

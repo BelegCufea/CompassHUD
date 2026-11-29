@@ -47,6 +47,15 @@ Addon.Defaults = {
         PointerStay     = true,
         StayArrow       = true,
         StayAtlasID     = "NPE_ArrowUp",
+        -- "you're there" (Markers/Supertracker.lua hereState)
+        HereShow        = true,
+        HereYards       = 5,
+        HereEffect      = "NONE", -- NONE, RING, CHECK
+        HereEffectColor = {r = 0.4, g = 1, b = 0.5, a = 0.8},
+        HereText        = "Arrived",  -- in place of the arrival time, within HereYards
+        HereAreaText    = "In area",  -- in place of the arrival time, inside the tracked quest's area
+        AreaDistanceGlyph = "TARGET", -- areaDistanceGlyphs (Data.lua)
+        AreaDistanceGlyphCustom = "",  -- the sign for AreaDistanceGlyph = "CUSTOM"
         Line            = '',
         LineThickness   = 1,
         LinePosition    = 0,

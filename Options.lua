@@ -1439,6 +1439,89 @@ SupertrackerOptions = {
                     width = 1.5,
                     order = 66,
                 },
+                HeaderHere = { type = "header", order = 70, name = "When you're there" },
+                HereShow = {
+                    type = "toggle",
+                    name = "Show when you're there",
+                    desc = "When you are close to the target, or inside the area of the tracked quest (where the compass glows), the arrival time says \"Here\" or \"In area\" (if the arrival time is shown for that pointer; the distance stays), and the effect below shows on the pointer.\n\nRight at the target the pointer also stops jumping around the compass: it keeps the direction from when you arrived and is not held at the edge.",
+                    width = 1.5,
+                    order = 71,
+                },
+                HereYards = {
+                    type = "range",
+                    name = "Close enough (yards)",
+                    desc = "How close to the target counts as being there.",
+                    min = 3, max = 50, step = 1,
+                    width = 1.5,
+                    order = 72,
+                    disabled = function() return not Addon.db.profile.HereShow end,
+                },
+                HereEffect = {
+                    type = "select",
+                    name = "Effect on the pointer",
+                    values = { NONE = "None", RING = "Pulsing ring", CHECK = "Check mark" },
+                    sorting = { "NONE", "RING", "CHECK" },
+                    width = 1.5,
+                    order = 73,
+                    disabled = function() return not Addon.db.profile.HereShow end,
+                },
+                HereEffectColor = {
+                    type = "color",
+                    name = "Ring color",
+                    hasAlpha = true,
+                    width = 1.5,
+                    order = 74,
+                    disabled = function() return not Addon.db.profile.HereShow or Addon.db.profile.HereEffect ~= "RING" end,
+                    get = function(info)
+                        local c = Options[info[#info]]
+                        return c.r, c.g, c.b, c.a
+                    end,
+                    set = function(info, r, g, b, a)
+                        local c = Options[info[#info]]
+                        c.r, c.g, c.b, c.a = r, g, b, a
+                        Addon:UpdateHUDSettings()
+                    end,
+                },
+                HereText = {
+                    type = "input",
+                    name = "Text when close",
+                    desc = "Shown in place of the arrival time when you are close to the target.",
+                    width = 1.5,
+                    order = 75,
+                    disabled = function() return not Addon.db.profile.HereShow end,
+                },
+                HereAreaText = {
+                    type = "input",
+                    name = "Text inside a quest area",
+                    desc = "Shown in place of the arrival time while you are inside the tracked quest's area.",
+                    width = 1.5,
+                    order = 76,
+                    disabled = function() return not Addon.db.profile.HereShow end,
+                },
+                AreaDistanceGlyph = {
+                    type = "select",
+                    name = "Sign before the distance inside a quest area",
+                    desc = "Outside a quest's area the distance is to the edge of the area (like the game's own arrow). Inside it is to the quest's place in the middle of the area, and this sign stands before it, so the jump at the edge is not taken for a mistake.",
+                    values = function()
+                        local values = {}
+                        for key, glyph in pairs(areaDistanceGlyphs) do
+                            local sign = (glyph.texture or glyph.text) and areaDistanceGlyphText(key) or nil
+                            values[key] = sign and (sign .. "  " .. glyph.name) or glyph.name
+                        end
+                        return values
+                    end,
+                    sorting = areaDistanceGlyphOrder,
+                    width = 1.5,
+                    order = 77,
+                },
+                AreaDistanceGlyphCustom = {
+                    type = "input",
+                    name = "Custom sign",
+                    desc = "Any text, for example a letter or a character your font has. Shown with \"Custom\" above.",
+                    width = 1.5,
+                    order = 78,
+                    disabled = function() return Addon.db.profile.AreaDistanceGlyph ~= "CUSTOM" end,
+                },
             },
         },
         Pointers = {

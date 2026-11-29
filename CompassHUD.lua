@@ -25,6 +25,7 @@ local GetAreaPOIInfo = C_AreaPoiInfo.GetAreaPOIInfo
 local GetTaxiNodesForMap = C_TaxiMap.GetTaxiNodesForMap
 local GetVignettePosition = C_VignetteInfo.GetVignettePosition
 local GetVignetteInfo = C_VignetteInfo.GetVignetteInfo
+local IsInsideQuestBlob = C_Minimap and C_Minimap.IsInsideQuestBlob
 
 function updateHeading()
     if HUD.heading and HUD.heading.text and player.angle then
@@ -239,6 +240,8 @@ end
 
 -- The quest place the pointer shows (as the game gave it, before setSupertrackTarget converts it).
 questPlace = {}
+-- The event that is moving the quest pointer, for setSupertrackTarget's Debug output
+pointerMoveEvent = nil
 
 function resolveSuperTrackedTarget(event,...)
     -- (the TomTom pointer follows TomTom's arrow on every update: setSupertrackerPointers)
@@ -247,9 +250,32 @@ function resolveSuperTrackedTarget(event,...)
     if questID and questID > 0 then
         local uiMapID, x, y
         uiMapID, x, y, completed = lookupSuperTrackedQuest(questID)
+        completed = completed or false
         if x and y and uiMapID then
-            questPlace.questID, questPlace.uiMapID, questPlace.x, questPlace.y = questID, uiMapID, x, y
-            setSupertrackTarget(questID, x, y, uiMapID, 0, nil, completed or false)
+            -- Inside the quest's area the game's navigation point slides along with the player, and
+            -- the events are frequent there (QUEST_LOG_UPDATE, SUPER_TRACKING_PATH_UPDATED). The
+            -- pointer must not follow any of it (also not the waypoint "Use map transitions" aims
+            -- at), so inside the area it is left as it is, until the quest is complete (the turn-in)
+            -- or the player has left the area.
+            local target = supertrackTargets[questID]
+            local inside = questPlace.questID == questID and questPlace.completed == completed
+                and target and target.frame and IsInsideQuestBlob and IsInsideQuestBlob(questID)
+            if inside then
+                if not questPlace.kept then
+                    questPlace.kept = true
+                    Addon.DEBUG:Info("Quest area: pointer kept in place", questID)
+                end
+            else
+                if questPlace.kept then
+                    questPlace.kept = false
+                    Addon.DEBUG:Info("Quest area: pointer follows the game again", questID)
+                end
+                pointerMoveEvent = event
+                questPlace.questID, questPlace.uiMapID, questPlace.x, questPlace.y = questID, uiMapID, x, y
+                questPlace.completed = completed
+                setSupertrackTarget(questID, x, y, uiMapID, 0, nil, completed)
+                pointerMoveEvent = nil
+            end
         end
     else
         local superTrackingType = gameSuperTrackingType()
@@ -383,11 +409,27 @@ burst.events = {
 -- A quest with several areas on the map: the game points to the one nearest the player and switches
 -- to another as the player moves, often without an event this addon listens to (or before the new
 -- place can be read). So about once a second the tracked quest's place is read again, and the
--- pointer is moved when it changed.
+-- pointer is moved when it changed by more than `minYards` (switching to another area is a big
+-- jump; small slides of the game's place are not worth a moving pointer). Not inside the quest's
+-- area: there the place is kept (resolveSuperTrackedTarget).
 questPlaceCheck = {
     interval = 1,
     nextCheck = 0,
+    minYards = 30,
 }
+
+-- Whether the place (uiMapID, x, y) is more than minYards away from the place the pointer shows.
+local function questPlaceMoved(uiMapID, x, y)
+    if questPlace.uiMapID ~= uiMapID then return true end
+    local ax, ay, aInstance = HBD:GetWorldCoordinatesFromZone(questPlace.x, questPlace.y, uiMapID)
+    local bx, by, bInstance = HBD:GetWorldCoordinatesFromZone(x, y, uiMapID)
+    if not (ax and bx) or aInstance ~= bInstance then
+        -- no world coordinates for this map: compare on the map
+        return math.abs(questPlace.x - x) >= 1e-3 or math.abs(questPlace.y - y) >= 1e-3
+    end
+    local distance = HBD:GetWorldDistance(aInstance, ax, ay, bx, by)
+    return distance == nil or distance > questPlaceCheck.minYards
+end
 
 function followQuestPlace()
     local now = GetTime()
@@ -398,9 +440,11 @@ function followQuestPlace()
     if not (questID and questID > 0) then return end
     local uiMapID, x, y = lookupSuperTrackedQuest(questID)
     if not (uiMapID and x and y) then return end
-    if questPlace.questID == questID and questPlace.uiMapID == uiMapID
-        and math.abs(questPlace.x - x) < 1e-4 and math.abs(questPlace.y - y) < 1e-4 then
-        return
+    -- the same quest: follow only a real move, and not from inside its area. (Another quest: its
+    -- place could not be read when it was tracked, so it is set now.)
+    if questPlace.questID == questID then
+        if IsInsideQuestBlob and IsInsideQuestBlob(questID) then return end
+        if not questPlaceMoved(uiMapID, x, y) then return end
     end
     resolveSuperTrackedTarget("QUEST_PLACE_CHANGED")
 end

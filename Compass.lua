@@ -69,9 +69,13 @@ end
 -- nil when the player position, heading or the vector is not available (HBD returns nil then).
 function relativeAngle(instance, x, y)
     if not (player.angle and player.x and player.y and x and y) then return end
-    local vector = HBD:GetWorldVector(instance, player.x, player.y, x, y)
-    if not vector then return end
-    local angle = player.angle - vector
+    return bearingAngle(HBD:GetWorldVector(instance, player.x, player.y, x, y))
+end
+
+-- Signed angle (-PI..PI) between the player's facing and a world direction (HBD:GetWorldVector's angle).
+function bearingAngle(bearing)
+    if not (player.angle and bearing) then return end
+    local angle = player.angle - bearing
     if angle < 0 then angle = angle + (2 * PI) end
     if angle > PI then angle = angle - (2 * PI) end
     return angle
