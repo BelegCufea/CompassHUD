@@ -60,7 +60,8 @@ Most settings have a tooltip with more details when you hover over them.
 
 - The `General` tab contains basic global settings:
   - lock the compass in place (it can still be moved in the game's Edit Mode: drag the highlighted compass, click it to open these options), show the minimap button and the AddOns compartment entry,
-  - distances in yards or meters, and optionally as whole numbers (distances under 1000 otherwise show one decimal),
+  - distances in yards or meters, and optionally as whole numbers (distances under 1000 otherwise show one decimal). The pointer for the game's tracked target (quest, map pin, rare, waypoint) shows the game's own distance, the same as its arrow in the world, height included; where the game gives none (and for a target on another map without `Use map transitions`) it is measured by CompassHUD, as for TomTom's arrow and the minimap icons,
+  - the arrival time counts in detours: it compares how much closer you got with how far you moved over the last 45 seconds, so it gets longer on a winding road and stays the same flying straight; standing still keeps the time. `Arrival time for a straight path` brings back the old time (distance divided by your current speed),
   - update frequency, field of view, scale, width and height (in percent, or in pixels with `Size by: Pixels`), marker scale (all markers, separate from the compass size) and frame strata,
   - `Visibility State`: a macro condition deciding when the HUD is shown (default `[petbattle] hide; show`); the HUD is always hidden in instances where the game gives no player facing (dungeons, raids),
   - center the HUD horizontally or reset its position.
