@@ -43,7 +43,13 @@ Addon.Defaults = {
         BorderColor     = {r = 255/255, g = 215/255, b = 0/255, a = 1},
         Background      = 'Blizzard Tooltip',
         BackgroundColor = {r = 1, g = 1, b = 1, a = 1},
-        PinTexture      = [[Interface\MainMenuBar\UI-ExhaustionTickNormal]],
+        -- the facing marker in the middle (PinVisible above; shapes: facingMarkerShapes, Data.lua)
+        PinShape        = "TICK",
+        PinPosition     = "TOP", -- TOP, BOTTOM, BOTH (not for the line through the compass)
+        PinSize         = 1,
+        PinThickness    = 2,     -- the line shapes' width in pixels
+        PinOffset       = 0,     -- pixels outward (the line through the compass: longer at both ends)
+        PinColor        = {r = 1, g = 1, b = 1, a = 1},
         PointerStay     = true,
         StayArrow       = true,
         StayAtlasID     = "NPE_ArrowUp",

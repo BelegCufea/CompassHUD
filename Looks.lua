@@ -24,8 +24,9 @@ local pcall, math = pcall, math
 local LOOK_SETTINGS = {
     -- frame
     "Transparency", "Border", "BorderThickness", "BorderColor", "Background", "BackgroundColor",
-    -- central pin, arrow of a pointer staying at the edge, edge line
-    "PinVisible", "PinTexture", "StayArrow", "StayAtlasID",
+    -- facing marker in the middle, arrow of a pointer staying at the edge, edge line
+    "PinVisible", "PinShape", "PinPosition", "PinSize", "PinThickness", "PinOffset", "PinColor",
+    "StayArrow", "StayAtlasID",
     "Line", "LineThickness", "LinePosition", "LineColor",
     -- fade toward the edges
     "EdgeFade", "EdgeFadeStart", "EdgeFadeInner", "EdgeFadeOuter", "EdgeFadeCurve", "EdgeFadeFrame", "EdgeFadeCompass",

@@ -3,6 +3,7 @@
 ## New
 
 - **The pointer shows when you're there** (`Options → Supertracker → General → When you're there`, on by default): when you are within 5 yards of what you track, or inside the area of the tracked quest (where the compass glows), the arrival time says `Arrived` or `In area` instead of a time (both texts can be changed); the distance stays. For a quest, close means close to the quest's place, so `Arrived` does not show before you are in its area. It can also show on the pointer itself: a pulsing ring around it (in a color of your choice) or a check mark (off by default). Right at the target the pointer no longer jumps around the compass as you step past it: it keeps the direction from when you arrived. The distance that counts as there can be set (3 to 50 yards). Arriving shows at once, leaving only after you have been away for half a second, so walking along the edge of an area does not switch it on and off.
+- **Facing marker settings** (`Options → Appearance → Facing marker`): the marker in the middle of the compass, where you are facing, could only be switched on or off (as `Central HUD pin visible`). Now you can also pick its shape (the gold tick as before, an arrow, a triangle, a chevron, a diamond, a short line, or a line through the whole compass), put it on the top, the bottom or both edges, and set its color, size, line thickness and how far it sits from the edge. It is part of the looks, so it is shared with an exported look; the ready-made looks still use the gold tick.
 
 ## Changed
 

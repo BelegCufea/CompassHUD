@@ -16,6 +16,7 @@ local GetNextWaypoint = C_QuestLog.GetNextWaypoint
 local GetNextWaypointForMap = C_QuestLog.GetNextWaypointForMap
 local GetQuestAdditionalHighlights = C_QuestLog.GetQuestAdditionalHighlights
 local IsQuestComplete = C_QuestLog.IsComplete
+local GetAtlasInfo = C_Texture.GetAtlasInfo
 
 function GetQuestPOIInfo(questID)
     local completed = IsQuestComplete(questID)
@@ -297,15 +298,58 @@ function rotateCompassStrip(coord)
     end
 end
 
+-- The facing marker in the middle (shapes: facingMarkerShapes, Data.lua): one piece at the top
+-- and/or one at the bottom edge, or a line through the whole compass. Below the letters and
+-- markers (a texture of the HUD; those are child frames).
+local function placeFacingPiece(piece, shape, bottom)
+    local color = Options.PinColor
+    piece:ClearAllPoints()
+    piece:SetRotation(0)
+    if shape.line then
+        piece:SetTexture([[Interface\BUTTONS\WHITE8X8]])
+        piece:SetTexCoord(0, 1, 0, 1)
+    elseif shape.atlas and GetAtlasInfo(shape.atlas) then
+        piece:SetAtlas(shape.atlas)
+    else
+        piece:SetTexture(shape.texture or shape.fallback)
+        piece:SetTexCoord(0, 1, 0, 1)
+    end
+    piece:SetVertexColor(color.r, color.g, color.b, color.a)
+    if shape.full then
+        piece:SetWidth(Options.PinThickness)
+        piece:SetPoint("TOP", HUD, "TOP", 0, Options.PinOffset)
+        piece:SetPoint("BOTTOM", HUD, "BOTTOM", 0, -Options.PinOffset)
+        return
+    end
+    local height = textureHeight * shape.height * Options.PinSize
+    local width = shape.line and Options.PinThickness or textureHeight * shape.width * Options.PinSize
+    piece:SetSize(width, height)
+    -- outward from the edge: the shape's own overhang plus the player's adjustment
+    local y = height * shape.out + Options.PinOffset
+    if bottom then
+        piece:SetRotation(math.pi)
+        piece:SetPoint("BOTTOM", HUD, "BOTTOM", 0, -y)
+    else
+        piece:SetPoint("TOP", HUD, "TOP", 0, y)
+    end
+end
+
+local function layoutFacingMarker()
+    HUD.facingTop = HUD.facingTop or HUD:CreateTexture(nil, "ARTWORK")
+    HUD.facingBottom = HUD.facingBottom or HUD:CreateTexture(nil, "ARTWORK")
+    local shape = facingMarkerShapes[Options.PinShape] or facingMarkerShapes.TICK
+    local where = Options.PinPosition
+    local top = Options.PinVisible and (shape.full or where ~= "BOTTOM")
+    local bottom = Options.PinVisible and not shape.full and where ~= "TOP"
+    if top then placeFacingPiece(HUD.facingTop, shape, false) end
+    if bottom then placeFacingPiece(HUD.facingBottom, shape, true) end
+    HUD.facingTop:SetShown(top)
+    HUD.facingBottom:SetShown(bottom)
+end
+
 function updateCompassHUD()
     local scale = Options.Scale * Options.VerticalScale
-    -- middle HUD pointer texture
-    HUD.pin = HUD.pin or HUD:CreateTexture(nil, "ARTWORK")
-    HUD.pin:SetTexture(Options.PinTexture)
-    HUD.pin:ClearAllPoints()
-    HUD.pin:SetSize(textureHeight * 1.5, textureHeight * 1.5)
-	HUD.pin:SetPoint('TOP', HUD, 'TOP', 0, 6)
-    HUD.pin:SetShown(Options.PinVisible)
+    layoutFacingMarker()
 
     -- compass texture
     HUD.compassTexture = HUD.compassTexture or HUD:CreateTexture(nil, "BORDER")

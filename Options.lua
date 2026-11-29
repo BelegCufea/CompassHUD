@@ -318,13 +318,6 @@ Addon.Options = {
                     order = 20,
                     name = "Appearance",
                     args = {
-                        PinVisible = {
-                            type = "toggle",
-                            name = "Central HUD pin visible",
-                            desc = "Shows a small reticule on the HUD indicating your current facing direction.",
-                            width = "full",
-                            order = 10,
-                        },
                         Transparency = {
                             type = "range",
                             order = 20,
@@ -441,6 +434,110 @@ Addon.Options = {
                                         Options[info[#info]].a = a
                                         Addon:UpdateHUDSettings()
                                     end,
+                                },
+                            },
+                        },
+                        FacingGroup = {
+                            type = "group",
+                            order = 82,
+                            name = "Facing marker",
+                            inline = true,
+                            args = {
+                                PinVisible = {
+                                    type = "toggle",
+                                    order = 10,
+                                    name = "Show the facing marker",
+                                    desc = "Marks the middle of the compass: the direction you are facing.",
+                                    width = "full",
+                                },
+                                PinShape = {
+                                    type = "select",
+                                    order = 20,
+                                    name = "Shape",
+                                    desc = "Gold tick and Arrow are the game's own pictures: white keeps their colors, other colors tint them. The other shapes take the color as it is.",
+                                    values = function()
+                                        local values = {}
+                                        for key, shape in pairs(facingMarkerShapes) do values[key] = shape.name end
+                                        return values
+                                    end,
+                                    sorting = facingMarkerShapeOrder,
+                                    style = "dropdown",
+                                    disabled = function() return not Options.PinVisible end,
+                                },
+                                PinPosition = {
+                                    type = "select",
+                                    order = 30,
+                                    name = "Position",
+                                    values = {
+                                        TOP = "on the top",
+                                        BOTTOM = "on the bottom",
+                                        BOTH = "both",
+                                    },
+                                    sorting = { "TOP", "BOTTOM", "BOTH" },
+                                    disabled = function()
+                                        local shape = facingMarkerShapes[Options.PinShape]
+                                        return not Options.PinVisible or (shape and shape.full)
+                                    end,
+                                },
+                                PinColor = {
+                                    type = "color",
+                                    order = 40,
+                                    name = "Color",
+                                    width = 1/2,
+                                    hasAlpha = true,
+                                    get = function(info)
+                                        return Options[info[#info]].r, Options[info[#info]].g, Options[info[#info]].b, Options[info[#info]].a
+                                    end,
+                                    set = function (info, r, g, b, a)
+                                        Options[info[#info]].r = r
+                                        Options[info[#info]].g = g
+                                        Options[info[#info]].b = b
+                                        Options[info[#info]].a = a
+                                        Addon:UpdateHUDSettings()
+                                    end,
+                                    disabled = function() return not Options.PinVisible end,
+                                },
+                                PinSize = {
+                                    type = "range",
+                                    order = 50,
+                                    name = "Size",
+                                    desc = "In relation to the compass height.",
+                                    min = 0.1,
+                                    max = 5,
+                                    softMin = 0.25,
+                                    softMax = 3,
+                                    step = 0.01,
+                                    bigStep = 0.05,
+                                    isPercent = true,
+                                    disabled = function()
+                                        local shape = facingMarkerShapes[Options.PinShape]
+                                        return not Options.PinVisible or (shape and shape.full)
+                                    end,
+                                },
+                                PinThickness = {
+                                    type = "range",
+                                    order = 60,
+                                    name = "Line thickness",
+                                    desc = "For Short line and Line through the compass.",
+                                    min = 1,
+                                    max = 16,
+                                    step = 0.5,
+                                    disabled = function()
+                                        local shape = facingMarkerShapes[Options.PinShape]
+                                        return not Options.PinVisible or not (shape and shape.line)
+                                    end,
+                                },
+                                PinOffset = {
+                                    type = "range",
+                                    order = 70,
+                                    name = "Vertical adjustment",
+                                    desc = "Moves the marker out from the edge (more) or into the compass (less). A line through the compass gets longer or shorter at both ends.",
+                                    min = -32,
+                                    max = 32,
+                                    softMin = -16,
+                                    softMax = 16,
+                                    step = 0.5,
+                                    disabled = function() return not Options.PinVisible end,
                                 },
                             },
                         },

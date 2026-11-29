@@ -44,6 +44,24 @@ function areaDistanceGlyphText(key, r, g, b)
     return glyph.text or ""
 end
 
+-- The facing marker in the middle of the compass (Options.PinShape, drawn in Compass.lua
+-- layoutFacingMarker). Each shape is drawn for the top edge, pointing down into the compass, and
+-- turned around for the bottom edge. width/height: share of the compass height (times PinSize);
+-- out: share of its height above the edge; line: as wide as PinThickness; full: the whole height.
+-- The Media/Facing*.tga shapes are white, so they take the color fully; the game's textures are
+-- tinted by it (white keeps their own colors).
+local FACING_PATH = [[Interface\Addons\]] .. ADDON_NAME .. [[\Media\Facing]]
+facingMarkerShapes = {
+    TICK     = { name = "Gold tick", texture = [[Interface\MainMenuBar\UI-ExhaustionTickNormal]], width = 1.5, height = 1.5, out = 0.25 },
+    ARROW    = { name = "Arrow", atlas = "NPE_ArrowDown", fallback = FACING_PATH .. "Triangle", width = 0.9, height = 0.9, out = 0.6 },
+    TRIANGLE = { name = "Triangle", texture = FACING_PATH .. "Triangle", width = 0.7, height = 0.5, out = 0 },
+    CHEVRON  = { name = "Chevron", texture = FACING_PATH .. "Chevron", width = 0.7, height = 0.45, out = 0 },
+    DIAMOND  = { name = "Diamond", texture = FACING_PATH .. "Diamond", width = 0.55, height = 0.55, out = 0.5 },
+    NOTCH    = { name = "Short line", line = true, height = 0.5, out = 0 },
+    LINE     = { name = "Line through the compass", line = true, full = true },
+}
+facingMarkerShapeOrder = { "TICK", "ARROW", "TRIANGLE", "CHEVRON", "DIAMOND", "NOTCH", "LINE" }
+
 copyPointersDialogName = ADDON_NAME .. "_copyPointers"
 StaticPopupDialogs[copyPointersDialogName] = {
     text = "Do you want to proceed?",
