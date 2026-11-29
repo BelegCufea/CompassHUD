@@ -192,6 +192,16 @@ local function lineSettings(settings, where, thickness, color)
     return settings
 end
 
+-- The facing marker in the middle: shape (facingMarkerShapes, Data.lua), color, edge ("TOP",
+-- "BOTTOM", "BOTH"), size and, for the line shapes, thickness (the defaults when not given).
+local function facingMarker(settings, shape, color, position, size, thickness)
+    settings.PinShape, settings.PinColor = shape, color
+    settings.PinPosition = position or "TOP"
+    if size then settings.PinSize = size end
+    if thickness then settings.PinThickness = thickness end
+    return settings
+end
+
 -- The heading text in the same font as the letters.
 local function headingFont(settings, font, size, flags, color)
     settings.HeadingFont, settings.HeadingFontSize, settings.HeadingFontFlags, settings.HeadingFontColor = font, size, flags, color
@@ -220,6 +230,7 @@ local function cleanSettings()
         { font = "Arial Narrow", size = 12, flags = "OUTLINE", color = LIGHT_GREY },
         false)
     headingFont(s, "Arial Narrow", 14, "OUTLINE", WHITE)
+    facingMarker(s, "NOTCH", WHITE, "TOP", 1, 2)
     return glowColors(s, WHITE, rgb(0.55, 0.75, 0.95), 6)
 end
 
@@ -231,6 +242,7 @@ local function fadeSettings()
         { font = "Arial Narrow", size = 12, flags = "OUTLINE", color = LIGHT_GREY },
         { font = "Arial Narrow", size = 9, flags = "OUTLINE", color = GREY })
     headingFont(s, "Arial Narrow", 14, "OUTLINE", WHITE)
+    facingMarker(s, "TRIANGLE", rgb(1, 1, 1, 0.9))
     return glowColors(s, WHITE, rgb(0.55, 0.75, 0.95), 10)
 end
 
@@ -243,6 +255,8 @@ local function lineOnlySettings()
         { font = "Arial Narrow", size = 12, flags = "OUTLINE", color = LIGHT_GREY },
         false)
     headingFont(s, "Arial Narrow", 14, "OUTLINE", WHITE)
+    -- under the line on top
+    facingMarker(s, "TRIANGLE", rgb(1, 1, 1, 0.85))
     return glowColors(s, WHITE, LIGHT_GREY, 10)
 end
 
@@ -255,6 +269,8 @@ local function gildedSettings()
         { font = "Friz Quadrata TT", size = 11, flags = "OUTLINE", color = PALE_GOLD },
         { font = "Friz Quadrata TT", size = 8, flags = "OUTLINE", color = rgb(0.78, 0.72, 0.58) })
     headingFont(s, "Friz Quadrata TT", 14, "OUTLINE", GOLD)
+    -- a small diamond on each gold line
+    facingMarker(s, "DIAMOND", GOLD, "BOTH", 0.7)
     return glowColors(s, GOLD, PALE_GOLD, 10)
 end
 
@@ -267,6 +283,8 @@ local function nightSettings()
         { font = "Arial Narrow", size = 12, flags = "OUTLINE", color = rgb(0.75, 0.85, 0.90) },
         { font = "Arial Narrow", size = 9, flags = "", color = rgb(0.40, 0.55, 0.62) })
     headingFont(s, "Arial Narrow", 14, "OUTLINE", rgb(0.35, 0.90, 1))
+    -- on the cyan line below
+    facingMarker(s, "TRIANGLE", rgb(0.25, 0.85, 1, 0.9), "BOTTOM")
     return glowColors(s, rgb(0.25, 0.85, 1), rgb(0.45, 0.60, 1), 6)
 end
 
@@ -302,6 +320,8 @@ local function foreverFadeSettings()
         { font = "Friz Quadrata TT", size = 11, flags = "OUTLINE", color = rgb(0.80, 0.56, 0.36) },
         false)
     headingFont(s, "Morpheus", 15, "OUTLINE", rgb(0.92, 0.74, 0.42))
+    -- a small diamond on each copper line
+    facingMarker(s, "DIAMOND", rgb(0.92, 0.74, 0.42), "BOTH", 0.7)
     return glowColors(s, rgb(0.92, 0.74, 0.42), rgb(0.85, 0.50, 0.28), 10)
 end
 
@@ -324,6 +344,8 @@ local function horizonSettings()
         false)
     headingFont(s, "Arial Narrow", 14, "OUTLINE", WHITE)
     glowColors(s, WHITE, rgb(0.85, 0.87, 0.90), 10)
+    -- small triangles pointing in from both lines
+    facingMarker(s, "TRIANGLE", WHITE, "BOTH", 0.8)
     -- markers held at the edge stay fully visible: the edge itself is faint
     return edgeFadeSettings(s, 0.3, 0.1, "SMOOTH", false)
 end
@@ -337,6 +359,7 @@ local function glassSettings()
         { font = "Arial Narrow", size = 9, flags = "", color = GREY })
     headingFont(s, "Arial Narrow", 14, "OUTLINE", WHITE)
     glowColors(s, WHITE, rgb(0.70, 0.78, 0.90), 6)
+    facingMarker(s, "NOTCH", rgb(1, 1, 1, 0.9), "TOP", 1, 2)
     return edgeFadeSettings(s, 0.4, 0.2, "SMOOTH", true)
 end
 
@@ -387,6 +410,7 @@ local function elvUISettings()
         { font = font, size = 12, flags = flags, color = rgb(0.9, 0.9, 0.9) },
         { font = font, size = 9, flags = flags, color = rgb(0.55, 0.55, 0.55) })
     headingFont(s, font, 14, flags, rgb(1, 1, 1))
+    facingMarker(s, "NOTCH", accent, "TOP", 1, 2)
     return glowColors(s, accent, rgb(0.9, 0.9, 0.9), 6)
 end
 
@@ -431,6 +455,7 @@ local function ellesmereSettings()
         { font = font, size = 12, flags = flags, color = rgb(0.9, 0.9, 0.9) },
         { font = font, size = 9, flags = flags, color = rgb(0.55, 0.55, 0.55) })
     headingFont(s, font, 14, flags, rgb(1, 1, 1))
+    facingMarker(s, "NOTCH", accent, "TOP", 1, 2)
     return glowColors(s, accent, rgb(0.9, 0.9, 0.9), 6)
 end
 
@@ -880,20 +905,34 @@ local function setPreviewBackground(key)
 end
 
 ------------------------------------------------------------------------------------------------
--- Sample markers (with Debug on, for the looks' pictures): the compass frozen facing north, the
--- real markers and pointers hidden, and a fixed sample pointer and markers drawn with the current
--- look, so every look's picture shows the same. Only for this session; updateHUD (CompassHUD.lua)
--- calls drawLookSamples instead of the marker updates while lookSamples is on.
+-- Sample markers (with Debug on, for the looks' pictures): the compass frozen at a fixed heading,
+-- the real markers and pointers hidden, and fixed sample pointers and markers drawn with the
+-- current look, so every look's picture shows the same. Only for this session; updateHUD
+-- (CompassHUD.lua) calls drawLookSamples instead of the marker updates while lookSamples is on.
 ------------------------------------------------------------------------------------------------
 
 lookSamples = false
 
--- angle from north (radians; the sign as for real markers), icon, texts
+-- The heading the samples show: off north and between the 15 and 30 degree numbers, so no letter
+-- or number covers the facing marker in the middle. LOOK_SAMPLE_FACING is the game's facing for
+-- it (radians counterclockwise from north, see updateHeading).
+local LOOK_SAMPLE_HEADING = 22
+LOOK_SAMPLE_FACING = math.rad(360 - LOOK_SAMPLE_HEADING)
+
+-- angle from the facing (radians; the sign as for real markers), icon, texts; the arrival times
+-- as on a ground mount (14 yards a second)
 local SAMPLE_MARKERS = {
-    { angle = 0.45, texture = [[Interface\Minimap\Tracking\Innkeeper]], name = "Innkeeper Firebrew", distance = "235.6" },
-    { angle = -0.30, texture = [[Interface\Minimap\Tracking\FlightMaster]], name = "Flight Master", distance = "1,120" },
+    { angle = 0.45, texture = [[Interface\Minimap\Tracking\Innkeeper]], name = "Innkeeper Firebrew", distance = "235.6", time = "0:16" },
+    { angle = -0.30, texture = [[Interface\Minimap\Tracking\FlightMaster]], name = "Flight Master", distance = "1,120", time = "1:20" },
 }
-local SAMPLE_POINTER = { angle = -0.12, distance = "1,460", time = "***", name = "Shimmer Stout" }
+-- supertracker pointers: the tracked quest in view, and TomTom's crazy arrow pointer for a
+-- waypoint outside the field of view, held at the left edge (held = its side, with "Pointers
+-- stay on the compass"). The arrow pointer's default texture is the game's own green arrow, so it
+-- shows without TomTom.
+local SAMPLE_POINTERS = {
+    { type = questPointerIdent .. Enum.QuestClassification.Normal, angle = -0.2, distance = "1,460", time = "1:44", name = "Shimmer Stout" },
+    { type = questPointerIdent .. tomTom, held = -1, distance = "2,051", time = "2:26", name = "Hidden cave" },
+}
 
 -- the sample markers are styled like minimap icons (POITrack settings)
 local sampleModule = { prefix = "POITrack", framePool = {} }
@@ -907,16 +946,107 @@ local function createSampleFrames()
         frame:SetScript("OnUpdate", nil)
         frames.markers[i] = frame
     end
-    local pointer = CreateFrame("Frame", nil, HUD)
-    pointer.texture = pointer:CreateTexture(nil, "ARTWORK")
-    pointer.texture:SetAllPoints()
-    for _, text in ipairs({ "DistanceText", "TimeText", "QuestText" }) do
-        pointer[text] = pointer:CreateFontString(nil, "BACKGROUND", "GameFontNormal")
-        pointer[text]:SetJustifyV("TOP")
-        pointer[text]:SetSize(0, 16)
+    frames.pointers = {}
+    for i in ipairs(SAMPLE_POINTERS) do
+        local pointer = CreateFrame("Frame", nil, HUD)
+        pointer.texture = pointer:CreateTexture(nil, "ARTWORK")
+        pointer.texture:SetAllPoints()
+        -- the arrow beside a pointer held at the edge (as createQuestPointer, Supertracker.lua)
+        pointer.arrowTexture = pointer:CreateTexture(nil, "BACKGROUND")
+        for _, text in ipairs({ "DistanceText", "TimeText", "QuestText" }) do
+            pointer[text] = pointer:CreateFontString(nil, "BACKGROUND", "GameFontNormal")
+            pointer[text]:SetJustifyV("TOP")
+            pointer[text]:SetSize(0, 16)
+        end
+        frames.pointers[i] = pointer
     end
-    frames.pointer = pointer
     return frames
+end
+
+-- A sample pointer, like a supertracked target (updatePointerFrame and setSupertrackerPointers,
+-- Supertracker.lua): below the strip, or above it (a negative pointer offset, as TomTom's arrow
+-- pointer by default) with the texts above and a rotating texture turned to point down at the
+-- compass; held at the edge when the sample says so.
+local function drawSamplePointer(pointer, sample, scale)
+    local options = Options.Pointers[sample.type]
+    if not (options and options.enabled) then
+        pointer:Hide()
+        return
+    end
+    local size = iconSize * options.textureScale * 1.5
+    local y = options.pointerOffset * textureHeight * -1
+    local above = y > 0
+    local rotates = options.textureRotate == 1
+    pointer:SetSize(size, size)
+    pointer.texture:SetAtlas(options.atlasID)
+    if above and rotates then
+        pointer.texture:SetTexCoord(0, 1, 1, 0)
+    else
+        pointer.texture:SetTexCoord(0, 1, 0, 1)
+    end
+    setPointerFont(pointer.DistanceText, scale, options.distanceCustomFont, options.distanceFont, options.distanceFontSize, options.distanceFontFlags, options.distanceFontColor)
+    setPointerFont(pointer.TimeText, scale, options.ttaCustomFont, options.ttaFont, options.ttaFontSize, options.ttaFontFlags, options.ttaFontColor)
+    setPointerFont(pointer.QuestText, scale, options.questCustomFont, options.questFont, options.questFontSize, options.questFontFlags, options.questFontColor)
+    pointer.DistanceText:SetText(sample.distance)
+    pointer.TimeText:SetText(sample.time)
+    pointer.QuestText:SetText(sample.name)
+    local distanceHeight = options.showDistance and textLineHeight(pointer.DistanceText) or 0
+    local timeHeight = options.showTTA and textLineHeight(pointer.TimeText) or 0
+    local point, relativePoint = "TOP", "BOTTOM"
+    local distanceY = -options.distanceOffset + 2
+    local timeY = -distanceHeight - options.ttaOffset + 2
+    local questY = -distanceHeight - timeHeight - options.questOffset + 4
+    if above then
+        point, relativePoint = "BOTTOM", "TOP"
+        distanceY = timeHeight + options.distanceOffset - 12
+        timeY = options.ttaOffset - 12
+        if options.showQuest then
+            local questHeight = textLineHeight(pointer.QuestText)
+            questY = options.questOffset - 6
+            timeY = timeY + questHeight
+            distanceY = distanceY + questHeight
+        end
+    end
+    pointer.DistanceText:ClearAllPoints()
+    pointer.DistanceText:SetPoint(point, pointer, relativePoint, 0, distanceY)
+    pointer.TimeText:ClearAllPoints()
+    pointer.TimeText:SetPoint(point, pointer, relativePoint, 0, timeY)
+    pointer.QuestText:ClearAllPoints()
+    pointer.QuestText:SetPoint(point, pointer, relativePoint, 0, questY)
+    pointer.DistanceText:SetShown(options.showDistance)
+    pointer.TimeText:SetShown(options.showTTA)
+    pointer.QuestText:SetShown(options.showQuest)
+
+    local arrowShow, rotation = false, 0
+    pointer:ClearAllPoints()
+    if sample.held then
+        if not Options.PointerStay then
+            pointer:Hide()
+            return
+        end
+        local side = sample.held
+        if rotates then
+            -- a rotating texture turns sideways toward the target instead of the arrow
+            rotation = math.pi / 2 * side * (above and 1 or -1)
+        elseif Options.StayArrow then
+            -- (the texture fills the pointer, which may not be laid out yet)
+            pointer.arrowTexture:SetAtlas(Options.StayAtlasID)
+            pointer.arrowTexture:ClearAllPoints()
+            pointer.arrowTexture:SetPoint("CENTER", pointer, "CENTER", side * (size * 0.75 + 3), 0)
+            pointer.arrowTexture:SetSize(size, size)
+            pointer.arrowTexture:SetScale(0.75)
+            pointer.arrowTexture:SetRotation(math.pi / 2 * side * -1)
+            arrowShow = true
+        end
+        pointer:SetPoint("CENTER", HUD, "CENTER", texturePosition() * side * math.rad(Options.Degrees) / 2, y)
+        pointer:SetAlpha(edgeFadeHeld("EdgeFadePointers"))
+    else
+        pointer:SetPoint("CENTER", HUD, "CENTER", texturePosition() * sample.angle, y)
+        pointer:SetAlpha(edgeFade("EdgeFadePointers", sample.angle))
+    end
+    pointer.arrowTexture:SetShown(arrowShow)
+    pointer.texture:SetRotation(rotation)
+    pointer:Show()
 end
 
 -- Draws the samples with the current look (called on every HUD update while lookSamples is on).
@@ -932,46 +1062,22 @@ function drawLookSamples()
         frame.texture:SetVertexColor(1, 1, 1, 1)
         styleMarkerNode(sampleModule, node)
         frame.DistanceText:SetText(sample.distance)
-        frame.TimeText:SetText("***")
+        frame.TimeText:SetText(sample.time)
         frame.DistanceText:SetShown(markerSetting(sampleModule, "ShowDistance"))
         frame.TimeText:SetShown(markerSetting(sampleModule, "ShowTTA"))
         frame.Title:SetShown(markerSetting(sampleModule, "ShowTitle"))
-        frame:SetAlpha(1)
+        frame:SetAlpha(edgeFade("EdgeFadeMarkers", sample.angle))
         frame:ClearAllPoints()
         frame:SetPoint("CENTER", HUD, "CENTER", texturePosition() * sample.angle, offset)
         frame:Show()
     end
 
-    -- the pointer, like a supertracked quest (updatePointerFrame), below the strip
-    local pointer = sampleFrames.pointer
-    local options = Options.Pointers[questPointerIdent .. Enum.QuestClassification.Normal]
-    local size = iconSize * options.textureScale * 1.5
-    pointer:SetSize(size, size)
-    pointer.texture:SetAtlas(options.atlasID)
-    pointer.texture:SetTexCoord(0, 1, 0, 1)
-    setPointerFont(pointer.DistanceText, scale, options.distanceCustomFont, options.distanceFont, options.distanceFontSize, options.distanceFontFlags, options.distanceFontColor)
-    setPointerFont(pointer.TimeText, scale, options.ttaCustomFont, options.ttaFont, options.ttaFontSize, options.ttaFontFlags, options.ttaFontColor)
-    setPointerFont(pointer.QuestText, scale, options.questCustomFont, options.questFont, options.questFontSize, options.questFontFlags, options.questFontColor)
-    pointer.DistanceText:SetText(SAMPLE_POINTER.distance)
-    pointer.TimeText:SetText(SAMPLE_POINTER.time)
-    pointer.QuestText:SetText(SAMPLE_POINTER.name)
-    local distanceHeight = options.showDistance and textLineHeight(pointer.DistanceText) or 0
-    local timeHeight = options.showTTA and textLineHeight(pointer.TimeText) or 0
-    pointer.DistanceText:ClearAllPoints()
-    pointer.DistanceText:SetPoint("TOP", pointer, "BOTTOM", 0, -options.distanceOffset + 2)
-    pointer.TimeText:ClearAllPoints()
-    pointer.TimeText:SetPoint("TOP", pointer, "BOTTOM", 0, -distanceHeight - options.ttaOffset + 2)
-    pointer.QuestText:ClearAllPoints()
-    pointer.QuestText:SetPoint("TOP", pointer, "BOTTOM", 0, -distanceHeight - timeHeight - options.questOffset + 4)
-    pointer.DistanceText:SetShown(options.showDistance)
-    pointer.TimeText:SetShown(options.showTTA)
-    pointer.QuestText:SetShown(options.showQuest)
-    pointer:ClearAllPoints()
-    pointer:SetPoint("CENTER", HUD, "CENTER", texturePosition() * SAMPLE_POINTER.angle, options.pointerOffset * textureHeight * -1)
-    pointer:Show()
+    for i, sample in ipairs(SAMPLE_POINTERS) do
+        drawSamplePointer(sampleFrames.pointers[i], sample, scale)
+    end
 
     if HUD.heading and HUD.heading.text then
-        HUD.heading.text:SetText(Options.HeadingTrueNorth and 360 or 0)
+        HUD.heading.text:SetText(LOOK_SAMPLE_HEADING)
     end
 end
 
@@ -987,7 +1093,7 @@ local function setLookSamples(on)
         end
     elseif sampleFrames then
         for _, frame in ipairs(sampleFrames.markers) do frame:Hide() end
-        sampleFrames.pointer:Hide()
+        for _, pointer in ipairs(sampleFrames.pointers) do pointer:Hide() end
     end
     updateHUD(true)
 end

@@ -48,8 +48,8 @@ function updateHeading()
 end
 
 function updateHUD(force)
-    -- the looks' sample markers (Looks.lua): the compass faces north
-    local facing = lookSamples and 0 or (readPlayerFacing() or 0)
+    -- the looks' sample markers (Looks.lua): the compass is frozen at a fixed heading
+    local facing = lookSamples and LOOK_SAMPLE_FACING or (readPlayerFacing() or 0)
     if force or facing ~= currentFacing then
         local coord = (facing < PI and 0.5 or 1) - (facing * ADJ_FACTOR)
         -- rotate the texture or letters (and their fade toward the edges)
