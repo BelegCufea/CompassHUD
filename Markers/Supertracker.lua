@@ -135,7 +135,10 @@ function createPointerFrame(questID, questType)
         questPointer:Hide()
         questPointer.texture:SetAtlas(Options.Pointers[pointerType].atlasID)
         questPointer.arrowTexture:Hide()
-        questPointer.elapsed = 0
+        -- no arrival time (or "Arrived") left from the frame's last target: a new one at the next text update
+        questPointer.TimeText:SetText("")
+        questPointer.elapsed = 1
+        questPointer.ttaHistory = nil
         questPointer.here = nil
         showHereEffect(questPointer)
         updatePointerFrame(questPointer)
@@ -593,6 +596,13 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
                 HBDuiMapID ~= uiMapID and "yes" or "no",
                 tostring(IsInsideQuestBlob and IsInsideQuestBlob(questID))))
         end
+    end
+    -- A target that moved to another place (a new map pin, a quest step elsewhere): "there" ends at
+    -- once instead of after the leave delay, so "Arrived" does not stay up for the new place.
+    if old.here and old.x and not (lx and old.instance == instance
+            and HBD:GetWorldDistance(instance, old.x, old.y, lx, ly) <= SAME_POINT_YARDS) then
+        old.hereLeaveAt = nil
+        setHere(old, nil)
     end
     supertrackTargets[questID].x = lx
     supertrackTargets[questID].y = ly
