@@ -5,7 +5,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, type = pairs, ipairs, type
+local pairs, ipairs = pairs, ipairs
 
 local HBD = LibStub("HereBeDragons-2.0")
 
@@ -64,9 +64,9 @@ local function scanGatherLite(scan)
         -- follow GatherLite's own minimap tracking toggles, like GatherMate2's display filter
         if not gl.GetNodeTracking or gl:GetNodeTracking("minimap", nodeType) then
             for _, node in ipairs(gl:GetNearbyZoneNodes(nodeType, mapID, scan.instance, zoneX, zoneY, radius) or {}) do
-                if scan:Get(node) then
-                    -- already shown
-                elseif not (node.predefined and not usePredefined) and not (gl.IsIgnored and gl:IsIgnored(node.object)) then
+                -- (a node already shown is left as it is)
+                if not scan:Get(node) and not (node.predefined and not usePredefined)
+                    and not (gl.IsIgnored and gl:IsIgnored(node.object)) then
                     if not (node.worldX and node.worldY and node.instance) then
                         gl:EnsureNodeWorld(node)
                     end

@@ -9,7 +9,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, type, pcall, tostring = pairs, ipairs, type, pcall, tostring
+local pairs, ipairs, type, pcall = pairs, ipairs, type, pcall
 
 local IsAddOnLoaded = C_AddOns.IsAddOnLoaded
 local GetTradeSkillDisplayName = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
@@ -61,15 +61,22 @@ local function typeLabel(data, category)
     if data.Type ~= "manual" then
         return questTypes[data.Type] and questTypes[data.Type].label
     end
+    -- (pcall in its own statement: `f and pcall(f, x)` keeps only pcall's first value)
     if type(category) == "number" then
-        local ok, name = GetTradeSkillDisplayName and pcall(GetTradeSkillDisplayName, category)
-        return (ok and name) or professionNames[category]
+        if GetTradeSkillDisplayName then
+            local ok, name = pcall(GetTradeSkillDisplayName, category)
+            if ok and name then return name end
+        end
+        return professionNames[category]
     end
     if type(category) == "string" then
         -- same words as Questie's menu, in its language
         local l10n = questieL10n
-        local ok, text = l10n and pcall(l10n, category)
-        return (ok and type(text) == "string" and text) or category
+        if l10n then
+            local ok, text = pcall(l10n, category)
+            if ok and type(text) == "string" then return text end
+        end
+        return category
     end
 end
 

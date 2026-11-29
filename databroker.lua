@@ -33,7 +33,7 @@ local settings = {
             tooltip:Show()
         end
     end,
-    OnClick = function(self, button, down)
+    OnClick = function(self, button)
         if button == "RightButton" then
             Settings.OpenToCategory(Addon.categoryID)
         else

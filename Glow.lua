@@ -6,7 +6,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local math, pairs, ipairs = math, pairs, ipairs
+local math, pairs = math, pairs
 local GetTime = GetTime
 local CreateColor = CreateColor
 -- presence-checked: not on every game version

@@ -5,8 +5,8 @@ local ADDON_NAME, Addon = ...
 setfenv(1, Addon.env)
 
 -- Lua built-ins used in update loops, local so they don't go through the shared environment
-local pairs, ipairs, next, type, select, tostring, tonumber = pairs, ipairs, next, type, select, tostring, tonumber
-local math, string, table, wipe = math, string, table, wipe
+local pairs, ipairs, next, type = pairs, ipairs, next, type
+local math = math
 
 local LSM               = LibStub("LibSharedMedia-3.0")
 local HBD               = LibStub("HereBeDragons-2.0")
@@ -86,7 +86,7 @@ function onUpdate(_, elapsed)
     updateHUD(false)
 end
 
-function tomtomSetCrazyArrow(self, uid, dist, title)
+function tomtomSetCrazyArrow(self, uid, _dist, title)
     if not Options.Pointers[questPointerIdent .. tomTom].enabled then return end
     if not uid then return end
     if type(uid) ~= "table" then return end
@@ -130,7 +130,7 @@ function createHUD()
     HUD:SetClampedToScreen(true)
     HUD:RegisterForDrag("LeftButton")
 
-    HUD:SetScript("OnAttributeChanged", function(self, name, value)
+    HUD:SetScript("OnAttributeChanged", function(_, name)
         if name == "state-hudvisibility" then
             Addon:SetVisibility(shouldShowHUD())
         end
@@ -243,7 +243,7 @@ questPlace = {}
 -- The event that is moving the quest pointer, for setSupertrackTarget's Debug output
 pointerMoveEvent = nil
 
-function resolveSuperTrackedTarget(event,...)
+function resolveSuperTrackedTarget(event)
     -- (the TomTom pointer follows TomTom's arrow on every update: setSupertrackerPointers)
     local questID = GetSuperTrackedQuestID()
     local completed = false
@@ -319,10 +319,8 @@ function resolveSuperTrackedTarget(event,...)
             elseif STtype == 0 and STtypeID and (not uiMapID or not poiCache[STtypeID] or not poiCache[STtypeID][uiMapID]) then
                 -- poiCache is keyed by areaPoiID: only area POIs (STtype 0) can be looked up there,
                 -- quest offer (1) and taxi node (2) IDs would match unrelated area POIs
-                for mapID, _ in pairs(poiCache[STtypeID] or {}) do
-                    uiMapID = mapID
-                    break
-                end
+                -- any map that has it
+                uiMapID = next(poiCache[STtypeID] or {}) or uiMapID
             end
 
             -- POI
@@ -488,7 +486,7 @@ function onMediaRegistered(_, mediatype)
     end
 end
 
-function OnGroup(event, ...)
+function OnGroup()
     local groupType = (IsInRaid() and "raid") or  (IsInGroup() and "party") or "none"
     if groupType ~= (player.groupType or "") then Addon:HideGroupIcons() end
     player.groupType = groupType

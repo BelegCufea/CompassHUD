@@ -3,11 +3,10 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, next, type, select, tostring, tonumber = pairs, ipairs, next, type, select, tostring, tonumber
-local math, string, table, wipe = math, string, table, wipe
+local pairs, ipairs, type = pairs, ipairs, type
+local string, wipe = string, wipe
 
 local Const = Addon.CONST
-local Debug = Addon.DEBUG
 local AceDBOptions      = LibStub("AceDBOptions-3.0")
 local AceConfig         = LibStub("AceConfig-3.0")
 local AceConfigDialog   = LibStub("AceConfigDialog-3.0")
@@ -205,7 +204,7 @@ Addon.Options = {
                             values = { SCALE = "Scale", PIXELS = "Pixels" },
                             sorting = { "SCALE", "PIXELS" },
                             style = "dropdown",
-                            set = function(info, value)
+                            set = function(_, value)
                                 if value == "PIXELS" and Options.SizeMode ~= "PIXELS" then
                                     -- start from the current size
                                     Options.Width = round(HUD:GetWidth())
@@ -1326,7 +1325,7 @@ Addon.Options = {
                             width = "full",
                             hidden = function() return not glowQuestieAvailable() end,
                             disabled = function() return not Options.GlowEnabled end,
-                            set = function(info, value)
+                            set = function(_, value)
                                 Options.GlowQuestieAreas = value
                                 if value then applyQuestieAreas() else applyQuestieAreas(true) end
                             end,
@@ -2128,7 +2127,7 @@ GroupOptions = {
                     order = 110,
                     name = "",
                     width = 1/6,
-                    image = function(info)
+                    image = function()
                         local atlasID = Addon.db.profile.GroupTexture
                         if atlasID then
                             return getAtlasTexture(atlasID)
@@ -2137,7 +2136,7 @@ GroupOptions = {
                     end,
                     imageWidth = 24,
                     imageHeight = 24,
-                    imageCoords = function(info)
+                    imageCoords = function()
                         local atlasID = Addon.db.profile.GroupTexture
                         if atlasID then
                             return getAtlasCoords(atlasID)
@@ -2177,10 +2176,10 @@ GroupOptions = {
                     name = "Custom atlas ID",
                     desc = "AtlasID of the texture. You can enter your own. Try WeakAuras' internal texture browser to pick one.",
                     width = "full",
-                    get = function(info)
+                    get = function()
                         return Addon.db.profile.GroupTexture
                     end,
-                    set = function(info, value)
+                    set = function(_, value)
                         Addon.db.profile.GroupTexture = value
                         Addon:HideGroupIcons()
                         Addon:UpdateHUDSettings()
@@ -2243,7 +2242,7 @@ GroupOptions = {
                     order = 210,
                     name = "",
                     width = 1/6,
-                    image = function(info)
+                    image = function()
                         local atlasID = Addon.db.profile.GroupZoneTexture
                         if atlasID then
                             return getAtlasTexture(atlasID)
@@ -2252,7 +2251,7 @@ GroupOptions = {
                     end,
                     imageWidth = 24,
                     imageHeight = 24,
-                    imageCoords = function(info)
+                    imageCoords = function()
                         local atlasID = Addon.db.profile.GroupZoneTexture
                         if atlasID then
                             return getAtlasCoords(atlasID)
@@ -2294,10 +2293,10 @@ GroupOptions = {
                     name = "Custom atlas ID",
                     desc = "AtlasID of the texture. You can enter your own. Try WeakAuras' internal texture browser to pick one.",
                     width = "full",
-                    get = function(info)
+                    get = function()
                         return Addon.db.profile.GroupZoneTexture
                     end,
-                    set = function(info, value)
+                    set = function(_, value)
                         Addon.db.profile.GroupZoneTexture = value
                         Addon:HideGroupIcons()
                         Addon:UpdateHUDSettings()
@@ -2947,7 +2946,7 @@ function Addon:ConstructDefaultsAndOptions()
                 end,
                 imageWidth = 24,
                 imageHeight = 24,
-                imageCoords = function(info)
+                imageCoords = function()
                     if atlasID then
                         return getAtlasCoords(atlasID)
                     end
@@ -2966,7 +2965,7 @@ function Addon:ConstructDefaultsAndOptions()
                 end,
                 imageWidth = 24,
                 imageHeight = 24,
-                imageCoords = function(info)
+                imageCoords = function()
                     if atlasID then
                         return getAtlasCoords(atlasAltID)
                     end
@@ -2998,10 +2997,10 @@ function Addon:ConstructDefaultsAndOptions()
                     end
                     return val
                 end,
-                get = function(info)
+                get = function()
                     return texturePreset
                 end,
-                set = function(info, value)
+                set = function(_, value)
                     texturePreset = value
                     buildPresetPreviews()
                     AceConfigRegistry:NotifyChange(Const.METADATA.NAME)
@@ -3115,7 +3114,7 @@ function Addon:ConstructDefaultsAndOptions()
             order = 5,
             name = "Copy texture setting from",
             values = function() return Addon:GetPointerTypes() end,
-            get = function(info)
+            get = function()
                 return ""
             end,
             set = function(info, value)
@@ -3314,7 +3313,7 @@ function Addon:ConstructDefaultsAndOptions()
             order = 5,
             name = "Copy text setting from",
             values = function() return Addon:GetPointerTypes() end,
-            get = function(info)
+            get = function()
                 return ""
             end,
             set = function(info, value)
@@ -3629,7 +3628,8 @@ function Addon:ConstructDefaultsAndOptions()
     self.Options.args.Profiles.order = 900
 
     AceConfig:RegisterOptionsTable(Const.METADATA.NAME, self.Options)
-    _, Addon.categoryID = AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, nil, nil, "Tabs")
+    local _, categoryID = AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, nil, nil, "Tabs")
+    Addon.categoryID = categoryID
     AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Supertracker", Const.METADATA.NAME, "Supertracker")
     AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Minimap tracking", Const.METADATA.NAME, "TrackingIntegrations")
     AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Profiles", Const.METADATA.NAME, "Profiles")

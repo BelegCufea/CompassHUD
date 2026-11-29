@@ -5,8 +5,8 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, next, type, select, tostring, tonumber = pairs, ipairs, next, type, select, tostring, tonumber
-local math, string, table, wipe = math, string, table, wipe
+local pairs, type, tostring = pairs, type, tostring
+local math, string, table = math, string, table
 
 local HBD               = LibStub("HereBeDragons-2.0")
 local GetTitleForQuestID = C_QuestLog.GetTitleForQuestID
@@ -441,9 +441,8 @@ function setSupertrackerPointers()
             end
             quest = nil
         end
-        if not quest then
-            -- dropped above
-        else
+        -- (nil when dropped above)
+        if quest then
         local questHide = (questID == tomTom) and (hideTomTom or quest.arrowHidden)
         if quest.moreArgs and quest.moreArgs.vignetteGUID and quest.moreArgs.vignetteGUID == vignetteGUID and quest.frame and quest.frame.minDistance and quest.frame.minDistance < 10 then
             questHide = true

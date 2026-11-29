@@ -3,8 +3,8 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, next, type, select, tostring, tonumber = pairs, ipairs, next, type, select, tostring, tonumber
-local math, string, table, wipe = math, string, table, wipe
+local pairs, ipairs = pairs, ipairs
+local math, table = math, table
 
 local GetMapInfo = C_Map.GetMapInfo
 local GetBestMapForUnit = C_Map.GetBestMapForUnit

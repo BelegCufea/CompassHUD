@@ -9,7 +9,7 @@
 local ADDON_NAME, Addon = ...
 setfenv(1, Addon.env)
 
-local pairs, ipairs, type, pcall, error, tostring, select = pairs, ipairs, type, pcall, error, tostring, select
+local pairs, ipairs, type, pcall, error, tostring = pairs, ipairs, type, pcall, error, tostring
 local math, string = math, string
 
 local HBD = LibStub("HereBeDragons-2.0")

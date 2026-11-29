@@ -12,6 +12,7 @@
 
 ## Fixed
 
+- **Questie townsfolk types in your language** (only for a game not in English): with `Show the type` on, the type after a Questie townsfolk marker's name (a trainer, vendor, ...) was always in English. Now profession trainers show the profession's name from the game, and the other townsfolk Questie's own translated wording, as in its menu.
 - **Quest pointer follows the game to another quest area**: when a tracked quest has several areas on the map, the game points to the nearest one and switches as you move. The compass pointer often stayed on the old area until the next quest update. Now it moves to the new area within about a second. While you are inside the quest's area the pointer stays where it is (until the quest is complete). Small shifts of the game's point outside the area (under 30 yards) are not followed either.
 
 # v2.1.2 (25.11.2026)

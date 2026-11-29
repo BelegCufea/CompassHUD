@@ -8,8 +8,8 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, type, next, tostring = pairs, ipairs, type, next, tostring
-local string, table = string, table
+local pairs, ipairs, type, tostring = pairs, ipairs, type, tostring
+local table = table
 
 local AceConfigRegistry = LibStub("AceConfigRegistry-3.0")
 local LSM = LibStub("LibSharedMedia-3.0")
@@ -391,8 +391,8 @@ end
 
 -- ElvUI: its pixel border and transparent backdrop, its font, accent color for the main letters.
 local function elvUIStyle()
-    local E, general = elvUI(), nil
-    general = E.db.general
+    local E = elvUI()
+    local general = E.db.general
     local font = knownFont(general.font, "PT Sans Narrow", "Expressway")
     local flags = type(general.fontStyle) == "string" and general.fontStyle or "OUTLINE"
     local size = type(general.fontSize) == "number" and general.fontSize or 12

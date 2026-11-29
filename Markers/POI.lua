@@ -3,8 +3,8 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, next, type, select, tostring, tonumber = pairs, ipairs, next, type, select, tostring, tonumber
-local math, string, table, wipe = math, string, table, wipe
+local ipairs = ipairs
+local math = math
 
 local HBD               = LibStub("HereBeDragons-2.0")
 local GetTitleForQuestID = C_QuestLog.GetTitleForQuestID

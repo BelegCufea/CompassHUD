@@ -3,8 +3,8 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, next, type, select, tostring, tonumber = pairs, ipairs, next, type, select, tostring, tonumber
-local math, string, table, wipe = math, string, table, wipe
+local pairs, ipairs, type = pairs, ipairs, type
+local math = math
 
 local LSM               = LibStub("LibSharedMedia-3.0")
 local HBD               = LibStub("HereBeDragons-2.0")
@@ -45,7 +45,7 @@ function GetQuestPOIInfo(questID)
     end
 end
 
-function getMapId(questID)
+function getMapId(_questID)
     local uiMapID = GetMapForQuestPOIs()
     if uiMapID and uiMapID > 0 then return uiMapID end
 end

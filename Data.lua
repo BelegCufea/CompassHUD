@@ -3,8 +3,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, next, type, select, tostring, tonumber = pairs, ipairs, next, type, select, tostring, tonumber
-local math, string, table, wipe = math, string, table, wipe
+local math, string = math, string
 
 -- "You're there" (Markers/Supertracker.lua): the ring of its effect, and the signs that can stand
 -- before a quest pointer's distance inside the quest's area (Options.AreaDistanceGlyph). There the
