@@ -3,7 +3,7 @@
 ## New
 
 - **Rounded corners and a soft shadow** (`Appearance → Rounded corners`, `Appearance → Shadow`): the compass, heading box and party/raid name plates can have rounded corners; the compass can cast a soft shadow.
-- **Two new looks** (`Looks`): **Soft**, a dark panel with rounded corners and a shadow, and **EllesmereUI Soft**, matching EllesmereUI's Soft theme.
+- **New looks** (`Looks`): **Soft**, a dark panel with rounded corners and a shadow, and four matching EllesmereUI 10's themes: **EllesmereUI Soft**, **Class**, **Bold** and **Nightfall**.
 - **Full names of party and raid members** (`Party/Raid → General`, WoW: Forever): first name and surname, or the first name only, set apart for party (default: full name) and raid (default: first name).
 
 ## Fixed
