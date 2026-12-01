@@ -483,21 +483,9 @@ local function ellesmereClassColor()
     return rgb(1, 1, 1)
 end
 
--- EllesmereUI's Dark Mode fill (#111111 at 90% by default), the Nightfall theme's bars.
-local function ellesmereDarkFill()
-    local EUI = ellesmere()
-    if type(EUI.GetDarkModeFill) == "function" then
-        local ok, r, g, b, a = pcall(EUI.GetDarkModeFill)
-        if ok and type(r) == "number" then return rgb(r, g, b, a or 0.9) end
-    end
-    return rgb(0x11 / 255, 0x11 / 255, 0x11 / 255, 0.9)
-end
-
--- theme: one of EllesmereUI's Appearance themes (EllesmereUI 10), nil for its default look:
+-- theme: one of EllesmereUI's Appearance themes (EllesmereUI 10), nil for its default (Clean):
 --   "soft"   rounded corners and a soft shadow instead of the border
 --   "class"  a thin border in your class color
---   "bold"   a thick black border
---   "night"  Nightfall: Dark Mode's fill, slightly rounded corners, a dark grey border
 local function ellesmereSettings(theme)
     local EUI = ellesmere()
     local font, flags, accent = ellesmereStyle()
@@ -510,10 +498,6 @@ local function ellesmereSettings(theme)
         shadowSettings(s, 8, rgb(0, 0, 0, 0.6))
     elseif theme == "class" then
         s = frameSettings({}, "CompassHUD Pixel", 1, ellesmereClassColor(), "Solid", background)
-    elseif theme == "bold" then
-        s = frameSettings({}, "CompassHUD Pixel", 3, rgb(0, 0, 0), "Solid", background)
-    elseif theme == "night" then
-        s = frameSettings({}, "CompassHUD Pixel", 1, rgb(0.1, 0.1, 0.1), "Solid", ellesmereDarkFill(), 4)
     else
         s = frameSettings({}, "CompassHUD Pixel", 1, colorOf(EUI.BORDER_COLOR) or rgb(1, 1, 1, 0.05), "Solid", background)
     end
@@ -631,7 +615,7 @@ looks = {
     {
         id = "EllesmereUI",
         name = "EllesmereUI",
-        desc = "Matches EllesmereUI's own panels: dark, square, with a faint light border, in its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its font or accent color.",
+        desc = "Matches EllesmereUI's default Clean theme: its dark, square panel with a thin border, its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its font or accent color.",
         available = function() return ellesmere() ~= nil end,
         settings = function() return ellesmereSettings() end,
         text = ellesmereText,
@@ -651,25 +635,6 @@ looks = {
         available = function() return ellesmere() ~= nil end,
         settings = function() return ellesmereSettings("class") end,
         text = ellesmereText,
-        picture = false,
-    },
-    {
-        id = "EllesmereUIBold",
-        name = "EllesmereUI Bold",
-        desc = "Matches EllesmereUI's Bold theme: its dark panel with a thick black border, its font and accent color.",
-        available = function() return ellesmere() ~= nil end,
-        settings = function() return ellesmereSettings("bold") end,
-        text = ellesmereText,
-        picture = false,
-    },
-    {
-        id = "EllesmereUINightfall",
-        name = "EllesmereUI Nightfall",
-        desc = "Matches EllesmereUI's Nightfall theme: its Dark Mode color with slightly rounded corners and a dark grey border, its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its Dark Mode colors.",
-        available = function() return ellesmere() ~= nil end,
-        settings = function() return ellesmereSettings("night") end,
-        text = ellesmereText,
-        picture = false,
     },
     {
         id = "Original",
