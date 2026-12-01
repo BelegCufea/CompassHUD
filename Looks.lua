@@ -631,7 +631,7 @@ looks = {
     {
         id = "EllesmereUI",
         name = "EllesmereUI",
-        desc = "Matches your EllesmereUI: its dark panel with a faint border, its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its theme.",
+        desc = "Matches EllesmereUI's own panels: dark, square, with a faint light border, in its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its font or accent color.",
         available = function() return ellesmere() ~= nil end,
         settings = function() return ellesmereSettings() end,
         text = ellesmereText,
