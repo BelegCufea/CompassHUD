@@ -535,7 +535,6 @@ looks = {
         desc = "A dark panel with rounded corners and a soft shadow instead of a border, white and grey letters.",
         settings = softSettings,
         text = WHITE_TEXT,
-        picture = false,
     },
     {
         id = "Line",
