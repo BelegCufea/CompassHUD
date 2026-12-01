@@ -2073,6 +2073,20 @@ GroupOptions = {
                         Addon:UpdateHUDSettings()
                     end,
                 },
+                -- narrow empty spacer: indents the full-name toggle under its "Show markers" toggle
+                IndentGroupPartyFullName = {
+                    type = "description", order = 14, name = "", width = 0.15,
+                    hidden = function() return not IS_FOREVER end,
+                },
+                GroupPartyFullName = {
+                    type = "toggle",
+                    name = "Party members' full names",
+                    desc = "Show party members' first name and surname. Off: first name only.",
+                    width = 1.5,
+                    order = 15,
+                    hidden = function() return not IS_FOREVER end,
+                    disabled = function() return not Addon.db.profile.GroupShowParty end,
+                },
                 GroupShowRaid = {
                     type = "toggle",
                     name = "Show markers for raid members",
@@ -2084,6 +2098,19 @@ GroupOptions = {
                         Addon:HideGroupIcons()
                         Addon:UpdateHUDSettings()
                     end,
+                },
+                IndentGroupRaidFullName = {
+                    type = "description", order = 24, name = "", width = 0.15,
+                    hidden = function() return not IS_FOREVER end,
+                },
+                GroupRaidFullName = {
+                    type = "toggle",
+                    name = "Raid members' full names",
+                    desc = "Show raid members' first name and surname. Off: first name only.",
+                    width = 1.5,
+                    order = 25,
+                    hidden = function() return not IS_FOREVER end,
+                    disabled = function() return not Addon.db.profile.GroupShowRaid end,
                 },
                 BlankGroupStayArrow = { type = "description", order = 29, fontSize = "small",name = "",width = "full", },
                 GroupStay = {

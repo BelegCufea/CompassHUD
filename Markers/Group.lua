@@ -10,6 +10,19 @@ local LSM               = LibStub("LibSharedMedia-3.0")
 local HBD               = LibStub("HereBeDragons-2.0")
 local GetClassColor = C_ClassColor.GetClassColor
 
+local SURNAME_SEPARATOR = Constants and Constants.CharacterNameSeparatorConsts
+    and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or " "
+
+-- "First Last" as the game's own frames show it (WoW: Forever); the first name alone when there is no
+-- surname or a name is a secret value (can't be joined).
+local function withSurname(name, surname)
+    if type(name) ~= "string" or type(surname) ~= "string" or surname == "" then return name end
+    if issecretvalue and (issecretvalue(name) or issecretvalue(surname)) then return name end
+    local tail = SURNAME_SEPARATOR .. surname
+    if name:sub(-#tail) == tail then return name end
+    return name .. tail
+end
+
 function createGroupMemberIcon(unit)
     local groupPointer = CreateFrame("FRAME", nil, HUD)
     HUD.groups[unit] = groupPointer
@@ -96,15 +109,27 @@ function updateGroupMember(unit)
             groupPointsTable[unit].x = x
             groupPointsTable[unit].y = y
             groupPointsTable[unit].instance = instance
-            groupPointsTable[unit].name, groupPointsTable[unit].realm = UnitName(unit)
-            groupPointsTable[unit].realm = groupPointsTable[unit].realm or player.realm
+            local name, second = UnitName(unit)
+            if IS_FOREVER then
+                groupPointsTable[unit].realm = player.realm
+                -- joined only when it changes: this runs several times a second per member
+                if name ~= groupPointsTable[unit].name or second ~= groupPointsTable[unit].surname then
+                    groupPointsTable[unit].surname = second
+                    groupPointsTable[unit].fullName = withSurname(name, second)
+                end
+            else
+                groupPointsTable[unit].realm = second or player.realm
+                groupPointsTable[unit].fullName = name
+            end
+            groupPointsTable[unit].name = name
             groupPointsTable[unit].active = true
             if player.x and player.y then
                 groupPointsTable[unit].distance = HBD:GetWorldDistance(instance, player.x, player.y, x, y)
             end
         end
     end
-    if groupPointsTable[unit].name == player.name and groupPointsTable[unit].realm == player.realm then
+    -- (not by name: on WoW: Forever two members can share a first name)
+    if UnitIsUnit(unit, "player") then
         groupPointsTable[unit].active = false
     end
     if not wasClass or wasClass ~= groupPointsTable[unit].className then
@@ -189,7 +214,8 @@ function setGroupIcons()
                 v.frame.texture:SetAtlas(differentZone and Options.GroupZoneTexture or Options.GroupTexture)
                 v.frame.texture:SetDesaturated(differentZone and Options.GroupZoneDesaturate)
                 v.frame.texture:SetRotation(markerRotate)
-                v.frame.Name.text:SetText(v.name)
+                local fullName = (v.type == "raid" and Options.GroupRaidFullName) or (v.type ~= "raid" and Options.GroupPartyFullName)
+                v.frame.Name.text:SetText(fullName and v.fullName or v.name)
                 local sizeX, sizeY = v.frame.Name.text:GetSize()
                 sizeX = sizeX or iconSize
                 sizeY = sizeY or iconSize

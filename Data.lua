@@ -94,6 +94,8 @@ poiCache = {}
 poiCacheContinents = {}
 supertrackTargets = {}
 groupPointsTable = {}
+-- WoW: Forever characters have a surname (UnitName's second value there; on other clients the realm).
+IS_FOREVER = WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
 STtexture = { last = {} } -- SuperTracker retexture state; last = what was applied to the icon
 editModeActive = false -- the game's Edit Mode is open (EditMode.lua)
 directions = {

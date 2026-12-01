@@ -1,3 +1,13 @@
+# Unreleased
+
+## New
+
+- **Full names of party and raid members** (`Party/Raid → General`, WoW: Forever): first name and surname, or the first name only, set apart for party (default: full name) and raid (default: first name).
+
+## Fixed
+
+- **Your own marker in a raid on WoW: Forever**: you are recognized by unit, not by name, so you no longer get a marker of your own, and a member who shares your first name still gets one.
+
 # v2.1.3 (29.11.2026)
 
 ## New

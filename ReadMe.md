@@ -139,7 +139,7 @@ The `Minimap icons` section covers standard WoW minimap icons (off by default). 
 
 #### Party/Raid
 
-In the `Party/Raid` section, you can configure the visibility of party and raid members, including icon textures, name display (class colors, fonts, backgrounds), and formatting.</br>
+In the `Party/Raid` section, you can configure the visibility of party and raid members, including icon textures, name display (class colors, fonts, backgrounds), and formatting. On WoW: Forever, the `General` tab sets whether names show with the surname, separately for party (default: full name) and raid (default: first name only).</br>
 (Default: Party only)
 
 Members on a different map (another continent, behind a portal, underground, ...) can get their own marker style; their direction may not be accurate.
