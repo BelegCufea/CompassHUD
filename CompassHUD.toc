@@ -2,7 +2,7 @@
 ## Title: CompassHUD
 ## IconTexture: Interface\AddOns\CompassHUD\textures\icon
 ## Notes: Simple compass HUD
-## Version: 2.1.3
+## Version: 2.2.0
 ## Author: Cufea
 ## Category: User Interface
 ## Category-enUS: User Interface
