@@ -608,7 +608,6 @@ looks = {
         available = function() return ellesmere() ~= nil end,
         settings = function() return ellesmereSettings(true) end,
         text = ellesmereText,
-        picture = false,
     },
     {
         id = "Original",
