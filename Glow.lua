@@ -6,7 +6,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local math, pairs = math, pairs
+local math, pairs, unpack = math, pairs, unpack
 local GetTime = GetTime
 local CreateColor = CreateColor
 -- presence-checked: not on every game version
@@ -19,23 +19,14 @@ local CHECK_INTERVAL = 0.2 -- seconds between checks of the quest areas
 local FADE_TIME = 0.3      -- seconds to fade the glow in or out
 local PULSE_PERIOD = 1.6   -- seconds of one pulse
 local SLICES = 32          -- pieces of the top and bottom glow, to fade it along the strip
-local CORNER_TEXTURE = [[Interface\Addons\]] .. ADDON_NAME .. [[\Media\GlowCorner]] -- quarter circle, the full opacity at its inner corner
 
 local glow = {
     frame = nil,
-    top = nil, bottom = nil,   -- lists of slices
-    left = nil, right = nil,   -- textures
-    corners = nil,             -- TOPLEFT, TOPRIGHT, BOTTOMLEFT, BOTTOMRIGHT
+    halo = nil,    -- the outer glow (newHalo, Rounded.lua)
     kind = nil,    -- "super" or "other": whose look is applied, nil when no quest area is entered
     styled = nil,  -- key of the look applied to the textures
     alpha = 0,     -- current fade, 0-1
     nextCheck = 0,
-}
-
--- The corner textures' coordinates: the texture has its inner corner at the bottom right.
-local CORNER_COORDS = {
-    TOPLEFT = { 0, 1, 0, 1 }, TOPRIGHT = { 1, 0, 0, 1 },
-    BOTTOMLEFT = { 0, 1, 1, 0 }, BOTTOMRIGHT = { 1, 0, 1, 0 },
 }
 
 function glowAvailable()
@@ -55,17 +46,7 @@ local function createGlow()
     frame:SetAllPoints(HUD)
     frame:SetFrameLevel(math.max(HUD:GetFrameLevel() - 1, 0))
     frame:Hide()
-    glow.top, glow.bottom = {}, {}
-    for i = 1, SLICES do
-        glow.top[i] = frame:CreateTexture(nil, "BACKGROUND")
-        glow.bottom[i] = frame:CreateTexture(nil, "BACKGROUND")
-        glow.top[i]:SetColorTexture(1, 1, 1, 1)
-        glow.bottom[i]:SetColorTexture(1, 1, 1, 1)
-    end
-    glow.left = frame:CreateTexture(nil, "BACKGROUND")
-    glow.right = frame:CreateTexture(nil, "BACKGROUND")
-    glow.left:SetColorTexture(1, 1, 1, 1)
-    glow.right:SetColorTexture(1, 1, 1, 1)
+    glow.halo = newHalo(frame, SLICES)
     -- the glow inside the compass (with an inset): the same strongest color at the edge, fading inward
     glow.innerTop, glow.innerBottom = {}, {}
     for i = 1, SLICES do
@@ -78,12 +59,12 @@ local function createGlow()
     glow.innerRight = frame:CreateTexture(nil, "BACKGROUND")
     glow.innerLeft:SetColorTexture(1, 1, 1, 1)
     glow.innerRight:SetColorTexture(1, 1, 1, 1)
-    glow.corners = {}
-    for name, coords in pairs(CORNER_COORDS) do
-        local corner = frame:CreateTexture(nil, "BACKGROUND")
-        corner:SetTexture(CORNER_TEXTURE)
-        corner:SetTexCoord(unpack(coords))
-        glow.corners[name] = corner
+    -- with rounded corners: the inner glow's corners, following the curve (Rounded.lua)
+    glow.innerCorners = {}
+    for corner, coords in pairs(CORNER_COORDS) do
+        local tex = frame:CreateTexture(nil, "BACKGROUND")
+        tex:SetTexCoord(unpack(coords))
+        glow.innerCorners[corner] = tex
     end
     frame:SetScript("OnUpdate", function(self, elapsed)
         -- eased off: still inside the area, so only weaker
@@ -115,39 +96,29 @@ local function styleGlow(kind)
     -- the glow also reaches 'inset' pixels into the compass
     inset = math.max(0, math.min(inset or 0, math.floor(HUD:GetHeight() / 2) - 1))
     local fade = Options.EdgeFade and Options.EdgeFadeFrame
-    local key = kind .. size .. "/" .. inset .. color.r .. color.g .. color.b .. color.a
+    local radius = roundedRadius(HUD)
+    local key = kind .. size .. "/" .. inset .. "/" .. radius .. color.r .. color.g .. color.b .. color.a
         .. (fade and (Options.EdgeFadeStart .. Options.EdgeFadeInner .. Options.EdgeFadeOuter .. Options.EdgeFadeCurve) or "")
         .. HUD:GetWidth() .. "x" .. HUD:GetHeight()
     if glow.styled == key then return end
     glow.styled = key
+    -- below the compass (its level may have changed since), above the shadow and the preview background
+    glow.frame:SetFrameLevel(math.max(HUD:GetFrameLevel() - 1, 0))
     local r, g, b, a = color.r, color.g, color.b, color.a
     local width = HUD:GetWidth()
-    local sliceWidth = width / SLICES
     local sideAlpha = a * (fade and edgeFadeAt(1) or 1)
 
-    for i = 1, SLICES do
-        local x0, x1 = (i - 1) * sliceWidth, i * sliceWidth
-        -- the fade at the middle of the slice (t = 0 in the middle of the strip, 1 at the edge)
-        local f = fade and edgeFadeAt(math.abs((x0 + x1) / 2 - width / 2) / (width / 2)) or 1
-        local strong, none = CreateColor(r, g, b, a * f), CreateColor(r, g, b, 0)
-        local top, bottom = glow.top[i], glow.bottom[i]
-        top:ClearAllPoints()
-        top:SetPoint("BOTTOMLEFT", HUD, "TOPLEFT", x0, 0)
-        top:SetPoint("BOTTOMRIGHT", HUD, "TOPLEFT", x1, 0)
-        top:SetHeight(size)
-        top:SetGradient("VERTICAL", strong, none)
-        bottom:ClearAllPoints()
-        bottom:SetPoint("TOPLEFT", HUD, "BOTTOMLEFT", x0, 0)
-        bottom:SetPoint("TOPRIGHT", HUD, "BOTTOMLEFT", x1, 0)
-        bottom:SetHeight(size)
-        bottom:SetGradient("VERTICAL", none, strong)
-    end
+    -- outside: around the frame, its corners following rounded ones
+    layoutHalo(glow.halo, HUD, color, size, radius, fade)
 
-    -- inside: the top and bottom strips run the full width (so no square is left in the corners),
-    -- the side strips run the full height too; where they overlap in the corners the glow is only a little stronger, and nothing cuts off at the edges
-    local innerWidth = width / SLICES
+    -- inside: strips along the edges, stopping at the corners; each corner is one piece (else the
+    -- strips would overlap there, twice as strong, and stick out past a rounded corner): along the
+    -- curve with rounded corners, the stronger of the two edges in a square corner (Rounded.lua)
+    local height = HUD:GetHeight()
+    local corner = radius > 0 and radius or inset
+    local innerWidth = (width - 2 * corner) / SLICES
     for i = 1, SLICES do
-        local x0, x1 = (i - 1) * innerWidth, i * innerWidth
+        local x0, x1 = corner + (i - 1) * innerWidth, corner + i * innerWidth
         local f = fade and edgeFadeAt(math.abs((x0 + x1) / 2 - width / 2) / (width / 2)) or 1
         local strong, none = CreateColor(r, g, b, a * f), CreateColor(r, g, b, 0)
         local top, bottom = glow.innerTop[i], glow.innerBottom[i]
@@ -167,44 +138,29 @@ local function styleGlow(kind)
     do
         local strong, none = CreateColor(r, g, b, sideAlpha), CreateColor(r, g, b, 0)
         glow.innerLeft:ClearAllPoints()
-        glow.innerLeft:SetPoint("TOPLEFT", HUD, "TOPLEFT", 0, 0)
-        glow.innerLeft:SetPoint("BOTTOMLEFT", HUD, "BOTTOMLEFT", 0, 0)
+        glow.innerLeft:SetPoint("TOPLEFT", HUD, "TOPLEFT", 0, -corner)
+        glow.innerLeft:SetPoint("BOTTOMLEFT", HUD, "BOTTOMLEFT", 0, corner)
         glow.innerLeft:SetWidth(math.max(inset, 1))
         glow.innerLeft:SetGradient("HORIZONTAL", strong, none)
-        glow.innerLeft:SetShown(inset > 0)
+        glow.innerLeft:SetShown(inset > 0 and height > 2 * corner)
         glow.innerRight:ClearAllPoints()
-        glow.innerRight:SetPoint("TOPRIGHT", HUD, "TOPRIGHT", 0, 0)
-        glow.innerRight:SetPoint("BOTTOMRIGHT", HUD, "BOTTOMRIGHT", 0, 0)
+        glow.innerRight:SetPoint("TOPRIGHT", HUD, "TOPRIGHT", 0, -corner)
+        glow.innerRight:SetPoint("BOTTOMRIGHT", HUD, "BOTTOMRIGHT", 0, corner)
         glow.innerRight:SetWidth(math.max(inset, 1))
         glow.innerRight:SetGradient("HORIZONTAL", none, strong)
-        glow.innerRight:SetShown(inset > 0)
+        glow.innerRight:SetShown(inset > 0 and height > 2 * corner)
     end
-
-    local strong, none = CreateColor(r, g, b, sideAlpha), CreateColor(r, g, b, 0)
-    glow.left:ClearAllPoints()
-    glow.left:SetPoint("TOPRIGHT", HUD, "TOPLEFT", 0, 0)
-    glow.left:SetPoint("BOTTOMRIGHT", HUD, "BOTTOMLEFT", 0, 0)
-    glow.left:SetWidth(size)
-    glow.left:SetGradient("HORIZONTAL", none, strong)
-    glow.right:ClearAllPoints()
-    glow.right:SetPoint("TOPLEFT", HUD, "TOPRIGHT", 0, 0)
-    glow.right:SetPoint("BOTTOMLEFT", HUD, "BOTTOMRIGHT", 0, 0)
-    glow.right:SetWidth(size)
-    glow.right:SetGradient("HORIZONTAL", strong, none)
-
-    -- the corners sit diagonally outside the HUD's corners
-    local corners = glow.corners
-    local function place(name, point, relative)
-        local corner = corners[name]
-        corner:ClearAllPoints()
-        corner:SetPoint(point, HUD, relative, 0, 0)
-        corner:SetSize(size, size)
-        corner:SetVertexColor(r, g, b, sideAlpha)
+    local file = inset > 0 and innerCornerTexture(radius, inset)
+    for point, tex in pairs(glow.innerCorners) do
+        if file then
+            tex:SetTexture(file)
+            tex:ClearAllPoints()
+            tex:SetPoint(point, HUD, point, 0, 0)
+            tex:SetSize(corner, corner)
+            tex:SetVertexColor(r, g, b, sideAlpha)
+        end
+        tex:SetShown(file and true or false)
     end
-    place("TOPLEFT", "BOTTOMRIGHT", "TOPLEFT")
-    place("TOPRIGHT", "BOTTOMLEFT", "TOPRIGHT")
-    place("BOTTOMLEFT", "TOPRIGHT", "BOTTOMLEFT")
-    place("BOTTOMRIGHT", "TOPLEFT", "BOTTOMRIGHT")
 end
 
 -- "super" while inside the supertracked quest's area, "other" for another watched quest (with

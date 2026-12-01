@@ -6,7 +6,6 @@ setfenv(1, Addon.env)
 local pairs, ipairs = pairs, ipairs
 local math, string, table = math, string, table
 
-local LSM               = LibStub("LibSharedMedia-3.0")
 local HBD               = LibStub("HereBeDragons-2.0")
 local GetClassColor = C_ClassColor.GetClassColor
 
@@ -62,25 +61,16 @@ function updateGroupMemberTexts(unit)
     else
         v.frame.Name.text:SetTextColor(nameTextColor.r, nameTextColor.g, nameTextColor.b, nameTextColor.a)
     end
-	local nameBackdrop = {
-		bgFile = LSM:Fetch("background", (v.type == "raid") and Options.GroupRaidNameBackground or Options.GroupPartyNameBackground),
-		edgeFile = LSM:Fetch("border", (v.type == "raid") and Options.GroupRaidNameBorder or Options.GroupPartyNameBorder),
-		edgeSize = (v.type == "raid") and Options.GroupRaidNameBorderThickness or Options.GroupPartyNameBorderThickness,
-		insets = { left = 0, right = 0, top = 0, bottom = 0 }
-	}
-	v.frame.Name:SetBackdrop(nameBackdrop)
-    local nameBackgroundColor = (v.type == "raid") and Options.GroupRaidNameBackgroundColor or Options.GroupPartyNameBackgroundColor
-    if ((v.type == "party" and Options.GroupPartyNameBackgroundClass) or (v.type == "raid" and Options.GroupRaidNameBackgroundClass)) and v.classColor then
-        v.frame.Name:SetBackdropColor(v.classColor.r, v.classColor.g, v.classColor.b, 1)
-    else
-        v.frame.Name:SetBackdropColor(nameBackgroundColor.r, nameBackgroundColor.g, nameBackgroundColor.b, nameBackgroundColor.a)
-    end
-    local nameBorderColor = (v.type == "raid") and Options.GroupRaidNameBorderColor or Options.GroupPartyNameBorderColor
-    if ((v.type == "party" and Options.GroupPartyNameBorderClass) or (v.type == "raid" and Options.GroupRaidNameBorderClass)) and v.classColor then
-        v.frame.Name:SetBackdropBorderColor(v.classColor.r, v.classColor.g, v.classColor.b, 1)
-    else
-	    v.frame.Name:SetBackdropBorderColor(nameBorderColor.r, nameBorderColor.g, nameBorderColor.b, nameBorderColor.a)
-    end
+    local plate = (v.type == "raid") and "GroupRaidName" or "GroupPartyName"
+    local classColor = v.classColor and { r = v.classColor.r, g = v.classColor.g, b = v.classColor.b, a = 1 }
+    setFrameBackdrop(v.frame.Name, {
+        background = Options[plate .. "Background"],
+        backgroundColor = Options[plate .. "BackgroundClass"] and classColor or Options[plate .. "BackgroundColor"],
+        border = Options[plate .. "Border"],
+        borderColor = Options[plate .. "BorderClass"] and classColor or Options[plate .. "BorderColor"],
+        thickness = Options[plate .. "BorderThickness"],
+        radius = Options[plate .. "CornerRadius"],
+    })
 end
 
 function updateGroupMember(unit)

@@ -639,17 +639,20 @@ function Addon:UpdateHUDSettings()
 	HUD:SetFrameLevel(Options.Level)
     HUD:SetAlpha(Options.Transparency)
 
-	local backdrop = {
-		bgFile = LSM:Fetch("background", Options.Background),
-		edgeFile = LSM:Fetch("border", Options.Border),
-		edgeSize = Options.BorderThickness,
-		insets = { left = 0, right = 0, top = 0, bottom = 0 }
-	}
-	HUD:SetBackdrop(backdrop)
-    HUD:SetBackdropColor(Options.BackgroundColor.r,Options.BackgroundColor.g, Options.BackgroundColor.b, Options.BackgroundColor.a)
-	HUD:SetBackdropBorderColor(Options.BorderColor.r,Options.BorderColor.g, Options.BorderColor.b, Options.BorderColor.a)
-    -- fade toward the edges: the background and border (Compass.lua)
+    -- the frame: backdrop, or rounded corners (Rounded.lua)
+    setFrameBackdrop(HUD, {
+        background = Options.Background, backgroundColor = Options.BackgroundColor,
+        border = Options.Border, borderColor = Options.BorderColor,
+        thickness = Options.BorderThickness, radius = Options.CornerRadius,
+    })
+    -- fade toward the edges: the background and border (Compass.lua); the shadow around it
     fadeHUDFrame()
+    updateShadow()
+    HUD.afterRoundedLayout = function()
+        fadeHUDFrame()
+        updateShadow()
+        refreshGlow()
+    end
 
     -- the adjustments above keep the centre in place when the scale or width changes;
     -- store the result (and any clamping to the screen) as the new position

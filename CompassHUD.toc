@@ -29,6 +29,7 @@ Init.lua
 Data.lua
 Defaults.lua
 Util.lua
+Rounded.lua
 Options.lua
 Looks.lua
 Compass.lua

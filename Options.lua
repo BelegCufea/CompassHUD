@@ -384,6 +384,56 @@ Addon.Options = {
                                 Addon:UpdateHUDSettings()
                             end,
                         },
+                        CornerRadius = {
+                            type = "range",
+                            order = 72,
+                            name = "Rounded corners",
+                            desc = "How round the corners are, in pixels; 0 for square corners. With rounded corners the border is a plain line in the border color.",
+                            min = 0,
+                            max = 16,
+                            step = 1,
+                        },
+                        ShadowGroup = {
+                            type = "group",
+                            order = 75,
+                            name = "Shadow",
+                            inline = true,
+                            args = {
+                                Shadow = {
+                                    type = "toggle",
+                                    order = 10,
+                                    name = "Show",
+                                    desc = "A soft shadow around the compass.",
+                                },
+                                ShadowSize = {
+                                    type = "range",
+                                    order = 20,
+                                    name = "Size",
+                                    min = 1,
+                                    max = 32,
+                                    step = 1,
+                                    disabled = function() return not Options.Shadow end,
+                                },
+                                ShadowColor = {
+                                    type = "color",
+                                    order = 30,
+                                    name = "Color",
+                                    width = 1/2,
+                                    hasAlpha = true,
+                                    get = function(info)
+                                        return Options[info[#info]].r, Options[info[#info]].g, Options[info[#info]].b, Options[info[#info]].a
+                                    end,
+                                    set = function (info, r, g, b, a)
+                                        Options[info[#info]].r = r
+                                        Options[info[#info]].g = g
+                                        Options[info[#info]].b = b
+                                        Options[info[#info]].a = a
+                                        Addon:UpdateHUDSettings()
+                                    end,
+                                    disabled = function() return not Options.Shadow end,
+                                },
+                            },
+                        },
                         LineGroup = {
                             type = "group",
                             order = 80,
@@ -1125,6 +1175,15 @@ Addon.Options = {
                                 Options[info[#info]].a = a
                                 Addon:UpdateHUDSettings()
                             end,
+                        },
+                        HeadingCornerRadius = {
+                            type = "range",
+                            order = 85,
+                            name = "Rounded corners",
+                            desc = "How round the corners are, in pixels; 0 for square corners. With rounded corners the border is a plain line in the border color.",
+                            min = 0,
+                            max = 16,
+                            step = 1,
                         },
                         HeadingText = { type = "header", order = 89, name = "Text settings", },
                         HeadingFont = {
@@ -2452,6 +2511,18 @@ GroupOptions = {
                             end,
                             disabled = function() return not Addon.db.profile.GroupPartyNameShow or Addon.db.profile.GroupPartyNameBackgroundClass end,
                         },
+                        BlankGroupPartyNameCornerRadius = { type = "description", order = 84, fontSize = "small",name = "",width = "full", },
+                        GroupPartyNameCornerRadius = {
+                            type = "range",
+                            order = 85,
+                            name = "Rounded corners",
+                            desc = "How round the corners are, in pixels; 0 for square corners. With rounded corners the border is a plain line in the border color.",
+                            width = 1,
+                            min = 0,
+                            max = 16,
+                            step = 1,
+                            disabled = function() return not Addon.db.profile.GroupPartyNameShow end,
+                        },
                         HeaderGroupPartyFont = { type = "header", order = 89, name = "Font", },
                         GroupPartyNameClassColor = {
                             type = "toggle",
@@ -2619,6 +2690,18 @@ GroupOptions = {
                                 Addon:UpdateHUDSettings()
                             end,
                             disabled = function() return not Addon.db.profile.GroupRaidNameShow or Addon.db.profile.GroupRaidNameBackgroundClass end,
+                        },
+                        BlankGroupRaidNameCornerRadius = { type = "description", order = 284, fontSize = "small",name = "",width = "full", },
+                        GroupRaidNameCornerRadius = {
+                            type = "range",
+                            order = 285,
+                            name = "Rounded corners",
+                            desc = "How round the corners are, in pixels; 0 for square corners. With rounded corners the border is a plain line in the border color.",
+                            width = 1,
+                            min = 0,
+                            max = 16,
+                            step = 1,
+                            disabled = function() return not Addon.db.profile.GroupRaidNameShow end,
                         },
                         HeaderGroupPartyFont = { type = "header", order = 289, name = "Font", },
                         GroupRaidNameClassColor = {

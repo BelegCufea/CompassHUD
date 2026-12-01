@@ -242,13 +242,35 @@ local function fadeFramePiece(piece, slices, fade, color, wrap)
     return slices
 end
 
+-- With rounded corners (Rounded.lua) its own pieces take the backdrop's place: these span the width.
+local ROUNDED_WIDE_PIECES = { "bodyMiddle", "borderTop", "borderBottom" }
+
 function fadeHUDFrame()
     local fade = Options.EdgeFade and Options.EdgeFadeFrame
     HUD.frameSlices = HUD.frameSlices or {}
+    local rounded = HUD.roundedLook and HUD.rounded
     for name, colorKey in pairs(FRAME_WIDE_PIECES) do
         -- the backdrop tiles the border (repeating coordinates), not the background (tile is not set)
         local wrap = name ~= "Center" and "REPEAT" or "CLAMP"
-        HUD.frameSlices[name] = fadeFramePiece(HUD[name], HUD.frameSlices[name], fade, Options[colorKey], wrap)
+        HUD.frameSlices[name] = fadeFramePiece(not rounded and HUD[name] or nil, HUD.frameSlices[name], fade, Options[colorKey], wrap)
+    end
+    -- rounded: the pieces drawn (others only drop their slices), then the edge pieces at the edge's opacity
+    local wide = {}
+    for _, item in ipairs(rounded and rounded.wide or {}) do wide[item.key] = item end
+    for _, key in ipairs(ROUNDED_WIDE_PIECES) do
+        local item, name = wide[key], "rounded" .. key
+        HUD.frameSlices[name] = fadeFramePiece(item and item.tex, HUD.frameSlices[name], fade,
+            item and item.color, item and item.wrap)
+    end
+    if rounded then
+        if fade then
+            local edge = edgeFadeAt(1)
+            for _, item in ipairs(rounded.edge) do
+                local color = item.color
+                item.tex:SetVertexColor(color.r, color.g, color.b, color.a * edge)
+            end
+        end
+        return
     end
     -- corners and side borders: the border color at the edge's opacity; without fading the
     -- backdrop has just set the border color itself
@@ -518,15 +540,11 @@ function updateCompassHUD()
 	HUD.heading:SetFrameLevel(Options.Level+Options.HeadingStrataLevel)
     HUD.heading:SetAlpha(Options.HeadingTransparency)
 
-	local headingBackdrop = {
-		bgFile = LSM:Fetch("background", Options.HeadingBackground),
-		edgeFile = LSM:Fetch("border", Options.HeadingBorder),
-		edgeSize = Options.HeadingBorderThickness,
-		insets = { left = 0, right = 0, top = 0, bottom = 0 }
-	}
-	HUD.heading:SetBackdrop(headingBackdrop)
-    HUD.heading:SetBackdropColor(Options.HeadingBackgroundColor.r,Options.HeadingBackgroundColor.g, Options.HeadingBackgroundColor.b, Options.HeadingBackgroundColor.a)
-	HUD.heading:SetBackdropBorderColor(Options.HeadingBorderColor.r,Options.HeadingBorderColor.g, Options.HeadingBorderColor.b, Options.HeadingBorderColor.a)
+    setFrameBackdrop(HUD.heading, {
+        background = Options.HeadingBackground, backgroundColor = Options.HeadingBackgroundColor,
+        border = Options.HeadingBorder, borderColor = Options.HeadingBorderColor,
+        thickness = Options.HeadingBorderThickness, radius = Options.HeadingCornerRadius,
+    })
 
     local headingFont = LSM:Fetch("font", Options.HeadingFont)
     HUD.heading.text = HUD.heading.text or HUD.heading:CreateFontString(nil, "OVERLAY", "GameFontNormal")

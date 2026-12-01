@@ -24,6 +24,7 @@ local pcall, math = pcall, math
 local LOOK_SETTINGS = {
     -- frame
     "Transparency", "Border", "BorderThickness", "BorderColor", "Background", "BackgroundColor",
+    "CornerRadius", "Shadow", "ShadowSize", "ShadowColor",
     -- facing marker in the middle, arrow of a pointer staying at the edge, edge line
     "PinVisible", "PinShape", "PinPosition", "PinSize", "PinThickness", "PinOffset", "PinColor",
     "StayArrow", "StayAtlasID",
@@ -35,7 +36,7 @@ local LOOK_SETTINGS = {
     "UseCustomCompass", "CompassTextureTexture",
     -- heading box
     "HeadingTransparency", "HeadingBorder", "HeadingBorderThickness", "HeadingBorderColor",
-    "HeadingBackground", "HeadingBackgroundColor", "HeadingFont", "HeadingFontSize",
+    "HeadingBackground", "HeadingBackgroundColor", "HeadingCornerRadius", "HeadingFont", "HeadingFontSize",
     "HeadingFontFlags", "HeadingFontColor", "HeadingFontPositionV", "HeadingFontPositionH",
     -- the font of all marker texts without a font of their own
     "PointerFontCustom", "PointerFont", "PointerFontSize", "PointerFontFlags", "PointerFontColor",
@@ -53,7 +54,7 @@ local FONT_SUFFIXES = { "CustomFont", "Font", "FontSize", "FontFlags", "FontColo
 local GROUP_NAME_SUFFIXES = {
     "CustomFont", "Font", "FontSize", "FontFlags", "FontColor", "ClassColor",
     "Border", "BorderThickness", "BorderClass", "BorderColor",
-    "Background", "BackgroundClass", "BackgroundColor",
+    "Background", "BackgroundClass", "BackgroundColor", "CornerRadius",
 }
 
 -- A pointer type's look (Options.Pointers[<type>].<field>)
@@ -156,8 +157,9 @@ local function rgb(r, g, b, a)
 end
 
 -- The frame, heading box and party/raid name plates in one style: border (LSM name), its
--- thickness and color, background (LSM name) and its color.
-local function frameSettings(settings, border, thickness, borderColor, background, backgroundColor)
+-- thickness and color, background (LSM name) and its color, and the corner radius (rounded
+-- corners, Rounded.lua; square when not given).
+local function frameSettings(settings, border, thickness, borderColor, background, backgroundColor, radius)
     settings.Border, settings.BorderThickness, settings.BorderColor = border, thickness, borderColor
     settings.Background, settings.BackgroundColor = background, backgroundColor
     settings.HeadingBorder, settings.HeadingBorderThickness, settings.HeadingBorderColor = border, thickness, borderColor
@@ -166,6 +168,16 @@ local function frameSettings(settings, border, thickness, borderColor, backgroun
         settings[plate .. "Border"], settings[plate .. "BorderThickness"], settings[plate .. "BorderColor"] = border, thickness, borderColor
         settings[plate .. "Background"], settings[plate .. "BackgroundColor"] = background, backgroundColor
     end
+    if radius then
+        settings.CornerRadius, settings.HeadingCornerRadius = radius, radius
+        settings.GroupPartyNameCornerRadius, settings.GroupRaidNameCornerRadius = radius, radius
+    end
+    return settings
+end
+
+-- The soft shadow around the compass: its size and color.
+local function shadowSettings(settings, size, color)
+    settings.Shadow, settings.ShadowSize, settings.ShadowColor = true, size, color
     return settings
 end
 
@@ -363,6 +375,19 @@ local function glassSettings()
     return edgeFadeSettings(s, 0.4, 0.2, "SMOOTH", true)
 end
 
+-- Soft: a dark panel with rounded corners and a soft shadow instead of a border, white and grey letters.
+local function softSettings()
+    local s = frameSettings({}, "None", 1, rgb(0, 0, 0, 0), "Solid", rgb(0.06, 0.06, 0.07, 0.8), 8)
+    shadowSettings(s, 8, rgb(0, 0, 0, 0.6))
+    letterSettings(s,
+        { font = "Arial Narrow", size = 14, flags = "OUTLINE", color = WHITE },
+        { font = "Arial Narrow", size = 12, flags = "OUTLINE", color = LIGHT_GREY },
+        { font = "Arial Narrow", size = 9, flags = "", color = GREY })
+    headingFont(s, "Arial Narrow", 14, "OUTLINE", WHITE)
+    facingMarker(s, "NOTCH", WHITE, "TOP", 1, 2)
+    return glowColors(s, WHITE, rgb(0.55, 0.75, 0.95), 6)
+end
+
 -- Gold fading: Classic gold's dialog frame and letters, fading out to the sides.
 local function classicFadeSettings()
     local s = classicSettings()
@@ -443,13 +468,20 @@ local function ellesmereStyle()
     return font, flags, accent
 end
 
-local function ellesmereSettings()
+-- soft: EllesmereUI's Soft theme, rounded corners and a soft shadow instead of the border
+local function ellesmereSettings(soft)
     local EUI = ellesmere()
     local font, flags, accent = ellesmereStyle()
     local bg = EUI.DARK_BG
     local background = type(bg) == "table" and rgb(bg.r or bg[1] or 0.069, bg.g or bg[2] or 0.058, bg.b or bg[3] or 0.047, 0.8)
         or rgb(0.069, 0.058, 0.047, 0.8)
-    local s = frameSettings({}, "CompassHUD Pixel", 1, colorOf(EUI.BORDER_COLOR) or rgb(1, 1, 1, 0.05), "Solid", background)
+    local s
+    if soft then
+        s = frameSettings({}, "None", 1, rgb(0, 0, 0, 0), "Solid", background, 8)
+        shadowSettings(s, 8, rgb(0, 0, 0, 0.6))
+    else
+        s = frameSettings({}, "CompassHUD Pixel", 1, colorOf(EUI.BORDER_COLOR) or rgb(1, 1, 1, 0.05), "Solid", background)
+    end
     letterSettings(s,
         { font = font, size = 14, flags = flags, color = accent },
         { font = font, size = 12, flags = flags, color = rgb(0.9, 0.9, 0.9) },
@@ -496,6 +528,14 @@ looks = {
         desc = "A dark band with a thin border, white and grey letters; the whole compass fades out toward the sides.",
         settings = glassSettings,
         text = WHITE_TEXT,
+    },
+    {
+        id = "Soft",
+        name = "Soft",
+        desc = "A dark panel with rounded corners and a soft shadow instead of a border, white and grey letters.",
+        settings = softSettings,
+        text = WHITE_TEXT,
+        picture = false,
     },
     {
         id = "Line",
@@ -559,8 +599,17 @@ looks = {
         name = "EllesmereUI",
         desc = "Matches your EllesmereUI: its dark panel with a faint border, its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its theme.",
         available = function() return ellesmere() ~= nil end,
-        settings = ellesmereSettings,
+        settings = function() return ellesmereSettings(false) end,
         text = ellesmereText,
+    },
+    {
+        id = "EllesmereUISoft",
+        name = "EllesmereUI Soft",
+        desc = "Matches EllesmereUI's Soft theme: its dark panel with rounded corners and a soft shadow, its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its theme.",
+        available = function() return ellesmere() ~= nil end,
+        settings = function() return ellesmereSettings(true) end,
+        text = ellesmereText,
+        picture = false,
     },
     {
         id = "Original",
@@ -885,9 +934,10 @@ local function setPreviewBackground(key)
         previewFrame.texture = previewFrame:CreateTexture(nil, "BACKGROUND")
         previewFrame.texture:SetAllPoints()
     end
-    -- just below the compass, around it and under the marker texts (above) and pointer texts (below)
+    -- below the compass, around it and under the marker texts (above) and pointer texts (below);
+    -- also below the quest-area glow (one level below the compass) and the shadow (two levels)
     previewFrame:SetFrameStrata(HUD:GetFrameStrata())
-    previewFrame:SetFrameLevel(math.max(HUD:GetFrameLevel() - 1, 0))
+    previewFrame:SetFrameLevel(math.max(HUD:GetFrameLevel() - 3, 0))
     previewFrame:ClearAllPoints()
     previewFrame:SetPoint("TOPLEFT", HUD, "TOPLEFT", -40, 90)
     previewFrame:SetPoint("BOTTOMRIGHT", HUD, "BOTTOMRIGHT", 40, -90)

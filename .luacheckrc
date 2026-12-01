@@ -44,7 +44,7 @@ read_globals = Append(read_globals, {
 -- names of all the others. They are read from the files here, so the list never goes stale: a
 -- line starting with `function name(`, `name =` or `name, other =` (no indentation) defines one.
 local SHARED_ENV_FILES = {
-    "Init.lua", "Data.lua", "Defaults.lua", "Util.lua", "Options.lua", "Looks.lua", "Compass.lua",
+    "Init.lua", "Data.lua", "Defaults.lua", "Util.lua", "Rounded.lua", "Options.lua", "Looks.lua", "Compass.lua",
     "API.lua", "Markers/Common.lua", "Markers/Supertracker.lua", "Markers/Group.lua",
     "Markers/Gathering.lua", "Markers/POI.lua", "Markers/Questie.lua", "Markers/TomTom.lua",
     "Markers/HandyNotes.lua", "Speech.lua", "Glow.lua", "EditMode.lua", "CompassHUD.lua",

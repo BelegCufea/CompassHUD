@@ -41,6 +41,12 @@ Addon.Defaults = {
         BorderColor     = {r = 255/255, g = 215/255, b = 0/255, a = 1},
         Background      = 'Blizzard Tooltip',
         BackgroundColor = {r = 1, g = 1, b = 1, a = 1},
+        -- rounded corners: radius in pixels, 0 = square (Rounded.lua)
+        CornerRadius    = 0,
+        -- the soft shadow around the compass (Rounded.lua)
+        Shadow          = false,
+        ShadowSize      = 8,
+        ShadowColor     = {r = 0, g = 0, b = 0, a = 0.6},
         -- the facing marker in the middle (PinVisible above; shapes: facingMarkerShapes, Data.lua)
         PinShape        = "TICK",
         PinPosition     = "TOP", -- TOP, BOTTOM, BOTH (not for the line through the compass)
@@ -98,7 +104,8 @@ Addon.Defaults = {
         HeadingBorderColor     = {r = 255/255, g = 215/255, b = 0/255, a = 1},
         HeadingBackground      = 'Blizzard Tooltip',
         HeadingBackgroundColor = {r = 1, g = 1, b = 1, a = 1},
-        HeadingFont            = 'Arial Narrow',
+        HeadingCornerRadius    = 0,
+        HeadingFont          = 'Arial Narrow',
         HeadingFontSize        = 14,
         HeadingFontFlags       = 'OUTLINE',
         HeadingFontColor       = {r = 255/255, g = 215/255, b = 0/255, a = 1},
@@ -208,6 +215,8 @@ Addon.Defaults = {
         GroupRaidNameBackground       = 'Blizzard Tooltip',
         GroupRaidNameBackgroundClass  = false,
         GroupRaidNameBackgroundColor  = {r = 1, g = 1, b = 1, a = 1},
+        GroupPartyNameCornerRadius    = 0,
+        GroupRaidNameCornerRadius     = 0,
         -- The marker sources' settings (<prefix>Radius, ...) are added by registerMarkerSource from
         -- markerSourceDefaults below and each source's own defaults (Markers/*.lua). The minimap
         -- icons' filters and other settings of their own:
