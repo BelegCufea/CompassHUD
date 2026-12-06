@@ -92,6 +92,7 @@ Addon.Defaults = {
         -- portal), ROUTE (FarstriderLib's route, else as TRANSITION: also without the library). Was
         -- UseCurrentMap (migrateProfile).
         OtherZonePointer = "ROUTE",
+        TomTomRoute     = true, -- TomTom's crazy arrow: FarstriderLib's route to a waypoint in another zone
         UseMeters       = false,
         RoundDistance   = false,
         StraightArrivalTime = false,

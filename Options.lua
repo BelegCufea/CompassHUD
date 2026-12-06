@@ -1587,8 +1587,8 @@ SupertrackerOptions = {
                     desc = "Where the pointer leads when the tracked quest or map pin is in another zone:\n\n"
                         .. "|cffffd100The target itself|r: straight toward it.\n\n"
                         .. "|cffffd100The game's next exit or portal|r: the way out of your zone the game suggests (an exit, an entrance, a portal), with its hint after the name.\n\n"
-                        .. "|cffffd100A route (FarstriderLib)|r: along a route planned by FarstriderLib, to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one. Where it knows no route, the pointer leads to the game's next exit or portal. Needs the FarstriderLib and FarstriderLib Data addons. Also for TomTom's arrow.\n\n"
-                        .. "TomTom's arrow otherwise always points at its waypoint itself.",
+                        .. "|cffffd100A route (FarstriderLib)|r: along a route planned by FarstriderLib, to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one. Where it knows no route, the pointer leads to the game's next exit or portal. Needs the FarstriderLib and FarstriderLib Data addons.\n\n"
+                        .. "TomTom's crazy arrow has its own setting (Minimap tracking -> TomTom -> Crazy arrow).",
                     -- Without the library a route is the game's exit or portal (Supertracker.lua): then
                     -- only that one is listed, under the exit's name, and a saved TRANSITION shows as it.
                     values = function()
@@ -1614,9 +1614,8 @@ SupertrackerOptions = {
                     end,
                     set = function(info, value)
                         Addon.db.profile[info[#info]] = value
-                        resetRoute()
+                        resetRoute("game")
                         resolveSuperTrackedTarget("OPTIONS")
-                        reapplyTomTomTarget()
                     end,
                 },
                 HideFar = {
@@ -3726,6 +3725,20 @@ function Addon:ConstructDefaultsAndOptions()
                 set = function(_, value)
                     Options.HideTomTomAtTarget = value
                     Addon:UpdateHUDSettings()
+                end,
+            },
+            TomTomRoute = {
+                type = "toggle",
+                order = 1.5,
+                name = "Lead the way with FarstriderLib",
+                desc = "If the crazy arrow's waypoint is in another zone, the pointer leads you along a route planned by FarstriderLib: to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one. Otherwise the pointer points straight at the waypoint, like TomTom's arrow.\n\nNeeds the FarstriderLib and FarstriderLib Data addons.",
+                width = "full",
+                disabled = function() return type(_G.FarstriderLib_API) ~= "table" end,
+                get = function() return Options.TomTomRoute end,
+                set = function(_, value)
+                    Options.TomTomRoute = value
+                    resetRoute("tomtom")
+                    reapplyTomTomTarget()
                 end,
             },
             -- the same setting as on the Speech tab

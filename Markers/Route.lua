@@ -61,19 +61,27 @@ function replanRoute(name)
     refreshTarget(name)
 end
 
--- FarstriderLib's API table, when it is loaded and routes are turned on
-function routeLibrary()
+-- Whether a pointer's routes are turned on: the game's target (Supertracker -> Navigation) and
+-- TomTom's arrow (TomTom -> Crazy arrow) have a setting each.
+local function routeWanted(name)
+    if name == "tomtom" then return Options.TomTomRoute end
+    return Options.OtherZonePointer == "ROUTE"
+end
+
+-- FarstriderLib's API table, when it is loaded and routes are turned on for the pointer (name:
+-- "game" or "tomtom"; nil: for either)
+function routeLibrary(name)
     local lib = _G.FarstriderLib_API
-    if Options.OtherZonePointer ~= "ROUTE" or type(lib) ~= "table" or type(lib.FindTrailTo) ~= "function" then
-        return nil
-    end
+    if type(lib) ~= "table" or type(lib.FindTrailTo) ~= "function" then return nil end
+    if name and not routeWanted(name) then return nil end
+    if not name and not (routeWanted("game") or routeWanted("tomtom")) then return nil end
     if not rebuildHooked and type(lib.RegisterRebuildCallback) == "function" then
         rebuildHooked = true
         lib.RegisterRebuildCallback(function()
             routeGeneration = routeGeneration + 1
             Addon.DEBUG:Info("Route: FarstriderLib rebuilt its network, planning again")
-            for name in pairs(routes) do
-                if not routes[name].ride then replanRoute(name) end
+            for pointer, route in pairs(routes) do
+                if not route.ride then replanRoute(pointer) end
             end
         end)
     end
@@ -128,7 +136,7 @@ end
 -- after the ride.
 function routeStep(name, uiMapID, x, y, playerUiMapId)
     local route = routes[name]
-    local lib = routeLibrary()
+    local lib = routeLibrary(name)
     if not route or not lib or not (uiMapID and x and y and playerUiMapId) then return end
     local target = string.format("%d:%.4f:%.4f", uiMapID, x, y)
     if route.ride and route.ride.target ~= target then
@@ -194,9 +202,9 @@ function routeActive(name)
     return route ~= nil and (route.current ~= nil or route.ride ~= nil)
 end
 
--- Routes turned off or on: forget everything.
-function resetRoute()
-    for name in pairs(routes) do routes[name] = {} end
+-- A pointer's routes turned off or on: forget its route.
+function resetRoute(name)
+    routes[name] = {}
 end
 
 -- On the way of a step that is ridden (flight, boat, zeppelin): the step is taken.
@@ -293,12 +301,14 @@ function checkRouteProgress()
     if playerMap and playerMap ~= lastPlayerMap then
         local first = lastPlayerMap == nil
         lastPlayerMap = playerMap
-        if not first and not routes.tomtom.ride then refreshTarget("tomtom") end
+        if not first and routeWanted("tomtom") and not routes.tomtom.ride then refreshTarget("tomtom") end
     end
 
     local px, py, playerInstance = HBD:GetPlayerWorldPosition()
     local onTaxi = UnitOnTaxi("player")
     for name in pairs(routes) do
-        checkRoute(name, now, px, py, playerInstance, onTaxi)
+        if routeWanted(name) then
+            checkRoute(name, now, px, py, playerInstance, onTaxi)
+        end
     end
 end
