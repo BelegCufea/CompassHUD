@@ -1580,33 +1580,36 @@ SupertrackerOptions = {
                     order = 60,
                     disabled = function() return not Addon.db.profile.PointerStay end,
                 },
-                HideFar = {
-                    type = "toggle",
-                    name = "Hide pointers to other continents",
-                    desc = "Hide pointers that are located on other continents or in zones that require map transitions.",
+                HeaderNavigation = { type = "header", order = 62, name = "Navigation" },
+                OtherZonePointer = {
+                    type = "select",
+                    name = "Targets in another zone",
+                    desc = "Where the pointer leads when the tracked quest or map pin is in another zone:\n\n"
+                        .. "|cffffd100The target itself|r: straight toward it.\n\n"
+                        .. "|cffffd100The game's next exit or portal|r: the way out of your zone the game suggests (an exit, an entrance, a portal), with its hint after the name.\n\n"
+                        .. "|cffffd100A route (FarstriderLib)|r: along a route planned by FarstriderLib, to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one. Where it knows no route, the pointer leads to the game's next exit or portal. Needs the FarstriderLib and FarstriderLib Data addons. Also for TomTom's arrow.\n\n"
+                        .. "TomTom's arrow otherwise always points at its waypoint itself.",
+                    values = function()
+                        local route = type(_G.FarstriderLib_API) == "table" and "A route (FarstriderLib)"
+                            or "A route (needs FarstriderLib)"
+                        return { TARGET = "The target itself", TRANSITION = "The game's next exit or portal", ROUTE = route }
+                    end,
+                    sorting = { "TARGET", "TRANSITION", "ROUTE" },
                     width = 1.5,
-                    order = 65,
-                },
-                UseCurrentMap = {
-                    type = "toggle",
-                    name = "Use map transition for pointers",
-                    desc = "If the tracked quest or map pin is located in a different zone, the pointer will attempt to use map-suggested transitions (e.g., portals, entrances) instead of pointing directly to the marker.",
-                    width = 1.5,
-                    order = 66,
-                },
-                UseRoutes = {
-                    type = "toggle",
-                    name = "Lead the way with FarstriderLib",
-                    desc = "If the tracked quest or map pin (or TomTom's arrow) is in another zone, the pointer leads you along a route planned by FarstriderLib: to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one.\n\nNeeds the FarstriderLib and FarstriderLib Data addons.",
-                    width = 1.5,
-                    order = 67,
-                    disabled = function() return type(_G.FarstriderLib_API) ~= "table" end,
+                    order = 64,
                     set = function(info, value)
                         Addon.db.profile[info[#info]] = value
                         resetRoute()
                         resolveSuperTrackedTarget("OPTIONS")
                         reapplyTomTomTarget()
                     end,
+                },
+                HideFar = {
+                    type = "toggle",
+                    name = "Hide pointers to other continents",
+                    desc = "Hide pointers that are located on other continents or in zones that require map transitions.",
+                    width = 1.5,
+                    order = 66,
                 },
                 HeaderHere ={ type = "header", order = 70, name = "When you're there" },
                 HereShow = {

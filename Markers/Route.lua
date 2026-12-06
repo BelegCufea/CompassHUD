@@ -64,7 +64,7 @@ end
 -- FarstriderLib's API table, when it is loaded and routes are turned on
 function routeLibrary()
     local lib = _G.FarstriderLib_API
-    if not Options.UseRoutes or type(lib) ~= "table" or type(lib.FindTrailTo) ~= "function" then
+    if Options.OtherZonePointer ~= "ROUTE" or type(lib) ~= "table" or type(lib.FindTrailTo) ~= "function" then
         return nil
     end
     if not rebuildHooked and type(lib.RegisterRebuildCallback) == "function" then

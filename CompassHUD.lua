@@ -582,6 +582,16 @@ function migrateProfile()
         end
         filter[poiTypeEnum.QUEST .. "_complete"] = nil
     end
+    -- "Use map transitions" became Supertracker -> Navigation -> "Targets in another zone"
+    -- (OtherZonePointer). Only false was ever saved (true was the default). UseRoutes was a toggle
+    -- of FarstriderLib test builds.
+    if Options.UseCurrentMap ~= nil then
+        if Options.UseCurrentMap == false then
+            Options.OtherZonePointer = "TARGET"
+        end
+        Options.UseCurrentMap = nil
+    end
+    Options.UseRoutes = nil
 end
 
 -- Size by pixels: the scales follow from the wanted HUD size (border included), so everything

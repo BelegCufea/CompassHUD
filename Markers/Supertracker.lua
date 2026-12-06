@@ -601,8 +601,8 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     -- aims at its waypoint itself (or follows its route)
     if not routed and questID ~= tomTom and playerUiMapId and uiMapID ~= playerUiMapId then
         local mx, my, waypointDescription = GetNextWaypointForMapTracker(playerUiMapId)
-        if Options.UseCurrentMap and not (moreArgs and moreArgs.exactPlace) then
-            -- Use map transitions
+        if Options.OtherZonePointer ~= "TARGET" and not (moreArgs and moreArgs.exactPlace) then
+            -- the game's next exit or portal (also where a route is wanted but there is none)
             if mx and my then
                 x, y, HBDuiMapID = mx, my, playerUiMapId
             end

@@ -88,8 +88,9 @@ Addon.Defaults = {
         HideFar         = false,
         HideTomTomAtTarget = true,
         HidePOIAtTarget = true,
-        UseCurrentMap   = true,
-        UseRoutes       = true, -- FarstriderLib routes to targets on other maps (when it is loaded)
+        -- a target in another zone: TARGET (the target itself), TRANSITION (the game's next exit or
+        -- portal), ROUTE (FarstriderLib's route, else as TRANSITION). Was UseCurrentMap (migrateProfile).
+        OtherZonePointer = "TRANSITION",
         UseMeters       = false,
         RoundDistance   = false,
         StraightArrivalTime = false,
