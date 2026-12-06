@@ -1590,8 +1590,9 @@ SupertrackerOptions = {
                         .. "|cffffd100A route (FarstriderLib)|r: along a route planned by FarstriderLib, to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one. Where it knows no route, the pointer leads to the game's next exit or portal. Needs the FarstriderLib and FarstriderLib Data addons. Also for TomTom's arrow.\n\n"
                         .. "TomTom's arrow otherwise always points at its waypoint itself.",
                     values = function()
+                        -- without the library a route is the game's exit or portal (Supertracker.lua)
                         local route = type(_G.FarstriderLib_API) == "table" and "A route (FarstriderLib)"
-                            or "A route (needs FarstriderLib)"
+                            or "The game's next exit or portal (a route with FarstriderLib)"
                         return { TARGET = "The target itself", TRANSITION = "The game's next exit or portal", ROUTE = route }
                     end,
                     sorting = { "TARGET", "TRANSITION", "ROUTE" },

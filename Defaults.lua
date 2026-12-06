@@ -89,8 +89,9 @@ Addon.Defaults = {
         HideTomTomAtTarget = true,
         HidePOIAtTarget = true,
         -- a target in another zone: TARGET (the target itself), TRANSITION (the game's next exit or
-        -- portal), ROUTE (FarstriderLib's route, else as TRANSITION). Was UseCurrentMap (migrateProfile).
-        OtherZonePointer = "TRANSITION",
+        -- portal), ROUTE (FarstriderLib's route, else as TRANSITION: also without the library). Was
+        -- UseCurrentMap (migrateProfile).
+        OtherZonePointer = "ROUTE",
         UseMeters       = false,
         RoundDistance   = false,
         StraightArrivalTime = false,
