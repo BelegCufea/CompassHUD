@@ -581,6 +581,9 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
             routed = true
             if rx and ry and rMap then
                 x, y, HBDuiMapID = rx, ry, rMap
+                -- the game measures to its own target or waypoint, not to the step's start:
+                -- the distance (and arrival time, "you're there") is measured to where the pointer aims
+                gameRoutesElsewhere = true
             end
             if stepText then
                 title = title .. " (" .. stepText .. ")"
