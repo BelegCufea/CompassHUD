@@ -1589,15 +1589,29 @@ SupertrackerOptions = {
                         .. "|cffffd100The game's next exit or portal|r: the way out of your zone the game suggests (an exit, an entrance, a portal), with its hint after the name.\n\n"
                         .. "|cffffd100A route (FarstriderLib)|r: along a route planned by FarstriderLib, to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one. Where it knows no route, the pointer leads to the game's next exit or portal. Needs the FarstriderLib and FarstriderLib Data addons. Also for TomTom's arrow.\n\n"
                         .. "TomTom's arrow otherwise always points at its waypoint itself.",
+                    -- Without the library a route is the game's exit or portal (Supertracker.lua): then
+                    -- only that one is listed, under the exit's name, and a saved TRANSITION shows as it.
                     values = function()
-                        -- without the library a route is the game's exit or portal (Supertracker.lua)
-                        local route = type(_G.FarstriderLib_API) == "table" and "A route (FarstriderLib)"
-                            or "The game's next exit or portal (a route with FarstriderLib)"
-                        return { TARGET = "The target itself", TRANSITION = "The game's next exit or portal", ROUTE = route }
+                        if type(_G.FarstriderLib_API) == "table" then
+                            return { TARGET = "The target itself", TRANSITION = "The game's next exit or portal", ROUTE = "A route (FarstriderLib)" }
+                        end
+                        return { TARGET = "The target itself", ROUTE = "The game's next exit or portal" }
                     end,
-                    sorting = { "TARGET", "TRANSITION", "ROUTE" },
+                    sorting = function()
+                        if type(_G.FarstriderLib_API) == "table" then
+                            return { "TARGET", "TRANSITION", "ROUTE" }
+                        end
+                        return { "TARGET", "ROUTE" }
+                    end,
                     width = 1.5,
                     order = 64,
+                    get = function(info)
+                        local value = Addon.db.profile[info[#info]]
+                        if value == "TRANSITION" and type(_G.FarstriderLib_API) ~= "table" then
+                            return "ROUTE"
+                        end
+                        return value
+                    end,
                     set = function(info, value)
                         Addon.db.profile[info[#info]] = value
                         resetRoute()
