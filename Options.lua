@@ -1603,7 +1603,7 @@ SupertrackerOptions = {
                     disabled = function() return type(_G.FarstriderLib_API) ~= "table" end,
                     set = function(info, value)
                         Addon.db.profile[info[#info]] = value
-                        clearRouteStep()
+                        resetRoute()
                         resolveSuperTrackedTarget("OPTIONS")
                     end,
                 },
