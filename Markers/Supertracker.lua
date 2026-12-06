@@ -376,6 +376,7 @@ end
 
 function setSupertrackerPointers()
     updateCorpseTarget()
+    checkRouteProgress()
     local vignetteGUID = GetSuperTrackedVignette()
     local supertrackingType = gameSuperTrackingType()
     local isTrackingUserWaypoint = (supertrackingType == Enum.SuperTrackingType.UserWaypoint)
@@ -570,7 +571,24 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     -- else at the target itself: then the game's distance does not fit the pointer.
     local playerUiMapId = GetBestMapForUnit("player")
     local gameRoutesElsewhere = false
-    if playerUiMapId and uiMapID ~= playerUiMapId then
+    -- FarstriderLib's route (Markers/Route.lua): only for the game's own target, not TomTom's arrow
+    local routed = false
+    local gameTarget = questID ~= tomTom and questID ~= corpse
+    if gameTarget and playerUiMapId and uiMapID ~= playerUiMapId and not (moreArgs and moreArgs.exactPlace) then
+        local rx, ry, rMap, stepText
+        rx, ry, rMap, stepText = routeStep(uiMapID, x, y, playerUiMapId)
+        if stepText or rx then
+            routed = true
+            if rx and ry and rMap then
+                x, y, HBDuiMapID = rx, ry, rMap
+            end
+            if stepText then
+                title = title .. " (" .. stepText .. ")"
+            end
+        end
+    end
+    if gameTarget and not routed then clearRouteStep() end
+    if not routed and playerUiMapId and uiMapID ~= playerUiMapId then
         local mx, my, waypointDescription = GetNextWaypointForMapTracker(playerUiMapId)
         if Options.UseCurrentMap and not (moreArgs and moreArgs.exactPlace) then
             -- Use map transitions

@@ -89,6 +89,7 @@ Addon.Defaults = {
         HideTomTomAtTarget = true,
         HidePOIAtTarget = true,
         UseCurrentMap   = true,
+        UseRoutes       = true, -- FarstriderLib routes to targets on other maps (when it is loaded)
         UseMeters       = false,
         RoundDistance   = false,
         StraightArrivalTime = false,
