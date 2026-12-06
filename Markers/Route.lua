@@ -1,19 +1,22 @@
--- Routes to a supertracked target on another map through FarstriderLib (optional, presence-checked):
--- flight paths, boats, zeppelins, portals, the tram. The supertracker pointer then aims at the start
--- of the route's next step (the flight master, the dock, the portal) and its name says what to do
--- there ("Fly to Auberdine"). Experimental: FarstriderLib_API.FindTrailTo is documented, the edge
--- list used to find where a step starts is the library's internal data (every use is guarded).
+-- Routes to a target on another map through FarstriderLib (optional, presence-checked): flight
+-- paths, boats, zeppelins, portals, the tram. A supertracker pointer then aims at the start of the
+-- route's next step (the flight master, the dock, the portal) and its name says what to do there
+-- ("Fly to Auberdine"). Two pointers have a route of their own: the game's target ("game") and
+-- TomTom's arrow ("tomtom").
+-- Experimental: FarstriderLib_API.FindTrailTo is documented, the edge list used to find where a
+-- step starts is the library's internal data (every use is guarded).
 local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local type, pcall, ipairs, tostring = type, pcall, ipairs, tostring
+local type, pcall, ipairs, pairs, tostring = type, pcall, ipairs, pairs, tostring
 local string = string
 
 local HBD = LibStub("HereBeDragons-2.0")
 local GetTime = GetTime
 local After = C_Timer.After
 local UnitOnTaxi = UnitOnTaxi
+local GetBestMapForUnit = C_Map.GetBestMapForUnit
 
 -- FarstriderLib's EdgeType values (FarstriderLib~Pathfinding.lua)
 local EDGE_TRAVEL, EDGE_FLIGHTPATH = 1000, 1001
@@ -21,7 +24,7 @@ local EDGE_ITEM, EDGE_SPELL, EDGE_LEAVE_INSTANCE = 1005, 1006, 1007
 
 -- this close to where a step ends, the route is planned again (from there)
 local ROUTE_STEP_DONE_YARDS = 60
--- how often setSupertrackerPointers checks the step's end
+-- how often setSupertrackerPointers checks the steps
 local ROUTE_CHECK_SECONDS = 1
 -- a ridden step (flight, boat, zeppelin): been this close to its start, then this far away from it
 local RIDE_NEAR_START_YARDS = 40
@@ -30,15 +33,33 @@ local RIDE_LEFT_START_YARDS = 100
 local RIDE_END_YARDS = 100
 local RIDE_MAX_SECONDS = 15 * 60
 
--- the last planned route: key (target, player map, network version), target, steps, edges, the
--- step shown (current, its index, kind and start)
-local routeCache = {}
--- the step being ridden: target, index (nil: a flight not on the route), taxi, since, its end
-local ride = nil
+-- How each pointer's target is looked up again (on the next frame, not from within the update that
+-- asked for it): the game's through the target lookup, TomTom's by applying its arrow again.
+local refreshers = {
+    game = function() if resolveSuperTrackedTarget then resolveSuperTrackedTarget("ROUTE") end end,
+    tomtom = function() if reapplyTomTomTarget then reapplyTomTomTarget() end end,
+}
+
+-- Per pointer: the last planned route (key = target, player map, network version; target, steps,
+-- edges), the step shown (current, its index, kind and start) and the ride (the step being ridden:
+-- target, index (nil: a flight not on the route), taxi, since, its end).
+local routes = { game = {}, tomtom = {} }
 -- counts FarstriderLib's network rebuilds (a learned flight path, a level up): plan again
 local routeGeneration = 0
 local rebuildHooked = false
 local nextRouteCheck = 0
+-- the player's map at the last check: TomTom's arrow is not looked up again by the zone events
+local lastPlayerMap = nil
+
+local function refreshTarget(name)
+    After(0, refreshers[name])
+end
+
+-- Plan a pointer's route again (from where the player is now).
+function replanRoute(name)
+    routes[name].key = nil
+    refreshTarget(name)
+end
 
 -- FarstriderLib's API table, when it is loaded and routes are turned on
 function routeLibrary()
@@ -51,18 +72,12 @@ function routeLibrary()
         lib.RegisterRebuildCallback(function()
             routeGeneration = routeGeneration + 1
             Addon.DEBUG:Info("Route: FarstriderLib rebuilt its network, planning again")
-            replanRoute()
+            for name in pairs(routes) do
+                if not routes[name].ride then replanRoute(name) end
+            end
         end)
     end
     return lib
-end
-
--- Plan the route again on the next frame (not from within the update that noticed it).
-function replanRoute()
-    routeCache.key = nil
-    After(0, function()
-        if resolveSuperTrackedTarget then resolveSuperTrackedTarget("ROUTE") end
-    end)
 end
 
 -- A FarstriderLib location ({ mapId, pos = {x, y}, isUI }) as HereBeDragons world coordinates.
@@ -105,54 +120,55 @@ local function isActionStep(step, locaId)
         or action.type == "leave_instance" or action.type == "housing")
 end
 
--- The step of the route to (uiMapID, x, y) the pointer leads to: x, y, uiMap of the place to go
--- (nil for a step done where you stand, like the hearthstone) and the step's text. Nothing when
--- there is no route or the target is reached by just going there.
--- While riding (ride, see checkRouteProgress) the route is not planned again (from the air or the
--- sea it would be nonsense, and the zones flown over change the player's map): the pointer shows
--- the step after the ride.
-function routeStep(uiMapID, x, y, playerUiMapId)
+-- The step of a pointer's route (name: "game" or "tomtom") to (uiMapID, x, y) the pointer leads
+-- to: x, y, uiMap of the place to go (nil for a step done where you stand, like the hearthstone)
+-- and the step's text. Nothing when there is no route or the target is reached by just going there.
+-- While riding (see checkRouteProgress) the route is not planned again (from the air or the sea it
+-- would be nonsense, and the zones flown over change the player's map): the pointer shows the step
+-- after the ride.
+function routeStep(name, uiMapID, x, y, playerUiMapId)
+    local route = routes[name]
     local lib = routeLibrary()
-    if not lib or not (uiMapID and x and y and playerUiMapId) then return end
+    if not route or not lib or not (uiMapID and x and y and playerUiMapId) then return end
     local target = string.format("%d:%.4f:%.4f", uiMapID, x, y)
-    if ride and ride.target ~= target then
-        ride = nil -- another target: the ride is no longer part of its route
+    if route.ride and route.ride.target ~= target then
+        route.ride = nil -- another target: the ride is no longer part of its route
     end
     local key = target .. ":" .. playerUiMapId .. ":" .. routeGeneration
-    if not ride and routeCache.key ~= key then
-        routeCache.key = key
-        routeCache.target = target
+    if not route.ride and route.key ~= key then
+        route.key = key
+        route.target = target
         local ok, steps, _, edges = pcall(lib.FindTrailTo, uiMapID, x, y, 0)
         if ok and type(steps) == "table" then
-            routeCache.steps, routeCache.edges = steps, edges
+            route.steps, route.edges = steps, edges
         else
-            routeCache.steps, routeCache.edges = nil, nil
-            if not ok then Addon.DEBUG:Info("Route: FarstriderLib error", tostring(steps)) end
+            route.steps, route.edges = nil, nil
+            if not ok then Addon.DEBUG:Info("Route (" .. name .. "): FarstriderLib error", tostring(steps)) end
         end
-        if Addon.db.profile.Debug and routeCache.steps then
-            for i, step in ipairs(routeCache.steps) do
+        if Addon.db.profile.Debug and route.steps then
+            for i, step in ipairs(route.steps) do
                 local loc = step.loc
-                Addon.DEBUG:Info(string.format("Route step %d: %s (map %s %.3f %.3f)", i, tostring(step.loca),
+                Addon.DEBUG:Info(string.format("Route (%s) step %d: %s (map %s %.3f %.3f)", name, i, tostring(step.loca),
                     tostring(loc and loc.mapId), loc and loc.pos and loc.pos.x or 0, loc and loc.pos and loc.pos.y or 0))
             end
         end
     end
 
-    local steps = routeCache.steps
+    local steps = route.steps
     -- the step to show: the first, or the one after the ride (a flight not on the route: none)
     local index = 1
-    if ride then
-        index = ride.index and ride.index + 1 or nil
+    if route.ride then
+        index = route.ride.index and route.ride.index + 1 or nil
     end
     -- nothing left but going to the target (or no route): the pointer aims at the target itself
     if not steps or not index or #steps - index < 1 then
-        routeCache.current = nil
+        route.current = nil
         return
     end
     local step = steps[index]
-    local start, locaId = stepStart(routeCache.edges, step)
-    routeCache.current, routeCache.currentIndex, routeCache.currentLocaId = step, index, locaId
-    routeCache.startX, routeCache.startY, routeCache.startInstance = nil, nil, nil
+    local start, locaId = stepStart(route.edges, step)
+    route.current, route.currentIndex, route.currentLocaId = step, index, locaId
+    route.startX, route.startY, route.startInstance = nil, nil, nil
     local text = type(step.loca) == "string" and step.loca or nil
 
     if isActionStep(step, locaId) then
@@ -161,51 +177,49 @@ function routeStep(uiMapID, x, y, playerUiMapId)
     -- the start of the step, else where the library says to go
     local loc = (type(start) == "table" and start.isUI and locaId ~= EDGE_TRAVEL and start) or step.loc
     if type(loc) == "table" and loc.isUI and type(loc.pos) == "table" and loc.mapId then
-        routeCache.startX, routeCache.startY, routeCache.startInstance = worldFromLoc(loc)
+        route.startX, route.startY, route.startInstance = worldFromLoc(loc)
         return loc.pos.x, loc.pos.y, loc.mapId, text
     end
     return nil, nil, nil, text
 end
 
--- The game's target is reached without a route (same map, routes off): no step to watch.
-function clearRouteStep()
-    routeCache.current = nil
+-- The pointer's target is reached without a route (same map, routes off): no step to watch.
+function clearRouteStep(name)
+    if routes[name] then routes[name].current = nil end
+end
+
+-- Whether a pointer follows a route right now (a step shown or a ride on the way).
+function routeActive(name)
+    local route = routes[name]
+    return route ~= nil and (route.current ~= nil or route.ride ~= nil)
 end
 
 -- Routes turned off or on: forget everything.
 function resetRoute()
-    routeCache = {}
-    ride = nil
-end
-
--- Show the step after the ride, without planning again (on the next frame, not from within the
--- update that noticed it).
-local function refreshRouteTarget()
-    After(0, function()
-        if resolveSuperTrackedTarget then resolveSuperTrackedTarget("ROUTE") end
-    end)
+    for name in pairs(routes) do routes[name] = {} end
 end
 
 -- On the way of a step that is ridden (flight, boat, zeppelin): the step is taken.
-local function startRide(onTaxi, playerInstance)
-    local step = routeCache.current
+local function startRide(name, onTaxi, playerInstance)
+    local route = routes[name]
+    local step = route.current
     -- a flight the route does not have (taken on your own): no step until landing
-    local onRoute = not onTaxi or routeCache.currentLocaId == EDGE_FLIGHTPATH
+    local onRoute = not onTaxi or route.currentLocaId == EDGE_FLIGHTPATH
     local ex, ey, endInstance = worldFromLoc(step.completionLoc)
-    ride = {
-        target = routeCache.target,
-        index = onRoute and routeCache.currentIndex or nil,
+    route.ride = {
+        target = route.target,
+        index = onRoute and route.currentIndex or nil,
         taxi = onTaxi,
         since = GetTime(),
         startInstance = playerInstance,
         endX = onRoute and ex or nil, endY = ey, endInstance = endInstance,
     }
-    routeCache.nearStart = nil
-    Addon.DEBUG:Info("Route: on the way", onTaxi and "(flight)" or "(left the start)", tostring(step.loca))
-    refreshRouteTarget()
+    route.nearStart = nil
+    Addon.DEBUG:Info("Route (" .. name .. "): on the way", onTaxi and "(flight)" or "(left the start)", tostring(step.loca))
+    refreshTarget(name)
 end
 
--- From setSupertrackerPointers, once a second:
+-- One pointer's route, once a second:
 -- * A ridden step is taken once you are on a flight (UnitOnTaxi), or once you were at the step's
 --   start, are now away from it and closer to the step's end than its start is (works for flights,
 --   boats and zeppelins alike; walking away from the flight master is not getting closer to where
@@ -213,16 +227,11 @@ end
 -- * The ride ends on landing, near its end, on another continent (a loading screen) or after
 --   RIDE_MAX_SECONDS: then the route is planned again from where you are.
 -- * Without a ride: once you reach the end of the current step without a map change (a portal
---   room), plan again from there. A map change re-plans anyway (the zone events resolve the target
---   again, with the player's new map in the key).
-function checkRouteProgress()
-    if not routeCache.key and not ride then return end
-    local now = GetTime()
-    if now < nextRouteCheck then return end
-    nextRouteCheck = now + ROUTE_CHECK_SECONDS
-    local px, py, playerInstance = HBD:GetPlayerWorldPosition()
-    local onTaxi = UnitOnTaxi("player")
-
+--   room), plan again from there. A map change re-plans anyway (the target is looked up again with
+--   the player's new map in the key).
+local function checkRoute(name, now, px, py, playerInstance, onTaxi)
+    local route = routes[name]
+    local ride = route.ride
     if ride then
         local arrived = (ride.taxi and not onTaxi)
             or (playerInstance and playerInstance ~= ride.startInstance)
@@ -232,17 +241,17 @@ function checkRouteProgress()
             arrived = distance ~= nil and distance <= RIDE_END_YARDS
         end
         if arrived then
-            Addon.DEBUG:Info("Route: arrived, planning again")
-            ride = nil
-            replanRoute()
+            Addon.DEBUG:Info("Route (" .. name .. "): arrived, planning again")
+            route.ride = nil
+            replanRoute(name)
         end
         return
     end
 
-    local step = routeCache.current
-    if not step then return end
+    local step = route.current
+    if not step or not route.key then return end
     if onTaxi then
-        startRide(true, playerInstance)
+        startRide(name, true, playerInstance)
         return
     end
     if not px then return end
@@ -250,24 +259,46 @@ function checkRouteProgress()
     local toEnd = cx and endInstance == playerInstance and HBD:GetWorldDistance(playerInstance, px, py, cx, cy)
 
     -- left the start, heading for the end
-    local sx, sy = routeCache.startX, routeCache.startY
-    if sx and routeCache.startInstance == playerInstance then
+    local sx, sy = route.startX, route.startY
+    if sx and route.startInstance == playerInstance then
         local toStart = HBD:GetWorldDistance(playerInstance, px, py, sx, sy)
         if toStart and toStart <= RIDE_NEAR_START_YARDS then
-            routeCache.nearStart = step.id
-        elseif toStart and toStart >= RIDE_LEFT_START_YARDS and routeCache.nearStart == step.id and toEnd then
+            route.nearStart = step.id
+        elseif toStart and toStart >= RIDE_LEFT_START_YARDS and route.nearStart == step.id and toEnd then
             local startToEnd = HBD:GetWorldDistance(playerInstance, sx, sy, cx, cy)
             if startToEnd and toEnd < startToEnd then
-                startRide(false, playerInstance)
+                startRide(name, false, playerInstance)
                 return
             end
         end
     end
 
     -- at the end of a step without a ride; once per step: planning from here may give it again
-    if toEnd and toEnd <= ROUTE_STEP_DONE_YARDS and routeCache.doneStep ~= step.id then
-        routeCache.doneStep = step.id
-        Addon.DEBUG:Info("Route: step done, planning again", tostring(step.loca))
-        replanRoute()
+    if toEnd and toEnd <= ROUTE_STEP_DONE_YARDS and route.doneStep ~= step.id then
+        route.doneStep = step.id
+        Addon.DEBUG:Info("Route (" .. name .. "): step done, planning again", tostring(step.loca))
+        replanRoute(name)
+    end
+end
+
+-- From setSupertrackerPointers: checks both pointers' routes once a second, and looks TomTom's
+-- arrow up again when the player's map changed (the zone events only look up the game's target).
+function checkRouteProgress()
+    local now = GetTime()
+    if now < nextRouteCheck then return end
+    nextRouteCheck = now + ROUTE_CHECK_SECONDS
+    if not routeLibrary() then return end
+
+    local playerMap = GetBestMapForUnit("player")
+    if playerMap and playerMap ~= lastPlayerMap then
+        local first = lastPlayerMap == nil
+        lastPlayerMap = playerMap
+        if not first and not routes.tomtom.ride then refreshTarget("tomtom") end
+    end
+
+    local px, py, playerInstance = HBD:GetPlayerWorldPosition()
+    local onTaxi = UnitOnTaxi("player")
+    for name in pairs(routes) do
+        checkRoute(name, now, px, py, playerInstance, onTaxi)
     end
 end

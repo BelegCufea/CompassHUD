@@ -412,7 +412,8 @@ function setSupertrackerPointers()
             tt.track = false
         end
         local arrowOn = TomTom.profile and TomTom.profile.arrow and TomTom.profile.arrow.enable
-        tt.arrowHidden = arrowOn and TomTomCrazyArrow and not TomTomCrazyArrow:IsShown() or false
+        -- (TomTom hides it for a waypoint on another continent: just where a route leads the way)
+        tt.arrowHidden = arrowOn and TomTomCrazyArrow and not TomTomCrazyArrow:IsShown() and not routeActive("tomtom") or false
     end
     -- "Use TomTom's arrow": follow a change of TomTom's minimap theme (it sends no message for it)
     if tt and tt.frame and Options.Pointers[tt.frame.pointerType].worldmapTexture then
@@ -423,9 +424,12 @@ function setSupertrackerPointers()
             updatePointerFrame(tt.frame)
         end
     end
-    if Options.HideTomTomAtTarget and tt and tt.track and tt.x and tt.y and target and target.x and target.y
-        and target.instance == tt.instance and target.frame and Options.Pointers[target.frame.pointerType].enabled then
-        local distance = HBD:GetWorldDistance(target.instance, tt.x, tt.y, target.x, target.y)
+    -- compared where the two targets really are: with routes both pointers may aim at the same
+    -- flight master on the way to different places
+    if Options.HideTomTomAtTarget and tt and tt.track and tt.destX and target and target.destX
+        and target.instance == tt.instance and target.destInstance == tt.destInstance
+        and target.frame and Options.Pointers[target.frame.pointerType].enabled then
+        local distance = HBD:GetWorldDistance(target.destInstance, tt.destX, tt.destY, target.destX, target.destY)
         hideTomTom = distance ~= nil and distance <= SAME_POINT_YARDS
     end
 
@@ -571,12 +575,14 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     -- else at the target itself: then the game's distance does not fit the pointer.
     local playerUiMapId = GetBestMapForUnit("player")
     local gameRoutesElsewhere = false
-    -- FarstriderLib's route (Markers/Route.lua): only for the game's own target, not TomTom's arrow
+    -- where the target really is (the pointer may aim at a step on the way): "Hide TomTom at the target"
+    local destX, destY, destInstance = HBD:GetWorldCoordinatesFromZone(x, y, uiMapID)
+    -- FarstriderLib's route (Markers/Route.lua): the game's target and TomTom's arrow have one each
     local routed = false
-    local gameTarget = questID ~= tomTom and questID ~= corpse
-    if gameTarget and playerUiMapId and uiMapID ~= playerUiMapId and not (moreArgs and moreArgs.exactPlace) then
+    local routeName = (questID == tomTom and "tomtom") or (questID ~= corpse and "game") or nil
+    if routeName and playerUiMapId and uiMapID ~= playerUiMapId and not (moreArgs and moreArgs.exactPlace) then
         local rx, ry, rMap, stepText
-        rx, ry, rMap, stepText = routeStep(uiMapID, x, y, playerUiMapId)
+        rx, ry, rMap, stepText = routeStep(routeName, uiMapID, x, y, playerUiMapId)
         if stepText or rx then
             routed = true
             if rx and ry and rMap then
@@ -590,8 +596,10 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
             end
         end
     end
-    if gameTarget and not routed then clearRouteStep() end
-    if not routed and playerUiMapId and uiMapID ~= playerUiMapId then
+    if routeName and not routed then clearRouteStep(routeName) end
+    -- The game's next waypoint is on the way to the game's own target: not for TomTom's arrow, which
+    -- aims at its waypoint itself (or follows its route)
+    if not routed and questID ~= tomTom and playerUiMapId and uiMapID ~= playerUiMapId then
         local mx, my, waypointDescription = GetNextWaypointForMapTracker(playerUiMapId)
         if Options.UseCurrentMap and not (moreArgs and moreArgs.exactPlace) then
             -- Use map transitions
@@ -627,6 +635,9 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     end
     supertrackTargets[questID].x = lx
     supertrackTargets[questID].y = ly
+    supertrackTargets[questID].destX = destX
+    supertrackTargets[questID].destY = destY
+    supertrackTargets[questID].destInstance = destInstance
     supertrackTargets[questID].uiMapID = uiMapID
     supertrackTargets[questID].instance = instance
     supertrackTargets[questID].text = title

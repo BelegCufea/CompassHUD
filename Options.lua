@@ -1597,7 +1597,7 @@ SupertrackerOptions = {
                 UseRoutes = {
                     type = "toggle",
                     name = "Lead the way with FarstriderLib",
-                    desc = "If the tracked quest or map pin is in another zone, the pointer leads you along a route planned by FarstriderLib: to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one.\n\nNeeds the FarstriderLib and FarstriderLib Data addons.",
+                    desc = "If the tracked quest or map pin (or TomTom's arrow) is in another zone, the pointer leads you along a route planned by FarstriderLib: to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one.\n\nNeeds the FarstriderLib and FarstriderLib Data addons.",
                     width = 1.5,
                     order = 67,
                     disabled = function() return type(_G.FarstriderLib_API) ~= "table" end,
@@ -1605,6 +1605,7 @@ SupertrackerOptions = {
                         Addon.db.profile[info[#info]] = value
                         resetRoute()
                         resolveSuperTrackedTarget("OPTIONS")
+                        reapplyTomTomTarget()
                     end,
                 },
                 HeaderHere ={ type = "header", order = 70, name = "When you're there" },
