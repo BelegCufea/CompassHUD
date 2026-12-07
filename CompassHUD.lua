@@ -101,7 +101,18 @@ function tomtomSetCrazyArrow(self, uid, _dist, title)
     -- the arrow of TomTom's minimap theme, used with "Use TomTom's arrow" (worldmapTexture)
     setSupertrackTarget(questID, uid[2], uid[3], uid[1], questType, title, completed, nil, tomTomArrowIcon())
     tomTomActive = TomTom:GetKey(uid)
+    tomTomArrow = { uid = uid, title = title }
     supertrackTargets[tomTom].track = true
+end
+
+-- TomTom's arrow target is set only when TomTom sets its arrow. Its route (Markers/Route.lua) is
+-- planned again by applying the arrow's waypoint again (map change, after a ride), while it is shown.
+tomTomArrow = nil
+function reapplyTomTomTarget()
+    local tt = supertrackTargets[tomTom]
+    if tomTomArrow and tt and tt.track and TomTom then
+        tomtomSetCrazyArrow(TomTom, tomTomArrow.uid, nil, tomTomArrow.title)
+    end
 end
 
 function tomtomClearWaypoint(self, uid)
@@ -571,6 +582,16 @@ function migrateProfile()
         end
         filter[poiTypeEnum.QUEST .. "_complete"] = nil
     end
+    -- "Use map transitions" became Supertracker -> Navigation -> "Targets in another zone"
+    -- (OtherZonePointer). Only false was ever saved (true was the default). UseRoutes was a toggle
+    -- of FarstriderLib test builds.
+    if Options.UseCurrentMap ~= nil then
+        if Options.UseCurrentMap == false then
+            Options.OtherZonePointer = "TARGET"
+        end
+        Options.UseCurrentMap = nil
+    end
+    Options.UseRoutes = nil
 end
 
 -- Size by pixels: the scales follow from the wanted HUD size (border included), so everything

@@ -1,3 +1,18 @@
+# v2.3.0 (unreleased)
+
+## New
+
+- **Routes with FarstriderLib** (`Supertracker → General → Targets in another zone`): with the FarstriderLib addon, the pointer to a target in another zone leads you step by step to the flight master, dock or portal you need, e.g. "Fly to Auberdine". This is the new default.
+- **Routes for TomTom's arrow** (`Minimap tracking → TomTom → Crazy arrow → Lead the way with FarstriderLib`): the same for the crazy arrow's waypoint in another zone. On by default.
+
+## Changed
+
+- **Targets in another zone** (`Supertracker → General`): one choice instead of `Use map transition for pointers`: the target itself, the game's next exit or portal, or a route. If you had it off, the pointer still points at the target itself.
+
+## Fixed
+
+- **TomTom pointer in another zone**: it now points at TomTom's waypoint instead of the exit the game suggests for its own tracked target.
+
 # v2.2.0 (1.12.2026)
 
 ## New
