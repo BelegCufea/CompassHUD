@@ -148,9 +148,20 @@ function getStrateLevels()
     return values
 end
 
--- Mirrors the world map's flight point filter: hide nodes belonging to the opposite faction
+-- Mirrors the world map's flight point filter: hide nodes belonging to the opposite faction.
+-- WoW: Forever's map draws no flight points, and its node list still has later expansions' ones that
+-- are not in its world: the neutral Eastern Plaguelands towers (every real node there belongs to one
+-- faction, shared places have one node per faction) and old nodes named "zzOLD...".
 function isTaxiNodeUsable(taxi)
     local faction = taxi.faction
+    if IS_FOREVER then
+        if faction == (Enum.FlightPathFaction and Enum.FlightPathFaction.Neutral or 0) then
+            return false
+        end
+        if type(taxi.name) == "string" and taxi.name:sub(1, 5) == "zzOLD" then
+            return false
+        end
+    end
     if not faction or not Enum.FlightPathFaction then
         return true
     end

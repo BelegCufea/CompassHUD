@@ -11,6 +11,7 @@
 
 ## Fixed
 
+- **Flight points that aren't there** (`Minimap tracking → Minimap icons → Filter`, WoW: Forever): the four Eastern Plaguelands towers and old Riverglades flight points no longer show on the compass.
 - **TomTom pointer in another zone**: it now points at TomTom's waypoint instead of the exit the game suggests for its own tracked target.
 
 # v2.2.0 (1.12.2026)
