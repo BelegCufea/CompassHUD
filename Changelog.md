@@ -8,6 +8,7 @@
 ## Changed
 
 - **Targets in another zone** (`Supertracker → General`): one choice instead of `Use map transition for pointers`: the target itself, the game's next exit or portal, or a route. If you had it off, the pointer still points at the target itself.
+- **Minimap icon filters greyed out while off** (`Minimap tracking → Minimap icons`): with `Enabled` off, the `Filter` tab and `Hide icon at the tracked target` are greyed out, so it's clear they do nothing until you turn the icons on.
 
 ## Fixed
 

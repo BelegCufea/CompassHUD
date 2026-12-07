@@ -2050,6 +2050,8 @@ POITrackOptions = {
             name = "Filter",
             -- one sub-tab per kind of icon, so each fits without scrolling
             childGroups = "tab",
+            -- only the minimap icons use it (Texts and Supertracking also serve the other sections)
+            disabled = function() return not Options.POITrackEnabled end,
             args = poiTrackFilterArgs,
         },
         Texts = {
@@ -2097,6 +2099,7 @@ POITrackOptions = {
                     desc = "If an icon is at the same place (within 10 yards) as the quest, map pin or POI the game is tracking, show only the supertracker pointer. The icon comes back as soon as the game tracks something else. The keybind can still toggle its tracking.",
                     width = "full",
                     order = 20,
+                    disabled = function() return not Options.POITrackEnabled end,
                 },
                 HeaderPOITrackTexture = {
                     type = "header",
