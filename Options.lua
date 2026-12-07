@@ -1625,7 +1625,7 @@ SupertrackerOptions = {
                     width = 1.5,
                     order = 66,
                 },
-                HeaderHere ={ type = "header", order = 70, name = "When you're there" },
+                HeaderHere = { type = "header", order = 70, name = "When you're there" },
                 HereShow = {
                     type = "toggle",
                     name = "Show when you're there",
