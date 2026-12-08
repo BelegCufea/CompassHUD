@@ -3227,6 +3227,7 @@ function Addon:ConstructDefaultsAndOptions()
         if k == shortestPath then
             pointersDefaults[questPointerIdent .. k].enabled = false
             pointersDefaults[questPointerIdent .. k].pointToCompass = true
+            pointersDefaults[questPointerIdent .. k].lookAhead = 40 -- yards (lookAheadBearing)
             pointersDefaults[questPointerIdent .. k].pointerOffset = -1.5
             pointersDefaults[questPointerIdent .. k].textureScale = 1.2
             pointersDefaults[questPointerIdent .. k].textureAltScale = 1.2

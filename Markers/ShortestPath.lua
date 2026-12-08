@@ -3,8 +3,9 @@
 -- interface, ShortestPathForever.API (version 2): Guidance() gives the walk under way (waypoints),
 -- Journey() the destination's name and the step under way, Subscribe() says when either changed.
 -- Everything is presence-checked and called in pcall.
--- Where the player is on the walk is worked out here, on every update: the pointer aims at the
--- next bend ahead, and its distance is the rest of the walk along the path (frame.pathRest).
+-- Where the player is on the walk is worked out here, on every update: the pointer's target is the
+-- next bend ahead, and its distance is the rest of the walk along the path (frame.pathRest); the
+-- direction it shows is where the walk leads over the next yards (lookAheadBearing).
 local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
@@ -19,7 +20,12 @@ local POLL_SECONDS = 1            -- re-read the guidance this often, also witho
 local BEND_REACHED = 12           -- yards: a bend this close counts as passed, the pointer aims at the next
 local SEARCH_BACK, SEARCH_AHEAD = 2, 12 -- segments around the last place on the walk looked at
 local BACK_MARGIN = 4             -- yards an earlier segment must be closer by to step back to it
-local EASE = 6                    -- how fast the shown direction follows the bend (per second)
+-- the shown direction: a weighted average of the directions to places along the walk, at these
+-- parts of the "Look ahead" setting's yards (nearer ones count more), so it turns into a bend early
+-- and ignores small zig-zags
+local AHEAD_PARTS = { 0.25, 0.5, 0.75, 1 }
+local AHEAD_WEIGHTS = { 4, 3, 2, 1 }
+local EASE = 6                    -- how fast the shown direction follows the walk (per second)
 local SNAP = math.pi / 2          -- a bigger change of direction (new walk, loading screen) is not eased
 
 local subscribed = false
@@ -29,6 +35,7 @@ local last = {}                   -- the destination's name, and what the pointe
 -- the walk under way: { key, places = { {map, x, y} }, world = { {x, y, instance} }, rest = { yards
 -- from a waypoint to the walk's end }, progress = the segment the player is on }
 local walk
+local aheadBearing                -- the direction the walk leads in from the player (lookAheadBearing)
 
 -- Shortest Path's interface, or nil without the addon (or with an interface version we don't know).
 local function api()
@@ -61,6 +68,7 @@ local function stopTracking()
         if target.frame then target.frame.pathRest = nil end
     end
     walk = nil
+    aheadBearing = nil
     last.aim = nil
 end
 
@@ -154,14 +162,78 @@ local function aimIndex(px, py, instance)
     return aim
 end
 
+-- The direction (HBD:GetWorldVector's angle) the walk leads in from the player: the weighted sum of
+-- the directions to the places AHEAD_PARTS of 'yards' along the walk from the player's place on it. Places
+-- past a sharp turn (the walk going more than 90° away from the segment the player is on), another
+-- continent or the walk's end stay at that corner, so the pointer leads round a switchback instead
+-- of across it. Nil while the player is on no segment. No tables: it runs on every update.
+local function lookAheadBearing(px, py, instance, yards)
+    if not yards or yards <= 0 then return end
+    local world = walk.world
+    local count = #world
+    local progress = walk.progress
+    if not progress or count < 2 or progress >= count then return end
+    local a, b = world[progress], world[progress + 1]
+    if a.instance ~= instance or b.instance ~= instance then return end
+    local refX, refY = b.x - a.x, b.y - a.y
+    local refLength = math.sqrt(refX * refX + refY * refY)
+    if refLength == 0 then return end
+    -- the player's place on the segment, and what is left of it
+    local t = math.max(0, math.min(1, ((px - a.x) * refX + (py - a.y) * refY) / (refLength * refLength)))
+    local fromX, fromY = a.x + t * refX, a.y + t * refY
+    local segment = progress
+    local segmentLeft = (1 - t) * refLength
+    local walked = 0                -- yards along the walk to the start of the rest of the segment
+    local sumX, sumY = 0, 0
+    local stopped = false           -- the corner where the samples stay
+    for sample = 1, #AHEAD_PARTS do
+        local want = AHEAD_PARTS[sample] * yards
+        -- move along the walk until the sample's place is on the segment (or the walk stops)
+        while not stopped and walked + segmentLeft < want do
+            walked = walked + segmentLeft
+            local nextA, nextB = world[segment + 1], world[segment + 2]
+            fromX, fromY = nextA.x, nextA.y
+            if not nextB or nextB.instance ~= instance then
+                stopped = true
+            else
+                local dx, dy = nextB.x - nextA.x, nextB.y - nextA.y
+                local length = math.sqrt(dx * dx + dy * dy)
+                if dx * refX + dy * refY < 0 then -- more than 90° from where the player walks
+                    stopped = true
+                else
+                    segment, segmentLeft = segment + 1, length
+                end
+            end
+        end
+        local sx, sy = fromX, fromY
+        if not stopped then
+            local s = world[segment]
+            local e = world[segment + 1]
+            local length = math.sqrt((e.x - s.x) ^ 2 + (e.y - s.y) ^ 2)
+            if length > 0 then
+                local along = (want - walked) / length
+                sx, sy = fromX + (e.x - s.x) * along, fromY + (e.y - s.y) * along
+            end
+        end
+        local dx, dy = sx - px, sy - py
+        local distance = math.sqrt(dx * dx + dy * dy)
+        if distance > 1 then
+            local weight = AHEAD_WEIGHTS[sample] / distance
+            sumX, sumY = sumX + dx * weight, sumY + dy * weight
+        end
+    end
+    if sumX == 0 and sumY == 0 then return end
+    return (HBD:GetWorldVector(instance, px, py, px + sumX, py + sumY))
+end
+
 -- The pointer's place on the compass (the angle to the player's facing, as getPlayerFacingAngle):
--- the direction to the bend on the map, eased toward its new value, so the pointer glides instead
--- of jumping with every small step and every bend passed. Only the direction on the map is eased:
+-- the direction the walk leads in (lookAheadBearing; else the direction to the bend), eased toward
+-- its new value, so the pointer glides instead of jumping. Only the direction on the map is eased:
 -- turning the character moves the pointer with the compass at once.
 local smoothed, smoothedAt
 function shortestPathAngle(quest)
     if not (player.x and quest.x) then return end
-    local bearing = HBD:GetWorldVector(quest.instance, player.x, player.y, quest.x, quest.y)
+    local bearing = aheadBearing or HBD:GetWorldVector(quest.instance, player.x, player.y, quest.x, quest.y)
     if not bearing then return end
     local now = GetTime()
     if smoothed and smoothedAt then
@@ -222,6 +294,8 @@ function updateShortestPathTarget()
     if not walk or not player.x then return end
 
     local aim = aimIndex(player.x, player.y, player.instance)
+    aheadBearing = lookAheadBearing(player.x, player.y, player.instance,
+        Options.Pointers[questPointerIdent .. shortestPath].lookAhead)
     local target = supertrackTargets[shortestPath]
     if not (target and target.frame and target.track and last.aim == aim and last.aimKey == walk.key
         and last.shownTitle == last.title) then
@@ -288,6 +362,14 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
                         fontSize = "medium",
                     },
                     enabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 },
+                    lookAhead = {
+                        type = "range",
+                        order = 20,
+                        name = "Look ahead",
+                        desc = "How far along the path (in yards) the pointer looks to find the way: farther turns earlier into bends and ignores more small wiggles, nearer follows the path more closely. Before a sharp turn it points at the corner. 0: it points at the next bend.",
+                        min = 0, max = 100, step = 5,
+                        width = "full",
+                    },
                 },
             },
             Textures = textures,
