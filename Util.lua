@@ -119,13 +119,48 @@ function getPointerTextureByAtlasID(atlasID)
     return nil
 end
 
+-- A pointer texture is an atlas name or, for a few, a texture file (a path, e.g. Shortest Path's
+-- pin): both are kept in the same settings (atlasID, atlasAltID).
+function isTexturePath(atlasID)
+    return type(atlasID) == "string" and atlasID:find("\\", 1, true) ~= nil
+end
+
+-- The texture a pointer type shows: its setting, or while that is a texture file whose addon is not
+-- loaded (not in pointerTextures, e.g. Shortest Path's pin with Shortest Path disabled) the type's
+-- default texture instead. The setting is kept, so the file is back when the addon is.
+local FALLBACK_ATLAS = "Rotating-MinimapGuideArrow"
+function usablePointerAtlas(atlasID, pointerType)
+    if not isTexturePath(atlasID) or getPointerTextureByAtlasID(atlasID) then return atlasID end
+    local pointer = pointerType and Options.Pointers[pointerType]
+    local presets = texturePresets[defaultTexturePreset]
+    local preset = pointer and presets[pointer.value]
+    local reference = preset and preset.reference and presets[preset.reference]
+    local default = preset and (preset.atlasIDavailable or (reference and reference.atlasIDavailable))
+    if default and not isTexturePath(default) then return default end
+    return FALLBACK_ATLAS
+end
+
+-- Shows a pointer texture (atlas or file) on a texture object; with 'pointerType', a file that is
+-- not available shows the type's default texture (usablePointerAtlas).
+function setPointerAtlas(texture, atlasID, pointerType)
+    if pointerType then atlasID = usablePointerAtlas(atlasID, pointerType) end
+    if isTexturePath(atlasID) then
+        texture:SetTexture(atlasID)
+    else
+        texture:SetAtlas(atlasID)
+    end
+end
+
 function getAtlasTexture(atlasID)
+    -- (a texture file only while its addon is loaded: no preview of a missing file)
+    if isTexturePath(atlasID) then return getPointerTextureByAtlasID(atlasID) and atlasID or nil end
     local atlasInfo = GetAtlasInfo(atlasID)
     if not atlasInfo then return nil end
     return atlasInfo.file
 end
 
 function getAtlasCoords(atlasID)
+    if isTexturePath(atlasID) then return {0,0,0,1,1,0,1,1} end
     local atlasInfo = GetAtlasInfo(atlasID)
     if not atlasInfo then return {0,0,0,1,1,0,1,1} end
     return {

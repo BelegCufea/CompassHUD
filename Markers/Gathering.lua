@@ -113,7 +113,7 @@ CompassHUD.RegisterMarkerSource({
     speech = {
         default = false,
         name = "Gathering nodes",
-        desc = "The herbs, ores and other nodes shown by Minimap tracking -> GatherMate2 / GatherLite (turn them on there).",
+        desc = "The herbs, ores and other nodes shown by Tracking -> GatherMate2 / GatherLite (turn them on there).",
     },
 
     -- scan.radius: the minimap icons' "whole zone" (0) is taken as their fading distance

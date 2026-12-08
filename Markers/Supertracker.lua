@@ -66,10 +66,21 @@ function updatePointerFrame(questPointer)
     else
         questPointer.texture:SetTexCoord(cropX, 1 - cropX, cropY, 1 - cropY)
     end
+    -- flipped: the texture points down (the sign of the turn at the compass edge)
     questPointer.flipped = false
+    if pointer.pinIcon then
+        -- a texture that points down by itself (Shortest Path's pin): with "Point toward the
+        -- compass" it is flipped below the compass, so it points up at it
+        local above = questPointer.position > 0
+        local flip = options.pointToCompass and not above
+        if flip then
+            questPointer.texture:SetTexCoord(cropX, 1 - cropX, 1 - cropY, cropY)
+        end
+        questPointer.flipped = not flip
+    end
     if questPointer.position > 0 then
-        questPointer.flipped = true
-        if not iconCoords and (pointer.rotateIcon or (completed and (options.textureAltRotate == 1)) or (not completed and (options.textureRotate == 1))) then
+        if not pointer.pinIcon then questPointer.flipped = true end
+        if not iconCoords and not pointer.pinIcon and (pointer.rotateIcon or (completed and (options.textureAltRotate == 1)) or (not completed and (options.textureRotate == 1))) then
             questPointer.texture:SetTexCoord(cropX, 1 - cropX, 1 - cropY, cropY)
         end
         point = "BOTTOM"
@@ -133,7 +144,7 @@ function createPointerFrame(questID, questType)
         questPointer:ClearAllPoints()
         questPointer:SetPoint("CENTER")
         questPointer:Hide()
-        questPointer.texture:SetAtlas(Options.Pointers[pointerType].atlasID)
+        setPointerAtlas(questPointer.texture, Options.Pointers[pointerType].atlasID, pointerType)
         questPointer.arrowTexture:Hide()
         -- no arrival time (or "Arrived") left from the frame's last target: a new one at the next text update
         questPointer.TimeText:SetText("")
@@ -154,7 +165,7 @@ function createPointerFrame(questID, questType)
 
     questPointer.texture = questPointer:CreateTexture(nil, "ARTWORK")
     questPointer.texture:SetAllPoints(questPointer)
-    questPointer.texture:SetAtlas(Options.Pointers[pointerType].atlasID)
+    setPointerAtlas(questPointer.texture, Options.Pointers[pointerType].atlasID, pointerType)
     questPointer.mask = questPointer:CreateMaskTexture()
     questPointer.mask:SetTexture("Interface/Masks/CircleMaskScalable", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     questPointer.mask:SetAllPoints(questPointer.texture)
@@ -376,6 +387,7 @@ end
 
 function setSupertrackerPointers()
     updateCorpseTarget()
+    updateShortestPathTarget()
     checkRouteProgress()
     local vignetteGUID = GetSuperTrackedVignette()
     local supertrackingType = gameSuperTrackingType()
@@ -456,12 +468,19 @@ function setSupertrackerPointers()
             questHide = true
             ClearAllSuperTracked()
         end
-		if not questHide and ((not Options.HideFar or (quest.instance == playerInstance)) and ((questID == trackedQuest) or (questID == mapPin and isTrackingUserWaypoint) or (questID == selectedPin and isTrackingPOI) or ((questID == tomTom or questID == corpse) and quest.track))) then
+		if not questHide and ((not Options.HideFar or (quest.instance == playerInstance)) and ((questID == trackedQuest) or (questID == mapPin and isTrackingUserWaypoint) or (questID == selectedPin and isTrackingPOI) or ((questID == tomTom or questID == corpse or questID == shortestPath) and quest.track))) then
             if quest.frame then setHere(quest, updateHere(quest, hereState(questID, quest))) end
             -- right at the target the direction to it swings around: keep the one from the arrival
             -- (not while leaving: then the pointer shows the way back again)
             local near = quest.here == "near" and quest.hereBearing ~= nil and not quest.hereLeaveAt
-			local angle = near and bearingAngle(quest.hereBearing) or getPlayerFacingAngle(questID)
+			local angle
+            if near then
+                angle = bearingAngle(quest.hereBearing)
+            elseif questID == shortestPath then
+                angle = shortestPathAngle(quest) -- eased (Markers/ShortestPath.lua)
+            else
+                angle = getPlayerFacingAngle(questID)
+            end
 			if quest.frame and angle then
                 if Options.Pointers[quest.frame.pointerType].enabled then
                     local visible = math.rad(Options.Degrees)/2
@@ -524,6 +543,7 @@ function applyPointerTexture(entry)
     local moreArgs = entry.moreArgs
     entry.overrideRotation = false
     entry.rotateIcon = false
+    entry.pinIcon = false
     entry.iconTexCoords = nil
     entry.circle = entry.category == Enum.QuestClassification.WorldQuest
     frame.scaleMultiplier = 1.5
@@ -547,8 +567,16 @@ function applyPointerTexture(entry)
         entry.overrideRotation = true
         frame.scaleMultiplier = 1
     else
-        frame.texture:SetAtlas(entry.completed and options.atlasAltID or options.atlasID)
+        -- (a texture file whose addon is not loaded: the type's default, usablePointerAtlas)
+        local atlasID = usablePointerAtlas(entry.completed and options.atlasAltID or options.atlasID, frame.pointerType)
+        setPointerAtlas(frame.texture, atlasID)
         entry.circle = false
+        -- a texture that points down by itself (Shortest Path's pin, pointerTextures.pointsDown):
+        -- flipped by "Point toward the compass", turned at the edge with "Edge rotation"
+        -- (updatePointerFrame, setSupertrackerPointers); drawn at its own size
+        local info = getPointerTextureByAtlasID(atlasID)
+        entry.pinIcon = info and info.pointsDown or false
+        frame.scaleMultiplier = info and info.scaleMultiplier or 1.5
     end
     frame.texture:SetVertexColor(color and color.r or 1, color and color.g or 1, color and color.b or 1, color and color.a or 1)
 end
@@ -577,12 +605,15 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     local gameRoutesElsewhere = false
     -- where the target really is (the pointer may aim at a step on the way): "Hide TomTom at the target"
     local destX, destY, destInstance = HBD:GetWorldCoordinatesFromZone(x, y, uiMapID)
-    -- FarstriderLib's route (Markers/Route.lua): the game's target and TomTom's arrow have one each
+    -- The route provider's route (Markers/Route.lua): the game's target and TomTom's arrow have one
+    -- each, also for a target in the player's zone (a flight can be quicker there too)
     local routed = false
-    local routeName = (questID == tomTom and "tomtom") or (questID ~= corpse and "game") or nil
-    if routeName and playerUiMapId and uiMapID ~= playerUiMapId and not (moreArgs and moreArgs.exactPlace) then
+    -- (none for the corpse and Shortest Path's step: the place itself)
+    local routeName = (questID == tomTom and "tomtom") or (questID ~= corpse and questID ~= shortestPath and "game") or nil
+    if routeName and playerUiMapId and not (moreArgs and moreArgs.exactPlace) then
         local rx, ry, rMap, stepText
-        rx, ry, rMap, stepText = routeStep(routeName, uiMapID, x, y, playerUiMapId)
+        -- (the title finds Shortest Path's journey to the same quest: Route.lua)
+        rx, ry, rMap, stepText = routeStep(routeName, uiMapID, x, y, playerUiMapId, title)
         if stepText or rx then
             routed = true
             if rx and ry and rMap then
@@ -597,16 +628,22 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
         end
     end
     if routeName and not routed then clearRouteStep(routeName) end
+    -- the provider has been planning for a while (Shortest Path can take many seconds): say so
+    -- instead of the game's exit hint below
+    local planning = routeName and not routed and routePlanningText(routeName)
+    if planning then
+        title = title .. " (" .. planning .. ")"
+    end
     -- The game's next waypoint is on the way to the game's own target: not for TomTom's arrow, which
     -- aims at its waypoint itself (or follows its route)
-    if not routed and questID ~= tomTom and playerUiMapId and uiMapID ~= playerUiMapId then
+    if not routed and questID ~= tomTom and questID ~= shortestPath and playerUiMapId and uiMapID ~= playerUiMapId then
         local mx, my, waypointDescription = GetNextWaypointForMapTracker(playerUiMapId)
         if Options.OtherZonePointer ~= "TARGET" and not (moreArgs and moreArgs.exactPlace) then
             -- the game's next exit or portal (also where a route is wanted but there is none)
             if mx and my then
                 x, y, HBDuiMapID = mx, my, playerUiMapId
             end
-            if waypointDescription then
+            if waypointDescription and not planning then
                 title = title .. " (" .. waypointDescription .. ")"
             end
         else

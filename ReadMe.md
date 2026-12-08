@@ -21,12 +21,13 @@ While influenced by their ideas, I wrote my own code from scratch—avoiding too
   - the quest, map pin, POI or vignette you are tracking (supertracking), each quest type with its own look,
   - your corpse while you are a ghost,
   - TomTom's crazy arrow target and all your TomTom waypoints,
+  - the next step of your Shortest Path Forever journey (WoW: Forever),
   - minimap icons (flight points, area POIs, delves, events, dungeon entrances, vignettes, world quests, quests from your quest log, ...),
   - party and raid members,
   - gathering nodes from GatherMate2 (or GatherLite in WoW: Forever),
   - Questie's minimap icons: available quests, turn-ins, objectives, townsfolk (innkeepers, trainers, mailboxes, ...),
   - the icons of HandyNotes plugins (MapNotes, treasures and rares of the expansion plugins, your own notes, ...).
-- Routes to targets in another zone with FarstriderLib: the pointer leads to the flight master, dock or portal you need next.
+- Routes with FarstriderLib or Shortest Path Forever: the pointer leads to the flight master, dock or portal you need next.
 - Name, distance (yards or meters) and time to arrival for markers.
 - Profiles for different characters or setups.
 
@@ -53,7 +54,7 @@ While influenced by their ideas, I wrote my own code from scratch—avoiding too
 
 ## Configuration
 
-Find the `CompassHUD` addon in the `Options` -> `AddOns` section of the game menu. It has the main page and the `Supertracker`, `Minimap tracking` and `Profiles` subpages. The AddOns compartment entry (and the optional minimap button) opens the settings too: left-click in a window you can drag away from the compass, right-click in the game's settings.
+Find the `CompassHUD` addon in the `Options` -> `AddOns` section of the game menu. It has the main page and the `Supertracker`, `Tracking` and `Profiles` subpages. The AddOns compartment entry (and the optional minimap button) opens the settings too: left-click in a window you can drag away from the compass, right-click in the game's settings.
 
 Most settings have a tooltip with more details when you hover over them.
 
@@ -102,14 +103,15 @@ Under the `Supertracker` submenu, you can configure visibility and behavior for 
 
 - `Pointers stay on HUD`: a pointer outside the field of view stays at the edge of the HUD (optionally with an out-of-HUD indicator).
 - `Navigation`:
-  - `Targets in another zone`: where the pointer leads when the tracked quest or map pin is in another zone. `The target itself` points straight at it. `The game's next exit or portal` points at the way out of your zone the game suggests (exit, entrance, portal), with its hint after the name. `A route (FarstriderLib)` (the default) needs the FarstriderLib and FarstriderLib Data addons: the pointer leads along FarstriderLib's planned route to the start of the next step (the flight master, dock or portal you need), and the name says what to do there, e.g. "Fly to Auberdine". Distance and arrival time are to that step. Once you are on a flight, boat or zeppelin, or have left the step's start toward its end, the pointer shows the next step; the route is planned again on landing, after a loading screen and at each step's end. Where FarstriderLib knows no route, the pointer leads to the game's next exit or portal. Without FarstriderLib, the list offers only the target itself and the game's next exit or portal.
+  - `Navigation`: where the pointer leads. `The target itself` points straight at it. `The game's next exit or portal` points, for a target in another zone, at the way out of your zone the game suggests (exit, entrance, portal), with its hint after the name. `A route` (the default) needs a route provider: the pointer leads along the planned route to the start of the next step (the flight master, dock or portal you need), also for a target in your own zone when a flight or a boat is quicker, and the name says what to do there, e.g. "Fly to Auberdine". Distance and arrival time are to that step. Once you are on a flight, boat or zeppelin, or have left the step's start toward its end, the pointer shows the next step; the route is planned again on landing, after a loading screen and at each step's end. Where the provider knows no route, the pointer leads to the game's next exit or portal. Without a route provider, the list offers only the target itself and the game's next exit or portal.
+  - `Route provider`: who plans the routes, for this pointer and TomTom's crazy arrow. `FarstriderLib` (the default; with FarstriderLib Data) or `Shortest Path` (Shortest Path Forever, WoW: Forever; its answer comes a moment later, and in combat the route is planned after the fight). While an answer takes more than a second, the pointer's name ends with "(planning route...)". When Shortest Path's own journey goes to the same place (e.g. your tracked quest), the pointer uses that journey's steps, the ones in its tracker, and moves on with them; while Shortest Path is planning its journey, the pointer waits for it instead of planning the same route again. Only installed ones are listed; while the chosen one isn't loaded, the other one is used.
   - `Hide pointers to other continents`.
 - `When you're there`: `Show when you're there` (on by default) marks a pointer whose target you have reached, within `Close enough` yards (5 by default) or inside the tracked quest's area. Its arrival time says `Arrived` or `In area` (both texts can be changed; the distance stays; for a quest, close means close to the quest's place), an optional `Effect on the pointer` shows (pulsing ring in a color of your choice, check mark, or none by default), and right at the target the pointer keeps its direction instead of jumping around the compass. It ends half a second after you have left. A quest pointer's distance is to the edge of the quest's area while you are outside it (like the game's own arrow) and to the quest's place in the middle inside it; `Sign before the distance inside a quest area` marks the second one: a drawn sign in the text's color (target by default, ring, crosshair, circle, diamond), a character (`~`, `»`, `·`, `±`, `°`, `@`, `*`), your own `Custom sign`, or none.
 
 *Choosing from pointer texture presets:*</br>
 ![PointerPresets](https://i.imgur.com/V1mzqaP.png)
 
-There is a pointer type for each kind of target: your corpse (while you are a ghost), user map pin, POI map pin, quest classifications (Quest, Campaign, Important, Legendary, Questline, Meta, Calling, Bonus, Threat, World Quest), daily, weekly and scheduled quests, and an "unknown" fallback. The pointer for TomTom's crazy arrow has the same settings, on the TomTom page under `Minimap tracking` (see Addon integrations).
+There is a pointer type for each kind of target: your corpse (while you are a ghost), user map pin, POI map pin, quest classifications (Quest, Campaign, Important, Legendary, Questline, Meta, Calling, Bonus, Threat, World Quest), daily, weekly and scheduled quests, and an "unknown" fallback. The pointer for TomTom's crazy arrow has the same settings, on the TomTom page under `Tracking` (see Addon integrations).
 
 *For each pointer type, you can also customize:*</br>
 *- Visibility, position, size, and textures (separately for a quest in progress and ready to turn in)*</br>
@@ -123,9 +125,9 @@ There is a pointer type for each kind of target: your corpse (while you are a gh
 *Text display options with font and size selection:*</br>
 ![PointerTextures](https://i.imgur.com/hUQFmd7.png)
 
-### Minimap tracking
+### Tracking
 
-Under the `Minimap tracking` submenu, you'll find settings for icons usually shown on the minimap. These modules can display many icons on the HUD, which costs some performance when everything is enabled.
+Under the `Tracking` submenu (called `Minimap tracking` before version 2.4.0), you'll find settings for the markers shown along the compass: the icons usually shown on the minimap, party and raid members, and those of other addons (gathering nodes, Questie, TomTom, HandyNotes, Shortest Path). These modules can display many icons on the HUD, which costs some performance when everything is enabled.
 
 #### Minimap icons
 
@@ -148,7 +150,7 @@ Members on a different map (another continent, behind a portal, underground, ...
 
 #### Addon integrations
 
-Each addon has its own section under `Minimap tracking`, shown when the addon is loaded. They all work the same way: off by default; the Minimap icons settings (scanning radius, update throttle, position, scale, opacity, texts) or, with `Use minimap icons settings` off, their own; a texts visibility angle; and optionally the supertrack keybinding and text to speech for the icon you face.
+Each addon has its own section under `Tracking`, shown when the addon is loaded. They all work the same way: off by default; the Minimap icons settings (scanning radius, update throttle, position, scale, opacity, texts) or, with `Use minimap icons settings` off, their own; a texts visibility angle; and optionally the supertrack keybinding and text to speech for the icon you face.
 
 - **GatherMate2 / GatherLite**: possible gathering node locations within a scanning radius. Node types follow GatherMate2's own display filter. In WoW: Forever, `GatherLite` works the same way when GatherMate2 is not loaded, following GatherLite's minimap tracking toggles. Unlike the others, it has its own settings by default.
 - **HandyNotes**: the icons HandyNotes plugins place on the minimap: MapNotes, the treasures and rares of the expansion plugins, your own notes, and so on.
@@ -157,11 +159,12 @@ Each addon has its own section under `Minimap tracking`, shown when the addon is
   - Names come from the plugins' own data where they provide it (MapNotes, the expansion plugins of Zarillion and Kemayo, your own notes); other icons are titled with the plugin's name.
   - The supertrack keybinding sets a map waypoint on the icon you face.
 - **Questie** (experimental): the icons Questie places on the minimap: available quests, quest turn-ins, quest objectives and the townsfolk chosen in Questie's minimap menu. Which icons appear is decided by Questie's own settings. The name can show the kind of icon in parentheses, e.g. "Innkeeper Farley (Innkeeper)". The supertrack keybinding tracks the quest itself for turn-ins and objectives, else it sets a waypoint with the icon's name and look. Questie has no public interface for its icons, so a Questie update may turn this off until CompassHUD is updated.
+- **Shortest Path Forever** (WoW: Forever): your journey as a pointer above the compass that follows the walking path (the dotted line on Shortest Path's maps) bend by bend, like its direction arrow: it points where the path leads over the next yards, turning into a bend before you reach it and ignoring small wiggles. Before a sharp turn or a switchback it points at the corner, not across it. It has no icons of its own, just the pointer, so its tabs are those of the supertracker's pointer types: `General` (`Enabled`, off by default; `Look ahead`, 40 yards by default: how far along the path the pointer looks, farther turns earlier and smoother, nearer follows the path more closely, 0 points at the next bend), `Textures` (one pointer texture, a journey has no turn-in; by default `Shortest Path pin`, the gold pin of Shortest Path's own compass, 150% above the compass at 120% size. The pin turns toward the way at the compass edge with `Edge rotation`, and with `Point toward the compass`, on by default, it points down above the compass and up below it. While Shortest Path is loaded, the pin is in the texture list of every pointer type) and `Texts`. The texts are off by default; turned on, the name is the journey's destination with the step under way in parentheses, e.g. "Auberdine (Fly to Auberdine)", and distance and arrival time are along the path to the end of the walk (the flight master, dock or destination).
 - **TomTom**: your TomTom waypoints, and the crazy arrow's target as a pointer.
   - Waypoints are shown with the icon of TomTom's minimap theme. `Waypoints from other zones` (on by default) also shows those set on other maps of the continent you are on, e.g. in the zone around a city. `Any distance` (on by default) shows them beyond the scanning radius, fading to the minimum opacity. The crazy arrow's waypoint is not shown twice.
   - The supertrack keybinding makes the waypoint you face the crazy arrow's target. Pressed while facing the crazy arrow's waypoint, it clears the arrow (the waypoint stays in TomTom).
-  - `Crazy arrow` tab: the arrow's pointer, with the same settings as the supertracker's pointer types (textures, texts, position). `Lead the way with FarstriderLib` (on by default, needs FarstriderLib) leads the pointer along a route to a waypoint in another zone, as `Targets in another zone: A route` does for the game's target; off, or without FarstriderLib, it points straight at the waypoint like TomTom's arrow. `Hide duplicate TomTom pointer` (on by default) shows only the game's pointer when the arrow's waypoint is at the same place as what the game is tracking. `Use text to speech` reads out the arrow's waypoint. `Use TomTom's arrow` (off by default) uses the arrow of TomTom's minimap theme instead of the pointer textures; it points at the compass, and sideways toward the waypoint when the pointer stays at the compass edge. The pointer follows TomTom's arrow: it goes away when the arrow is cleared, and hides while TomTom hides it (e.g. when the waypoint is on another continent).
-- **FarstriderLib** (with FarstriderLib Data): routes to targets in another zone for the supertracker pointer and TomTom's crazy arrow pointer (see `Targets in another zone` under Supertracker and the TomTom `Crazy arrow` tab). It adds no section of its own.
+  - `Crazy arrow` tab: the arrow's pointer, with the same settings as the supertracker's pointer types (textures, texts, position). `Lead the way with a route` (on by default, needs a route provider) leads the pointer along a route to the waypoint, as `Navigation: A route` does for the game's target, planned by the `Route provider` under Supertracker; off, or without a provider, it points straight at the waypoint like TomTom's arrow. `Hide duplicate TomTom pointer` (on by default) shows only the game's pointer when the arrow's waypoint is at the same place as what the game is tracking. `Use text to speech` reads out the arrow's waypoint. `Use TomTom's arrow` (off by default) uses the arrow of TomTom's minimap theme instead of the pointer textures; it points at the compass, and sideways toward the waypoint when the pointer stays at the compass edge. The pointer follows TomTom's arrow: it goes away when the arrow is cleared, and hides while TomTom hides it (e.g. when the waypoint is on another continent).
+- **FarstriderLib** (with FarstriderLib Data): a route provider for the supertracker pointer and TomTom's crazy arrow pointer (see `Navigation` and `Route provider` under Supertracker and the TomTom `Crazy arrow` tab). It adds no section of its own.
 - **World Quest Tracker**: its tracked quests can be used as the world quest filter for minimap icons.
 
 *Questie icons on the compass, and their settings:*</br>

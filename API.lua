@@ -289,12 +289,12 @@ function API.RegisterMarkerSource(def)
     end
     source.defaults = defaults
     local speech = type(def.speech) == "table" and def.speech or {}
-    -- the same order for all: the Speech tab and Minimap tracking list them alphabetically
+    -- the same order for all: the Speech tab and Tracking list them alphabetically
     source.speech = {
         order = 100,
         default = speech.default and true or false,
         name = speech.name or name,
-        desc = speech.desc or ("The markers shown by Minimap tracking -> " .. name .. " (turn them on there)."),
+        desc = speech.desc or ("The markers shown by Tracking -> " .. name .. " (turn them on there)."),
     }
 
     registerMarkerSource(source)

@@ -1,6 +1,6 @@
 -- Example marker source for CompassHUD (see docs/API.md): four raid target icons around the place
 -- where you were when the first scan ran on the current map, and optionally one at the map's
--- center. Settings in CompassHUD's options: Minimap tracking -> Example.
+-- center. Settings in CompassHUD's options: Tracking -> Example.
 
 local compass = CompassHUD
 if not (type(compass) == "table" and compass.API_VERSION == 1) then return end

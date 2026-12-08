@@ -4,7 +4,7 @@ CompassHUD can show markers from other addons on the compass: your addon says wh
 are, and CompassHUD does the rest. It draws them along the strip, with their name, distance and
 time to arrive, fades them by distance, and hides them beyond the scanning radius. They also work
 with the supertrack keybinding and text to speech, and get a settings page of their own under
-**Minimap tracking**.
+**Tracking**.
 
 CompassHUD's own TomTom, Questie, HandyNotes and gathering markers are built with exactly this
 interface (see [Markers/](../Markers)), so it is the same one the addon itself relies on.
@@ -24,7 +24,7 @@ interface (see [Markers/](../Markers)), so it is the same one the addon itself r
 
 A complete addon: [docs/example/CompassHUDExample](example/CompassHUDExample). Copy its folder into
 `Interface\AddOns`, restart the game, and turn it on in CompassHUD's options under
-`Minimap tracking → Example`.
+`Tracking → Example`.
 
 ```toc
 ## Interface: 120105

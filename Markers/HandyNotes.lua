@@ -329,7 +329,7 @@ source = CompassHUD.RegisterMarkerSource({
     speech = {
         default = true,
         name = "HandyNotes icons",
-        desc = "The icons shown by Minimap tracking -> HandyNotes (turn them on there).",
+        desc = "The icons shown by Tracking -> HandyNotes (turn them on there).",
     },
 
     scan = function(scan)

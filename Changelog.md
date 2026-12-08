@@ -1,3 +1,16 @@
+# v2.4.0 (unreleased)
+
+## New
+
+- **Shortest Path Forever** (`Tracking → Shortest Path`, WoW: Forever): a pointer above the compass follows your journey's walking path, looking a little ahead so it turns smoothly (`Look ahead`), like Shortest Path's direction arrow, with the pin of its own compass.
+- **Route provider** (`Supertracker → General → Route provider`): routes can come from FarstriderLib (the default) or Shortest Path Forever, for the tracked target and TomTom's arrow.
+
+## Changed
+
+- **Navigation** (`Supertracker → General`, was `Targets in another zone`): routes now also lead to targets in your own zone, when a flight or a boat gets you there quicker.
+- **Tracking** (was `Minimap tracking`, or `Minimap` in CompassHUD's own window): the page holds far more than minimap icons now, so it has a new name, the same everywhere.
+- **Lead the way with a route** (`Tracking → TomTom → Crazy arrow`, was `Lead the way with FarstriderLib`): uses the route provider.
+
 # v2.3.0 (7.12.2026)
 
 ## New

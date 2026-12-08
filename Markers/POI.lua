@@ -51,7 +51,7 @@ poiNodes = registerMarkerSource({
         order = 20,
         default = true,
         name = "Minimap icons",
-        desc = "The icons shown by Minimap tracking -> Minimap icons (turn them on there).",
+        desc = "The icons shown by Tracking -> Minimap icons (turn them on there).",
     },
     -- tracked = the icon the supertrack keybinding set a user waypoint for (supertrackPOITrack)
 })
@@ -123,7 +123,8 @@ local function reportAreaPOI(poiID, poiType)
     if not (poi and poi.position) then return end
     if not poi.atlasName then
         local options = Options.Pointers[getPointerType(nil, selectedPin)]
-        poi.atlasName = options.atlasID
+        -- (a texture file can't be a map icon's atlas)
+        poi.atlasName = not isTexturePath(options.atlasID) and options.atlasID or "Waypoint-MapPin-Minimap-Tracked"
     end
     local trackType = poiType == poiTypeEnum.OTHER and poiTrackTypeByAtlas(poi, poiTypeEnum.OTHER) or poiType
     if Options.POITrackFilter[trackType] then
@@ -290,6 +291,7 @@ local function scanQuests()
                     -- same icons as the supertracker pointer of this quest type
                     local options = Options.Pointers[getPointerType(questID, 0)]
                     atlas = options and (completed and options.atlasAltID or options.atlasID)
+                    if isTexturePath(atlas) then atlas = nil end
                 end
                 quest.name = GetTitleForQuestID(questID)
                 quest.completed = completed
