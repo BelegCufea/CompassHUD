@@ -41,7 +41,7 @@ local RIDE_MAX_SECONDS = 15 * 60
 local RETRY_SECONDS = 3
 -- an answer that takes longer than this (Shortest Path can take many seconds) puts
 -- PLANNING_TEXT after the pointer's name until it comes; a quicker one shows nothing
-local PLANNING_TEXT_DELAY = 2
+local PLANNING_TEXT_DELAY = 1
 local PLANNING_TEXT = "planning route..."
 
 -- How each pointer's target is looked up again (on the next frame, not from within the update that
@@ -175,6 +175,10 @@ end
 -- own, no waiting). The same place: within JOURNEY_SAME_YARDS, or the journey is titled after the
 -- target ("Fragments of the Past (turn in)" for the quest "Fragments of the Past").
 local JOURNEY_SAME_YARDS = 100
+-- after a target change, the time Shortest Path gets to start its own journey to it, and the
+-- longest wait for that journey while Shortest Path is planning it
+local JOURNEY_GRACE_SECONDS = 0.5
+local JOURNEY_WAIT_SECONDS = 10
 
 local function shortestPathAPI()
     local spf = _G.ShortestPathForever
@@ -199,6 +203,15 @@ local function matchingJourney(uiMapID, x, y, title)
         local distance = HBD:GetWorldDistance(tInstance, gx, gy, tx, ty)
         if distance and distance <= JOURNEY_SAME_YARDS then return journey end
     end
+end
+
+-- Whether Shortest Path is planning its journey right now (Journey() answers "loading" until its
+-- first plan is ready).
+local function journeyPlanning()
+    local api = shortestPathAPI()
+    if not (api and type(api.Journey) == "function") then return false end
+    local ok, journey, why = pcall(api.Journey)
+    return ok and journey == nil and why == "loading"
 end
 
 -- Whether the journey's current leg, a ride, is under way: on the flight, or away from its start
@@ -278,19 +291,45 @@ local providers = {
                 done(steps)
                 return "journey"
             end
+            -- No journey to the target (yet). Shortest Path may be starting one for the same quest
+            -- switch ("Route to the focused quest"): planning a route of our own as well would make
+            -- it work out the same route twice. So first a moment for it to react, then, while it
+            -- is planning a journey, wait for it (watchJourney); else plan our own.
+            local route, key = routes[name], routes[name].key
+            local function current() return routes[name] == route and route.key == key end
             local goal = { map = uiMapID, x = x, y = y }
-            local asked = GetTime()
-            local ok, cancel, reason = pcall(_G.ShortestPathForever.API.PlanRoute, ADDON_NAME .. "-" .. name, "player", goal,
-                function(planned, why)
-                    Addon.DEBUG:Info(string.format("Route (%s): Shortest Path answered after %.1f s: %s legs, %s", name,
-                        GetTime() - asked, tostring(type(planned) == "table" and type(planned.legs) == "table" and #planned.legs),
-                        tostring(why)))
-                    done(shortestPathSteps(planned, goal))
-                end)
-            if ok and cancel then return end
-            Addon.DEBUG:Info("Route (" .. name .. "): Shortest Path refused", tostring(cancel), tostring(reason))
-            done(nil)
-            if ok and (reason == "combat" or reason == "loading") then return "retry" end
+            local function planOwn()
+                route.waitingForJourney = nil
+                local asked = GetTime()
+                local ok, cancel, reason = pcall(_G.ShortestPathForever.API.PlanRoute, ADDON_NAME .. "-" .. name, "player", goal,
+                    function(planned, why)
+                        Addon.DEBUG:Info(string.format("Route (%s): Shortest Path answered after %.1f s: %s legs, %s", name,
+                            GetTime() - asked, tostring(type(planned) == "table" and type(planned.legs) == "table" and #planned.legs),
+                            tostring(why)))
+                        done(shortestPathSteps(planned, goal))
+                    end)
+                if ok and cancel then return end
+                Addon.DEBUG:Info("Route (" .. name .. "): Shortest Path refused", tostring(cancel), tostring(reason))
+                done(nil)
+                -- can't plan now (in combat): try again in a while
+                if ok and (reason == "combat" or reason == "loading") then
+                    After(RETRY_SECONDS, function() if current() then replanRoute(name) end end)
+                end
+            end
+            After(JOURNEY_GRACE_SECONDS, function()
+                if not current() then return end
+                if matchingJourney(uiMapID, x, y, title) then
+                    replanRoute(name) -- started meanwhile: follow it
+                elseif journeyPlanning() then
+                    Addon.DEBUG:Info("Route (" .. name .. "): Shortest Path is planning its journey, waiting for it")
+                    route.waitingForJourney = true
+                    After(JOURNEY_WAIT_SECONDS, function()
+                        if current() and route.waitingForJourney then planOwn() end
+                    end)
+                else
+                    planOwn()
+                end
+            end)
         end,
     },
 }
@@ -343,6 +382,9 @@ function watchJourney()
                 local changed
                 if route.followsJourney then
                     changed = not journey or stepsSignature((journeySteps(journey))) ~= route.journeySignature
+                elseif route.waitingForJourney then
+                    -- its journey is ready: ours (follow it) or another target's (plan our own)
+                    changed = journey ~= nil or not journeyPlanning()
                 else
                     changed = journey ~= nil
                 end
@@ -376,6 +418,7 @@ function routeStep(name, uiMapID, x, y, playerUiMapId, title)
         route.key = key
         route.target = target
         route.steps = nil
+        route.waitingForJourney = nil
         -- an answer that comes later looks the target up again; one for an older request is dropped
         local returned = false
         route.planningSince = GetTime()
