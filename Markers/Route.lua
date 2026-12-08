@@ -175,10 +175,10 @@ end
 -- own, no waiting). The same place: within JOURNEY_SAME_YARDS, or the journey is titled after the
 -- target ("Fragments of the Past (turn in)" for the quest "Fragments of the Past").
 local JOURNEY_SAME_YARDS = 100
--- after a target change, the time Shortest Path gets to start its own journey to it, and the
--- longest wait for that journey while Shortest Path is planning it
+-- after a target change, the time Shortest Path gets to start its own journey to it, and how
+-- often the wait for that journey checks whether Shortest Path is still planning it
 local JOURNEY_GRACE_SECONDS = 0.5
-local JOURNEY_WAIT_SECONDS = 10
+local JOURNEY_CHECK_SECONDS = 3
 
 local function shortestPathAPI()
     local spf = _G.ShortestPathForever
@@ -323,9 +323,20 @@ local providers = {
                 elseif journeyPlanning() then
                     Addon.DEBUG:Info("Route (" .. name .. "): Shortest Path is planning its journey, waiting for it")
                     route.waitingForJourney = true
-                    After(JOURNEY_WAIT_SECONDS, function()
-                        if current() and route.waitingForJourney then planOwn() end
-                    end)
+                    -- watchJourney hears when it's ready; this also checks every few seconds, in
+                    -- case a notice is missed: wait as long as Shortest Path is planning, then
+                    -- follow its journey, or plan our own if it went elsewhere
+                    local function check()
+                        if not (current() and route.waitingForJourney) then return end
+                        if matchingJourney(uiMapID, x, y, title) then
+                            replanRoute(name)
+                        elseif journeyPlanning() then
+                            After(JOURNEY_CHECK_SECONDS, check)
+                        else
+                            planOwn()
+                        end
+                    end
+                    After(JOURNEY_CHECK_SECONDS, check)
                 else
                     planOwn()
                 end
