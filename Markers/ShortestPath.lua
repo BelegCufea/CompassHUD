@@ -310,7 +310,7 @@ function updateShortestPathTarget()
     if target.frame then target.frame.pathRest = walk.rest[aim] end
 end
 
--- The Shortest Path page under Minimap tracking, laid out like the other addons' pages: General
+-- The Shortest Path page under Tracking, laid out like the other addons' pages: General
 -- (on/off), and the pointer type's own Textures and Texts tabs ('pointerOptions', built with the
 -- other pointer types in Options.lua; they read and write Options.Pointers[pointerKey] themselves).
 function shortestPathOptionsPage(pointerKey, pointerOptions)

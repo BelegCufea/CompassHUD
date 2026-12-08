@@ -18,7 +18,7 @@ speechSourceArgs = {
     SpeechSourcesDesc = {
         type = "description",
         order = 1,
-        name = "Of everything selected here, the one closest to the direction you are facing is read out. Icons are only read out while they are turned on in Minimap tracking.",
+        name = "Of everything selected here, the one closest to the direction you are facing is read out. Icons are only read out while they are turned on in Tracking.",
         width = "full",
     },
     SpeechSupertracked = {
@@ -679,7 +679,7 @@ Addon.Options = {
                                 EdgeFadeMarkers = {
                                     type = "toggle",
                                     order = 63,
-                                    name = "Minimap tracking",
+                                    name = "Tracking",
                                     desc = "Minimap icons, gathering nodes, TomTom waypoints and the markers of other addons.",
                                     disabled = function() return not Options.EdgeFade end,
                                 },
@@ -1290,7 +1290,7 @@ Addon.Options = {
                             type = "toggle",
                             order = 31,
                             name = "Only read out names shown on the compass",
-                            desc = "Read something out only while its name is shown on the compass. With a texts visibility angle, that is only the icon showing its texts (see the Texts tab of each section in Minimap tracking).",
+                            desc = "Read something out only while its name is shown on the compass. With a texts visibility angle, that is only the icon showing its texts (see the Texts tab of each section in Tracking).",
                             width = "full",
                             disabled = function() return not Options.SpeechEnabled end,
                         },
@@ -1751,7 +1751,7 @@ SupertrackerOptions = {
 TrackingOption = {
     type = "group",
     order = 20,
-    name = "Minimap",
+    name = "Tracking",
     get = function(info)
         return Addon.db.profile[info[#info]]
     end,
@@ -2852,7 +2852,7 @@ function markerModuleOptions(prefix, info)
             type = "toggle",
             order = 11,
             name = "Use minimap icons settings",
-            desc = "Use the settings of Minimap tracking -> Minimap icons (radius, throttle, position, scale, opacity, texts) instead of the ones below and on the Texts tab.",
+            desc = "Use the settings of Tracking -> Minimap icons (radius, throttle, position, scale, opacity, texts) instead of the ones below and on the Texts tab.",
             width = 1.2,
         },
         [prefix .. "Supertrack"] = {
@@ -3813,7 +3813,7 @@ function Addon:ConstructDefaultsAndOptions()
             [arrowKey] = arrowOptions,
         },
     }
-    -- the Shortest Path pointer's settings: on its own page under Minimap tracking, like TomTom's
+    -- the Shortest Path pointer's settings: on its own page under Tracking, like TomTom's
     local spfKey = questPointerIdent .. shortestPath
     local spfOptions = pointersOptionsArgs[spfKey]
     pointersOptionsArgs[spfKey] = nil
@@ -3836,6 +3836,6 @@ function Addon:ConstructDefaultsAndOptions()
     local _, categoryID = AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, nil, nil, "Tabs")
     Addon.categoryID = categoryID
     AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Supertracker", Const.METADATA.NAME, "Supertracker")
-    AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Minimap tracking", Const.METADATA.NAME, "TrackingIntegrations")
+    AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Tracking",Const.METADATA.NAME, "TrackingIntegrations")
     AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Profiles", Const.METADATA.NAME, "Profiles")
 end

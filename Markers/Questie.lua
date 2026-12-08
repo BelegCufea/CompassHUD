@@ -1,6 +1,6 @@
 -- Questie markers: the icons Questie places on the minimap (available quests, turn-ins, quest
 -- objectives, townsfolk chosen in its menu) as markers of their own module, with own settings
--- (Minimap tracking -> Questie). Which icons exist is left to Questie's own settings: icons it hides
+-- (Tracking -> Questie). Which icons exist is left to Questie's own settings: icons it hides
 -- (icon.hidden) are skipped. Questie has no public API for its icons, so its map module is read
 -- directly and every table and field is presence-checked; when something is missing the module
 -- turns itself off for the session.
@@ -134,7 +134,7 @@ source = CompassHUD.RegisterMarkerSource({
     speech = {
         default = true,
         name = "Questie icons",
-        desc = "The icons shown by Minimap tracking -> Questie (turn them on there).",
+        desc = "The icons shown by Tracking -> Questie (turn them on there).",
     },
 
     -- icons gone, hidden by Questie or on another map are not reported and are removed

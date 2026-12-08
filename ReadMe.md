@@ -54,7 +54,7 @@ While influenced by their ideas, I wrote my own code from scratch—avoiding too
 
 ## Configuration
 
-Find the `CompassHUD` addon in the `Options` -> `AddOns` section of the game menu. It has the main page and the `Supertracker`, `Minimap tracking` and `Profiles` subpages. The AddOns compartment entry (and the optional minimap button) opens the settings too: left-click in a window you can drag away from the compass, right-click in the game's settings.
+Find the `CompassHUD` addon in the `Options` -> `AddOns` section of the game menu. It has the main page and the `Supertracker`, `Tracking` and `Profiles` subpages. The AddOns compartment entry (and the optional minimap button) opens the settings too: left-click in a window you can drag away from the compass, right-click in the game's settings.
 
 Most settings have a tooltip with more details when you hover over them.
 
@@ -111,7 +111,7 @@ Under the `Supertracker` submenu, you can configure visibility and behavior for 
 *Choosing from pointer texture presets:*</br>
 ![PointerPresets](https://i.imgur.com/V1mzqaP.png)
 
-There is a pointer type for each kind of target: your corpse (while you are a ghost), user map pin, POI map pin, quest classifications (Quest, Campaign, Important, Legendary, Questline, Meta, Calling, Bonus, Threat, World Quest), daily, weekly and scheduled quests, and an "unknown" fallback. The pointer for TomTom's crazy arrow has the same settings, on the TomTom page under `Minimap tracking` (see Addon integrations).
+There is a pointer type for each kind of target: your corpse (while you are a ghost), user map pin, POI map pin, quest classifications (Quest, Campaign, Important, Legendary, Questline, Meta, Calling, Bonus, Threat, World Quest), daily, weekly and scheduled quests, and an "unknown" fallback. The pointer for TomTom's crazy arrow has the same settings, on the TomTom page under `Tracking` (see Addon integrations).
 
 *For each pointer type, you can also customize:*</br>
 *- Visibility, position, size, and textures (separately for a quest in progress and ready to turn in)*</br>
@@ -125,9 +125,9 @@ There is a pointer type for each kind of target: your corpse (while you are a gh
 *Text display options with font and size selection:*</br>
 ![PointerTextures](https://i.imgur.com/hUQFmd7.png)
 
-### Minimap tracking
+### Tracking
 
-Under the `Minimap tracking` submenu, you'll find settings for icons usually shown on the minimap. These modules can display many icons on the HUD, which costs some performance when everything is enabled.
+Under the `Tracking` submenu (called `Minimap tracking` before version 2.4.0), you'll find settings for the markers shown along the compass: the icons usually shown on the minimap, party and raid members, and those of other addons (gathering nodes, Questie, TomTom, HandyNotes, Shortest Path). These modules can display many icons on the HUD, which costs some performance when everything is enabled.
 
 #### Minimap icons
 
@@ -150,7 +150,7 @@ Members on a different map (another continent, behind a portal, underground, ...
 
 #### Addon integrations
 
-Each addon has its own section under `Minimap tracking`, shown when the addon is loaded. They all work the same way: off by default; the Minimap icons settings (scanning radius, update throttle, position, scale, opacity, texts) or, with `Use minimap icons settings` off, their own; a texts visibility angle; and optionally the supertrack keybinding and text to speech for the icon you face.
+Each addon has its own section under `Tracking`, shown when the addon is loaded. They all work the same way: off by default; the Minimap icons settings (scanning radius, update throttle, position, scale, opacity, texts) or, with `Use minimap icons settings` off, their own; a texts visibility angle; and optionally the supertrack keybinding and text to speech for the icon you face.
 
 - **GatherMate2 / GatherLite**: possible gathering node locations within a scanning radius. Node types follow GatherMate2's own display filter. In WoW: Forever, `GatherLite` works the same way when GatherMate2 is not loaded, following GatherLite's minimap tracking toggles. Unlike the others, it has its own settings by default.
 - **HandyNotes**: the icons HandyNotes plugins place on the minimap: MapNotes, the treasures and rares of the expansion plugins, your own notes, and so on.

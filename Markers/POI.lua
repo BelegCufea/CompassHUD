@@ -51,7 +51,7 @@ poiNodes = registerMarkerSource({
         order = 20,
         default = true,
         name = "Minimap icons",
-        desc = "The icons shown by Minimap tracking -> Minimap icons (turn them on there).",
+        desc = "The icons shown by Tracking -> Minimap icons (turn them on there).",
     },
     -- tracked = the icon the supertrack keybinding set a user waypoint for (supertrackPOITrack)
 })

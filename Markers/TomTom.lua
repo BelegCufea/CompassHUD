@@ -98,7 +98,7 @@ source = CompassHUD.RegisterMarkerSource({
     speech = {
         default = true,
         name = "TomTom waypoints",
-        desc = "The waypoints shown by Minimap tracking -> TomTom (turn them on there). The crazy arrow's waypoint is read out with the supertracked target.",
+        desc = "The waypoints shown by Tracking -> TomTom (turn them on there). The crazy arrow's waypoint is read out with the supertracked target.",
     },
 
     scan = function(scan)
