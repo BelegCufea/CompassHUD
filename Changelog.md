@@ -1,3 +1,9 @@
+# v2.4.0 (unreleased)
+
+## New
+
+- **Shortest Path Forever** (`Minimap tracking → Shortest Path`, WoW: Forever): a pointer above the compass follows your journey's walking path bend by bend, like Shortest Path's direction arrow, with the pin of its own compass.
+
 # v2.3.0 (7.12.2026)
 
 ## New

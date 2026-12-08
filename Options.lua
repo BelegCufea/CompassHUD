@@ -1714,11 +1714,12 @@ SupertrackerOptions = {
             type = "group",
             order = 100,
             name = "Pointers",
+            -- (Pointers > pointer type > Textures/Texts > setting)
             get = function(info)
-                return Addon.db.profile[info[#info-3]][info[#info-2]][info[#info]]
+                return Addon.db.profile.Pointers[info[#info-2]][info[#info]]
             end,
             set = function(info, value)
-                Addon.db.profile[info[#info-3]][info[#info-2]][info[#info]] = value
+                Addon.db.profile.Pointers[info[#info-2]][info[#info]] = value
                 Addon:UpdateHUDSettings()
             end,
             args = {},
@@ -3027,7 +3028,9 @@ function Addon:ConstructDefaultsAndOptions()
     -- add textures from questPointers into pointerTextures
     for _, preset in pairs(texturePresets) do
         for k, v in pairs(preset) do
-            if ((v.atlasIDavailable and v.atlasIDturnin and v.atlasIDavailable == v.atlasIDturnin) or (v.atlasIDavailable and not v.atlasIDturnin)) and not atlasIDExists(v.atlasIDavailable) then
+            if isTexturePath(v.atlasIDavailable) then -- luacheck: ignore 542
+                -- a texture file (Shortest Path's pin): listed by Data.lua, only while its addon is loaded
+            elseif ((v.atlasIDavailable and v.atlasIDturnin and v.atlasIDavailable == v.atlasIDturnin) or (v.atlasIDavailable and not v.atlasIDturnin)) and not atlasIDExists(v.atlasIDavailable) then
                 local name = v.atlasNameAvailable or (k > 100 and "Recurring") or questPointers[k]
                 pointerTextures[name] = { atlasID = v.atlasIDavailable }
                 if v.textureScaleAvailable then
@@ -3169,6 +3172,9 @@ function Addon:ConstructDefaultsAndOptions()
         },
     }
     for k, v in pairs(questPointers) do
+        -- the options below read and write this pointer type's settings directly, not by their place
+        -- in the tree, so they can be shown elsewhere too (the Shortest Path page)
+        local pointerKey = questPointerIdent .. k
         local preset = texturePresets[defaultTexturePreset][k]
         local reference = preset and preset.reference and texturePresets[defaultTexturePreset][preset.reference]
         -- defaults
@@ -3180,7 +3186,8 @@ function Addon:ConstructDefaultsAndOptions()
         pointersDefaults[questPointerIdent .. k].textureAltScale = preset.textureScaleTurnin or (reference and reference.textureScaleTurnin) or (reference and reference.textureScaleAvailable) or preset.textureScaleAvailable or 1
         pointersDefaults[questPointerIdent .. k].textureRotate = (preset.textureRotateAvailable and 1) or (reference and reference.textureRotateAvailable and 1) or 0
         pointersDefaults[questPointerIdent .. k].textureAltRotate = (preset.textureRotateTurnin and 1) or (reference and reference.textureRotateTurnin and 1) or (reference and reference.textureRotateAvailable and 1) or (preset.textureRotateAvailable and 1) or 0
-        pointersDefaults[questPointerIdent .. k].pointerOffset = (v == "TomTom") and -1.1 or 1
+        -- the TomTom and Shortest Path pointers above the compass, the others below it
+        pointersDefaults[questPointerIdent .. k].pointerOffset = (k == tomTom or k == shortestPath) and -1.1 or 1
         pointersDefaults[questPointerIdent .. k].enabled = true
         pointersDefaults[questPointerIdent .. k].stRetexture = false
         if k == selectedPin then
@@ -3194,6 +3201,18 @@ function Addon:ConstructDefaultsAndOptions()
         pointersDefaults[questPointerIdent .. k].showDistance = true
         pointersDefaults[questPointerIdent .. k].showTTA = true
         pointersDefaults[questPointerIdent .. k].showQuest = true
+        -- Shortest Path (Markers/ShortestPath.lua): off until turned on, its own pin well above the
+        -- compass, a little larger, no texts
+        if k == shortestPath then
+            pointersDefaults[questPointerIdent .. k].enabled = false
+            pointersDefaults[questPointerIdent .. k].pointToCompass = true
+            pointersDefaults[questPointerIdent .. k].pointerOffset = -1.5
+            pointersDefaults[questPointerIdent .. k].textureScale = 1.2
+            pointersDefaults[questPointerIdent .. k].textureAltScale = 1.2
+            pointersDefaults[questPointerIdent .. k].showDistance = false
+            pointersDefaults[questPointerIdent .. k].showTTA = false
+            pointersDefaults[questPointerIdent .. k].showQuest = false
+        end
         pointersDefaults[questPointerIdent .. k].distanceOffset = 0
         pointersDefaults[questPointerIdent .. k].ttaOffset =  0
         pointersDefaults[questPointerIdent .. k].questOffset = 0
@@ -3262,7 +3281,7 @@ function Addon:ConstructDefaultsAndOptions()
                 return ""
             end,
             set = function(info, value)
-                Addon:CopyPointerSettings(value, info[#info-2], info[#info-1])
+                Addon:CopyPointerSettings(value, pointerKey, info[#info-1])
             end
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.headerCombined = {
@@ -3310,8 +3329,8 @@ function Addon:ConstructDefaultsAndOptions()
             order = 110,
             name = "",
             width = 1/6,
-            image = function(info)
-                local atlasID = Addon.db.profile[info[#info-3]][info[#info-2]].atlasID
+            image = function()
+                local atlasID = Addon.db.profile.Pointers[pointerKey].atlasID
                 if atlasID then
                     return getAtlasTexture(atlasID)
                 end
@@ -3319,8 +3338,8 @@ function Addon:ConstructDefaultsAndOptions()
             end,
             imageWidth = 24,
             imageHeight = 24,
-            imageCoords = function(info)
-                local atlasID = Addon.db.profile[info[#info-3]][info[#info-2]].atlasID
+            imageCoords = function()
+                local atlasID = Addon.db.profile.Pointers[pointerKey].atlasID
                 if atlasID then
                     return getAtlasCoords(atlasID)
                 end
@@ -3333,10 +3352,10 @@ function Addon:ConstructDefaultsAndOptions()
             values = function() return getPointerAtlasIDs() end,
             sorting = function() return getSortedPointerAtlasIDKeys() end,
             set = function(info, value)
-                Addon.db.profile[info[#info-3]][info[#info-2]][info[#info]] = value
+                Addon.db.profile.Pointers[pointerKey][info[#info]] = value
                 local texture = getPointerTextureByAtlasID(value)
-                Addon.db.profile[info[#info-3]][info[#info-2]].textureScale = texture and texture.textureScale or 1
-                Addon.db.profile[info[#info-3]][info[#info-2]].textureRotate = (texture and texture.textureRotate) and 1 or -1
+                Addon.db.profile.Pointers[pointerKey].textureScale = texture and texture.textureScale or 1
+                Addon.db.profile.Pointers[pointerKey].textureRotate = (texture and texture.textureRotate) and 1 or -1
                 Addon:UpdateHUDSettings()
             end,
         }
@@ -3356,10 +3375,10 @@ function Addon:ConstructDefaultsAndOptions()
             desc = "When enabled, the pointer will flip when at the top side of the compass and rotate 90° when on the edge.",
             width = "full",
             get = function(info)
-                return Addon.db.profile[info[#info-3]][info[#info-2]][info[#info]] and Addon.db.profile[info[#info-3]][info[#info-2]][info[#info]] > 0
+                return Addon.db.profile.Pointers[pointerKey][info[#info]] and Addon.db.profile.Pointers[pointerKey][info[#info]] > 0
             end,
             set = function(info, value)
-                Addon.db.profile[info[#info-3]][info[#info-2]][info[#info]] = value and 1 or -1
+                Addon.db.profile.Pointers[pointerKey][info[#info]] = value and 1 or -1
             end,
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.atlasCustom = {
@@ -3368,11 +3387,11 @@ function Addon:ConstructDefaultsAndOptions()
             name = "Custom atlas ID",
             desc = "AtlasID of the texture. You can enter your own. Try WeakAuras' internal texture browser to pick one.",
             width = "full",
-            get = function(info)
-                return Addon.db.profile[info[#info-3]][info[#info-2]].atlasID
+            get = function()
+                return Addon.db.profile.Pointers[pointerKey].atlasID
             end,
-            set = function(info, value)
-                Addon.db.profile[info[#info-3]][info[#info-2]].atlasID = value
+            set = function(_, value)
+                Addon.db.profile.Pointers[pointerKey].atlasID = value
                 Addon:UpdateHUDSettings()
             end,
         }
@@ -3386,8 +3405,8 @@ function Addon:ConstructDefaultsAndOptions()
             order = 210,
             name = "",
             width = 1/6,
-            image = function(info)
-                local atlasID = Addon.db.profile[info[#info-3]][info[#info-2]].atlasAltID
+            image = function()
+                local atlasID = Addon.db.profile.Pointers[pointerKey].atlasAltID
                 if atlasID then
                     return getAtlasTexture(atlasID)
                 end
@@ -3395,8 +3414,8 @@ function Addon:ConstructDefaultsAndOptions()
             end,
             imageWidth = 24,
             imageHeight = 24,
-            imageCoords = function(info)
-                local atlasID = Addon.db.profile[info[#info-3]][info[#info-2]].atlasAltID
+            imageCoords = function()
+                local atlasID = Addon.db.profile.Pointers[pointerKey].atlasAltID
                 if atlasID then
                     return getAtlasCoords(atlasID)
                 end
@@ -3409,10 +3428,10 @@ function Addon:ConstructDefaultsAndOptions()
             values = function() return getPointerAtlasIDs() end,
             sorting = function() return getSortedPointerAtlasIDKeys() end,
             set = function(info, value)
-                Addon.db.profile[info[#info-3]][info[#info-2]][info[#info]] = value
+                Addon.db.profile.Pointers[pointerKey][info[#info]] = value
                 local texture = getPointerTextureByAtlasID(value)
-                Addon.db.profile[info[#info-3]][info[#info-2]].textureAltScale = texture and texture.textureScale or 1
-                Addon.db.profile[info[#info-3]][info[#info-2]].textureAltRotate = (texture and texture.textureRotate) and 1 or -1
+                Addon.db.profile.Pointers[pointerKey].textureAltScale = texture and texture.textureScale or 1
+                Addon.db.profile.Pointers[pointerKey].textureAltRotate = (texture and texture.textureRotate) and 1 or -1
                 Addon:UpdateHUDSettings()
             end,
         }
@@ -3432,10 +3451,10 @@ function Addon:ConstructDefaultsAndOptions()
             desc = "When enabled, the pointer will flip when at the top side of the compass and rotate 90° when on the edge.",
             width = "full",
             get = function(info)
-                return Addon.db.profile[info[#info-3]][info[#info-2]][info[#info]] and Addon.db.profile[info[#info-3]][info[#info-2]][info[#info]] > 0
+                return Addon.db.profile.Pointers[pointerKey][info[#info]] and Addon.db.profile.Pointers[pointerKey][info[#info]] > 0
             end,
             set = function(info, value)
-                Addon.db.profile[info[#info-3]][info[#info-2]][info[#info]] = value and 1 or -1
+                Addon.db.profile.Pointers[pointerKey][info[#info]] = value and 1 or -1
             end,
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.atlasAltCustom = {
@@ -3444,11 +3463,11 @@ function Addon:ConstructDefaultsAndOptions()
             name = "Custom atlas ID",
             desc = "AtlasID of the texture. You can enter your own. Try WeakAuras' internal texture browser to pick one.",
             width = "full",
-            get = function(info)
-                return Addon.db.profile[info[#info-3]][info[#info-2]].atlasAltID
+            get = function()
+                return Addon.db.profile.Pointers[pointerKey].atlasAltID
             end,
-            set = function(info, value)
-                Addon.db.profile[info[#info-3]][info[#info-2]].atlasAltID = value
+            set = function(_, value)
+                Addon.db.profile.Pointers[pointerKey].atlasAltID = value
                 Addon:UpdateHUDSettings()
             end,
         }
@@ -3461,7 +3480,7 @@ function Addon:ConstructDefaultsAndOptions()
                 return ""
             end,
             set = function(info, value)
-                Addon:CopyPointerSettings(value, info[#info-2], info[#info-1])
+                Addon:CopyPointerSettings(value, pointerKey, info[#info-1])
             end
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.headerDistance = {
@@ -3525,11 +3544,11 @@ function Addon:ConstructDefaultsAndOptions()
             width = 1/2,
             hasAlpha = true,
             get = function(info)
-                local color = Options[info[#info-3]][info[#info-2]][info[#info]]
+                local color = Options.Pointers[pointerKey][info[#info]]
                 return color.r, color.g, color.b, color.a
             end,
             set = function (info, r, g, b, a)
-                local color = Options[info[#info-3]][info[#info-2]][info[#info]]
+                local color = Options.Pointers[pointerKey][info[#info]]
                 color.r = r
                 color.g = g
                 color.b = b
@@ -3599,11 +3618,11 @@ function Addon:ConstructDefaultsAndOptions()
             width = 1/2,
             hasAlpha = true,
             get = function(info)
-                local color = Options[info[#info-3]][info[#info-2]][info[#info]]
+                local color = Options.Pointers[pointerKey][info[#info]]
                 return color.r, color.g, color.b, color.a
             end,
             set = function (info, r, g, b, a)
-                local color = Options[info[#info-3]][info[#info-2]][info[#info]]
+                local color = Options.Pointers[pointerKey][info[#info]]
                 color.r = r
                 color.g = g
                 color.b = b
@@ -3673,11 +3692,11 @@ function Addon:ConstructDefaultsAndOptions()
             width = 1/2,
             hasAlpha = true,
             get = function(info)
-                local color = Options[info[#info-3]][info[#info-2]][info[#info]]
+                local color = Options.Pointers[pointerKey][info[#info]]
                 return color.r, color.g, color.b, color.a
             end,
             set = function (info, r, g, b, a)
-                local color = Options[info[#info-3]][info[#info-2]][info[#info]]
+                local color = Options.Pointers[pointerKey][info[#info]]
                 color.r = r
                 color.g = g
                 color.b = b
@@ -3771,6 +3790,11 @@ function Addon:ConstructDefaultsAndOptions()
             [arrowKey] = arrowOptions,
         },
     }
+    -- the Shortest Path pointer's settings: on its own page under Minimap tracking, like TomTom's
+    local spfKey = questPointerIdent .. shortestPath
+    local spfOptions = pointersOptionsArgs[spfKey]
+    pointersOptionsArgs[spfKey] = nil
+    TrackingOption.args.ShortestPath = shortestPathOptionsPage(spfKey, spfOptions)
     TrackingOption.args.POITrack = POITrackOptions
     TrackingOption.args.Group = GroupOptions
     -- sources registered through the public interface (API.lua) bring their own page

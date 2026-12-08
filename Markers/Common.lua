@@ -48,8 +48,12 @@ local function gameDistance(frame)
 end
 
 -- The distance from the player to a supertracker pointer's target (also used for "you're there").
+-- frame.pathRest: the yards after the target to where the pointer really leads (Shortest Path's
+-- walk: the pointer aims at the next bend, the distance is along the whole path).
 function pointerDistance(frame)
-    return gameDistance(frame) or HBD:GetWorldDistance(frame.instance, player.x, player.y, frame.x, frame.y)
+    local distance = gameDistance(frame) or HBD:GetWorldDistance(frame.instance, player.x, player.y, frame.x, frame.y)
+    if distance and frame.pathRest then distance = distance + frame.pathRest end
+    return distance
 end
 
 -- The arrival time's place while the target is reached (frame.here, set by Supertracker.lua)
@@ -303,9 +307,11 @@ function updateSuperTrackedTexture(activeID)
     elseif questPoint.atlasName and (options.worldmapTexture or (moreArgs and moreArgs.worldmapTexture)) then
         atlas = questPoint.atlasName
     else
-        atlas = questPoint.completed and options.atlasAltID or options.atlasID
+        atlas = usablePointerAtlas(questPoint.completed and options.atlasAltID or options.atlasID, frame.pointerType)
+        -- a texture file in the pointer texture list (Shortest Path's pin)
+        if isTexturePath(atlas) then texture, atlas = atlas, nil end
     end
-    local scale = (questPoint.completed and options.textureAltScale or options.textureScale) * (frame.scaleMultiplier or 1)
+    local scale =(questPoint.completed and options.textureAltScale or options.textureScale) * (frame.scaleMultiplier or 1)
     local circle = questPoint.circle and true or false
 
     -- Runs on every HUD update: change the icon only when something differs from what was applied

@@ -1053,7 +1053,7 @@ local function drawSamplePointer(pointer, sample, scale)
     local above = y > 0
     local rotates = options.textureRotate == 1
     pointer:SetSize(size, size)
-    pointer.texture:SetAtlas(options.atlasID)
+    setPointerAtlas(pointer.texture, options.atlasID, sample.type)
     if above and rotates then
         pointer.texture:SetTexCoord(0, 1, 1, 0)
     else

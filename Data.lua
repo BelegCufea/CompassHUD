@@ -121,6 +121,7 @@ adjCoord, currentFacing = nil, nil
 questUnknown = -999
 tomTom = -200
 corpse = -300
+shortestPath = -400 -- Shortest Path Forever's next step (Markers/ShortestPath.lua)
 mapPin = -100
 selectedPin = -110
 
@@ -240,10 +241,26 @@ pointerTextures = {
     },
 }
 
+-- Shortest Path Forever's pin (the marker of its own compass): a texture file, not an atlas, so it
+-- is listed only while the addon is loaded. It points down by itself (pointsDown: flipped by "Point
+-- toward the compass" instead of with the rotating textures) and is drawn at its own size
+-- (scaleMultiplier; the atlases are drawn 1.5 times larger).
+SPF_PIN = "Interface\\AddOns\\ShortestPathForever\\media\\Pin"
+if C_AddOns.IsAddOnLoaded("ShortestPathForever") then
+    pointerTextures["Shortest Path pin"] = {
+        atlasID = SPF_PIN,
+        textureScale = 1.2,
+        textureRotate = true,
+        pointsDown = true,
+        scaleMultiplier = 1,
+    }
+end
+
 -- "Quest" Classifications
 questPointers = {
 	[tomTom] =  "TomTom",
 	[corpse] = "Corpse",
+	[shortestPath] = "Shortest Path",
 	[questUnknown] = "Unknown pointer",
     [mapPin] = "User map pin",
     [selectedPin] = "POI map pin",
@@ -283,6 +300,13 @@ texturePresets = {
             atlasIDavailable = "DungeonSkull",
             atlasNameAvailable = "Skull",
             textureScaleAvailable = 1.1,
+        },
+        -- the pin of Shortest Path's own compass (pointerTextures, below)
+        [shortestPath] = {
+            atlasIDavailable = SPF_PIN,
+            atlasNameAvailable = "Shortest Path pin",
+            textureScaleAvailable = 1.2,
+            textureRotateAvailable = true,
         },
         [questUnknown] = {
             atlasIDavailable = "128-Store-Main",
