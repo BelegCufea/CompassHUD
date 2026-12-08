@@ -1,8 +1,13 @@
--- Routes to a target on another map through FarstriderLib (optional, presence-checked): flight
--- paths, boats, zeppelins, portals, the tram. A supertracker pointer then aims at the start of the
--- route's next step (the flight master, the dock, the portal) and its name says what to do there
--- ("Fly to Auberdine"). Two pointers have a route of their own: the game's target ("game") and
--- TomTom's arrow ("tomtom").
+-- Routes to a target through a route provider (optional, presence-checked): flight paths, boats,
+-- zeppelins, portals, the tram. A supertracker pointer then aims at the start of the route's next
+-- step (the flight master, the dock, the portal) and its name says what to do there ("Fly to
+-- Auberdine"). Two pointers have a route of their own: the game's target ("game") and TomTom's
+-- arrow ("tomtom").
+-- Providers (Options.RouteProvider, the other one when it is not loaded): FarstriderLib
+-- (FarstriderLib_API.FindTrailTo, answers at once) and Shortest Path Forever
+-- (ShortestPathForever.API.PlanRoute, answers a moment later, refuses in combat). Each answer is
+-- turned into the same list of steps: { id, text, action (done where you stand), start, finish
+-- ({ map, x, y } uiMap places), flight }; the last step is reaching the target.
 -- Experimental: FarstriderLib_API.FindTrailTo is documented, the edge list used to find where a
 -- step starts is the library's internal data (every use is guarded).
 local ADDON_NAME, Addon = ...
@@ -32,6 +37,8 @@ local RIDE_LEFT_START_YARDS = 100
 -- the ride is over this close to its end (a boat docks a bit off), or after this long anyway
 local RIDE_END_YARDS = 100
 local RIDE_MAX_SECONDS = 15 * 60
+-- a provider that can't plan right now (Shortest Path in combat) is asked again after this long
+local RETRY_SECONDS = 3
 
 -- How each pointer's target is looked up again (on the next frame, not from within the update that
 -- asked for it): the game's through the target lookup, TomTom's by applying its arrow again.
@@ -68,30 +75,16 @@ local function routeWanted(name)
     return Options.OtherZonePointer == "ROUTE"
 end
 
--- FarstriderLib's API table, when it is loaded and routes are turned on for the pointer (name:
--- "game" or "tomtom"; nil: for either)
-function routeLibrary(name)
-    local lib = _G.FarstriderLib_API
-    if type(lib) ~= "table" or type(lib.FindTrailTo) ~= "function" then return nil end
-    if name and not routeWanted(name) then return nil end
-    if not name and not (routeWanted("game") or routeWanted("tomtom")) then return nil end
-    if not rebuildHooked and type(lib.RegisterRebuildCallback) == "function" then
-        rebuildHooked = true
-        lib.RegisterRebuildCallback(function()
-            routeGeneration = routeGeneration + 1
-            Addon.DEBUG:Info("Route: FarstriderLib rebuilt its network, planning again")
-            for pointer, route in pairs(routes) do
-                if not route.ride then replanRoute(pointer) end
-            end
-        end)
-    end
-    return lib
+-- A step's place ({ map, x, y }, a uiMap and 0-1 coordinates) as HereBeDragons world coordinates.
+local function worldFromPlace(place)
+    if type(place) ~= "table" or not place.map or not place.x or not place.y then return end
+    return HBD:GetWorldCoordinatesFromZone(place.x, place.y, place.map)
 end
 
--- A FarstriderLib location ({ mapId, pos = {x, y}, isUI }) as HereBeDragons world coordinates.
-local function worldFromLoc(loc)
+-- A FarstriderLib location ({ mapId, pos = {x, y}, isUI }) as a step's place.
+local function placeFromLoc(loc)
     if type(loc) ~= "table" or not loc.isUI or type(loc.pos) ~= "table" or not loc.mapId then return end
-    return HBD:GetWorldCoordinatesFromZone(loc.pos.x, loc.pos.y, loc.mapId)
+    return { map = loc.mapId, x = loc.pos.x, y = loc.pos.y }
 end
 
 local function nodeLocation(node)
@@ -128,6 +121,127 @@ local function isActionStep(step, locaId)
         or action.type == "leave_instance" or action.type == "housing")
 end
 
+-- FarstriderLib's steps and edges as the common steps: the place to go is the start of the step
+-- (the first flight master of a chain of flights, the dock, the portal), else where the library
+-- says to go.
+local function farstriderSteps(steps, edges)
+    local list = {}
+    for i, step in ipairs(steps) do
+        if type(step) ~= "table" then return end
+        local start, locaId = stepStart(edges, step)
+        local loc = (type(start) == "table" and start.isUI and locaId ~= EDGE_TRAVEL and start) or step.loc
+        list[i] = {
+            id = step.id,
+            text = type(step.loca) == "string" and step.loca or nil,
+            action = isActionStep(step, locaId),
+            start = placeFromLoc(loc),
+            finish = placeFromLoc(step.completionLoc),
+            flight = locaId == EDGE_FLIGHTPATH,
+        }
+    end
+    return list
+end
+
+-- Shortest Path's planned route (PlanRoute: legs with mode, text, from and to) as the common steps:
+-- every leg that isn't walking (the walks lead to the next step's start), then reaching the target.
+local function shortestPathSteps(planned, goal)
+    if type(planned) ~= "table" or type(planned.legs) ~= "table" then return end
+    local list = {}
+    for _, leg in ipairs(planned.legs) do
+        if type(leg) == "table" and leg.mode ~= "walk" then
+            local from = type(leg.from) == "table" and leg.from or nil
+            list[#list + 1] = {
+                -- the same step again after planning from its end must keep its id ("step done")
+                id = string.format("%s:%s:%.3f:%.3f", tostring(leg.mode), tostring(from and from.map),
+                    from and from.x or 0, from and from.y or 0),
+                text = type(leg.text) == "string" and leg.text or nil,
+                action = leg.mode == "teleport", -- cast where you stand
+                start = from,
+                finish = type(leg.to) == "table" and leg.to or nil,
+                flight = leg.mode == "flight",
+            }
+        end
+    end
+    list[#list + 1] = { id = "goal", start = goal, finish = goal }
+    return list
+end
+
+-- The route providers. plan(name, uiMapID, x, y, done) calls done(steps) (nil: no route), at once or
+-- later; it returns "retry" when the provider can't plan right now (combat, still loading).
+local providers = {
+    FARSTRIDER = {
+        name = "FarstriderLib",
+        available = function()
+            local lib = _G.FarstriderLib_API
+            return type(lib) == "table" and type(lib.FindTrailTo) == "function"
+        end,
+        plan = function(name, uiMapID, x, y, done)
+            local lib = _G.FarstriderLib_API
+            if not rebuildHooked and type(lib.RegisterRebuildCallback) == "function" then
+                rebuildHooked = true
+                lib.RegisterRebuildCallback(function()
+                    routeGeneration = routeGeneration + 1
+                    Addon.DEBUG:Info("Route: FarstriderLib rebuilt its network, planning again")
+                    for pointer, route in pairs(routes) do
+                        if not route.ride then replanRoute(pointer) end
+                    end
+                end)
+            end
+            local ok, steps, _, edges = pcall(lib.FindTrailTo, uiMapID, x, y, 0)
+            if not ok then Addon.DEBUG:Info("Route (" .. name .. "): FarstriderLib error", tostring(steps)) end
+            done(ok and type(steps) == "table" and farstriderSteps(steps, edges) or nil)
+        end,
+    },
+    SPF = {
+        name = "Shortest Path",
+        available = function()
+            local spf = _G.ShortestPathForever
+            local api = type(spf) == "table" and spf.API
+            return type(api) == "table" and type(api.PlanRoute) == "function"
+        end,
+        plan = function(name, uiMapID, x, y, done)
+            local goal = { map = uiMapID, x = x, y = y }
+            local ok, cancel, reason = pcall(_G.ShortestPathForever.API.PlanRoute, ADDON_NAME .. "-" .. name, "player", goal,
+                function(planned)
+                    done(shortestPathSteps(planned, goal))
+                end)
+            if ok and cancel then return end
+            Addon.DEBUG:Info("Route (" .. name .. "): Shortest Path refused", tostring(cancel), tostring(reason))
+            done(nil)
+            if ok and (reason == "combat" or reason == "loading") then return "retry" end
+        end,
+    },
+}
+local PROVIDER_ORDER = { "FARSTRIDER", "SPF" }
+
+-- The provider used: the chosen one, else the other one that is loaded; nil without any.
+local function currentProvider()
+    local chosen = providers[Options.RouteProvider]
+    if chosen and chosen.available() then return chosen end
+    for _, key in ipairs(PROVIDER_ORDER) do
+        if providers[key].available() then return providers[key] end
+    end
+end
+
+-- The route providers that are loaded, for the settings: { key = name }; nil without any.
+function routeProviders()
+    local list
+    for _, key in ipairs(PROVIDER_ORDER) do
+        if providers[key].available() then
+            list = list or {}
+            list[key] = providers[key].name
+        end
+    end
+    return list
+end
+
+-- The provider when routes are turned on for the pointer (name: "game" or "tomtom"; nil: for either)
+local function routeProvider(name)
+    if name and not routeWanted(name) then return nil end
+    if not name and not (routeWanted("game") or routeWanted("tomtom")) then return nil end
+    return currentProvider()
+end
+
 -- The step of a pointer's route (name: "game" or "tomtom") to (uiMapID, x, y) the pointer leads
 -- to: x, y, uiMap of the place to go (nil for a step done where you stand, like the hearthstone)
 -- and the step's text. Nothing when there is no route or the target is reached by just going there.
@@ -136,29 +250,37 @@ end
 -- after the ride.
 function routeStep(name, uiMapID, x, y, playerUiMapId)
     local route = routes[name]
-    local lib = routeLibrary(name)
-    if not route or not lib or not (uiMapID and x and y and playerUiMapId) then return end
+    local provider = routeProvider(name)
+    if not route or not provider or not (uiMapID and x and y and playerUiMapId) then return end
     local target = string.format("%d:%.4f:%.4f", uiMapID, x, y)
     if route.ride and route.ride.target ~= target then
         route.ride = nil -- another target: the ride is no longer part of its route
     end
-    local key = target .. ":" .. playerUiMapId .. ":" .. routeGeneration
+    local key = provider.name .. ":" .. target .. ":" .. playerUiMapId .. ":" .. routeGeneration
     if not route.ride and route.key ~= key then
         route.key = key
         route.target = target
-        local ok, steps, _, edges = pcall(lib.FindTrailTo, uiMapID, x, y, 0)
-        if ok and type(steps) == "table" then
-            route.steps, route.edges = steps, edges
-        else
-            route.steps, route.edges = nil, nil
-            if not ok then Addon.DEBUG:Info("Route (" .. name .. "): FarstriderLib error", tostring(steps)) end
-        end
-        if Addon.db.profile.Debug and route.steps then
-            for i, step in ipairs(route.steps) do
-                local loc = step.loc
-                Addon.DEBUG:Info(string.format("Route (%s) step %d: %s (map %s %.3f %.3f)", name, i, tostring(step.loca),
-                    tostring(loc and loc.mapId), loc and loc.pos and loc.pos.x or 0, loc and loc.pos and loc.pos.y or 0))
+        route.steps = nil
+        -- an answer that comes later looks the target up again; one for an older request is dropped
+        local returned = false
+        local retry = provider.plan(name, uiMapID, x, y, function(steps)
+            if routes[name] ~= route or route.key ~= key then return end
+            route.steps = steps
+            if Addon.db.profile.Debug and steps then
+                for i, step in ipairs(steps) do
+                    local place = step.start
+                    Addon.DEBUG:Info(string.format("Route (%s) step %d: %s (map %s %.3f %.3f)", name, i, tostring(step.text),
+                        tostring(place and place.map), place and place.x or 0, place and place.y or 0))
+                end
             end
+            if returned then refreshTarget(name) end
+        end)
+        returned = true
+        -- can't plan now (in combat): try again in a while
+        if retry == "retry" then
+            After(RETRY_SECONDS, function()
+                if routes[name] == route and route.key == key then replanRoute(name) end
+            end)
         end
     end
 
@@ -174,19 +296,17 @@ function routeStep(name, uiMapID, x, y, playerUiMapId)
         return
     end
     local step = steps[index]
-    local start, locaId = stepStart(route.edges, step)
-    route.current, route.currentIndex, route.currentLocaId = step, index, locaId
+    route.current, route.currentIndex = step, index
     route.startX, route.startY, route.startInstance = nil, nil, nil
-    local text = type(step.loca) == "string" and step.loca or nil
+    local text = step.text
 
-    if isActionStep(step, locaId) then
+    if step.action then
         return nil, nil, nil, text
     end
-    -- the start of the step, else where the library says to go
-    local loc = (type(start) == "table" and start.isUI and locaId ~= EDGE_TRAVEL and start) or step.loc
-    if type(loc) == "table" and loc.isUI and type(loc.pos) == "table" and loc.mapId then
-        route.startX, route.startY, route.startInstance = worldFromLoc(loc)
-        return loc.pos.x, loc.pos.y, loc.mapId, text
+    local place = step.start
+    if place and place.map and place.x and place.y then
+        route.startX, route.startY, route.startInstance = worldFromPlace(place)
+        return place.x, place.y, place.map, text
     end
     return nil, nil, nil, text
 end
@@ -212,8 +332,8 @@ local function startRide(name, onTaxi, playerInstance)
     local route = routes[name]
     local step = route.current
     -- a flight the route does not have (taken on your own): no step until landing
-    local onRoute = not onTaxi or route.currentLocaId == EDGE_FLIGHTPATH
-    local ex, ey, endInstance = worldFromLoc(step.completionLoc)
+    local onRoute = not onTaxi or step.flight
+    local ex, ey, endInstance = worldFromPlace(step.finish)
     route.ride = {
         target = route.target,
         index = onRoute and route.currentIndex or nil,
@@ -223,7 +343,7 @@ local function startRide(name, onTaxi, playerInstance)
         endX = onRoute and ex or nil, endY = ey, endInstance = endInstance,
     }
     route.nearStart = nil
-    Addon.DEBUG:Info("Route (" .. name .. "): on the way", onTaxi and "(flight)" or "(left the start)", tostring(step.loca))
+    Addon.DEBUG:Info("Route (" .. name .. "): on the way", onTaxi and "(flight)" or "(left the start)", tostring(step.text))
     refreshTarget(name)
 end
 
@@ -263,7 +383,7 @@ local function checkRoute(name, now, px, py, playerInstance, onTaxi)
         return
     end
     if not px then return end
-    local cx, cy, endInstance = worldFromLoc(step.completionLoc)
+    local cx, cy, endInstance = worldFromPlace(step.finish)
     local toEnd = cx and endInstance == playerInstance and HBD:GetWorldDistance(playerInstance, px, py, cx, cy)
 
     -- left the start, heading for the end
@@ -284,7 +404,7 @@ local function checkRoute(name, now, px, py, playerInstance, onTaxi)
     -- at the end of a step without a ride; once per step: planning from here may give it again
     if toEnd and toEnd <= ROUTE_STEP_DONE_YARDS and route.doneStep ~= step.id then
         route.doneStep = step.id
-        Addon.DEBUG:Info("Route (" .. name .. "): step done, planning again", tostring(step.loca))
+        Addon.DEBUG:Info("Route (" .. name .. "): step done, planning again", tostring(step.text))
         replanRoute(name)
     end
 end
@@ -295,7 +415,7 @@ function checkRouteProgress()
     local now = GetTime()
     if now < nextRouteCheck then return end
     nextRouteCheck = now + ROUTE_CHECK_SECONDS
-    if not routeLibrary() then return end
+    if not routeProvider() then return end
 
     local playerMap = GetBestMapForUnit("player")
     if playerMap and playerMap ~= lastPlayerMap then

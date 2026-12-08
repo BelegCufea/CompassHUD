@@ -605,11 +605,12 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     local gameRoutesElsewhere = false
     -- where the target really is (the pointer may aim at a step on the way): "Hide TomTom at the target"
     local destX, destY, destInstance = HBD:GetWorldCoordinatesFromZone(x, y, uiMapID)
-    -- FarstriderLib's route (Markers/Route.lua): the game's target and TomTom's arrow have one each
+    -- The route provider's route (Markers/Route.lua): the game's target and TomTom's arrow have one
+    -- each, also for a target in the player's zone (a flight can be quicker there too)
     local routed = false
     -- (none for the corpse and Shortest Path's step: the place itself)
     local routeName = (questID == tomTom and "tomtom") or (questID ~= corpse and questID ~= shortestPath and "game") or nil
-    if routeName and playerUiMapId and uiMapID ~= playerUiMapId and not (moreArgs and moreArgs.exactPlace) then
+    if routeName and playerUiMapId and not (moreArgs and moreArgs.exactPlace) then
         local rx, ry, rMap, stepText
         rx, ry, rMap, stepText = routeStep(routeName, uiMapID, x, y, playerUiMapId)
         if stepText or rx then

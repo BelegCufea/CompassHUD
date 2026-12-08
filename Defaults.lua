@@ -88,11 +88,14 @@ Addon.Defaults = {
         HideFar         = false,
         HideTomTomAtTarget = true,
         HidePOIAtTarget = true,
-        -- a target in another zone: TARGET (the target itself), TRANSITION (the game's next exit or
-        -- portal), ROUTE (FarstriderLib's route, else as TRANSITION: also without the library). Was
-        -- UseCurrentMap (migrateProfile).
+        -- Navigation: TARGET (the target itself), TRANSITION (the game's next exit or portal, for a
+        -- target in another zone), ROUTE (the route provider's route, also in the player's zone; else
+        -- as TRANSITION: also without a provider). Was UseCurrentMap (migrateProfile).
         OtherZonePointer = "ROUTE",
-        TomTomRoute     = true, -- TomTom's crazy arrow: FarstriderLib's route to a waypoint in another zone
+        TomTomRoute     = true, -- TomTom's crazy arrow: a route to its waypoint (RouteProvider)
+        -- who plans the routes (Markers/Route.lua): FARSTRIDER (FarstriderLib) or SPF (Shortest Path
+        -- Forever); the other one while the chosen one is not loaded
+        RouteProvider   = "FARSTRIDER",
         UseMeters       = false,
         RoundDistance   = false,
         StraightArrivalTime = false,

@@ -1583,22 +1583,21 @@ SupertrackerOptions = {
                 HeaderNavigation = { type = "header", order = 62, name = "Navigation" },
                 OtherZonePointer = {
                     type = "select",
-                    name = "Targets in another zone",
-                    desc = "Where the pointer leads when the tracked quest or map pin is in another zone:\n\n"
-                        .. "|cffffd100The target itself|r: straight toward it.\n\n"
-                        .. "|cffffd100The game's next exit or portal|r: the way out of your zone the game suggests (an exit, an entrance, a portal), with its hint after the name.\n\n"
-                        .. "|cffffd100A route (FarstriderLib)|r: along a route planned by FarstriderLib, to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one. Where it knows no route, the pointer leads to the game's next exit or portal. Needs the FarstriderLib and FarstriderLib Data addons.\n\n"
-                        .. "TomTom's crazy arrow has its own setting (Minimap tracking -> TomTom -> Crazy arrow).",
-                    -- Without the library a route is the game's exit or portal (Supertracker.lua): then
-                    -- only that one is listed, under the exit's name, and a saved TRANSITION shows as it.
+                    name = "Navigation",
+                    desc = "Where the pointer leads:\n"
+                        .. "|cffffd100The target itself|r: straight there.\n"
+                        .. "|cffffd100The game's next exit or portal|r: for a target in another zone.\n"
+                        .. "|cffffd100A route|r: step by step (flight master, dock, portal), see Route provider.",
+                    -- Without a route provider a route is the game's exit or portal (Supertracker.lua):
+                    -- then only that one is listed, under the exit's name, and a saved TRANSITION shows as it.
                     values = function()
-                        if type(_G.FarstriderLib_API) == "table" then
-                            return { TARGET = "The target itself", TRANSITION = "The game's next exit or portal", ROUTE = "A route (FarstriderLib)" }
+                        if routeProviders() then
+                            return { TARGET = "The target itself", TRANSITION = "The game's next exit or portal", ROUTE = "A route" }
                         end
                         return { TARGET = "The target itself", ROUTE = "The game's next exit or portal" }
                     end,
                     sorting = function()
-                        if type(_G.FarstriderLib_API) == "table" then
+                        if routeProviders() then
                             return { "TARGET", "TRANSITION", "ROUTE" }
                         end
                         return { "TARGET", "ROUTE" }
@@ -1607,7 +1606,7 @@ SupertrackerOptions = {
                     order = 64,
                     get = function(info)
                         local value = Addon.db.profile[info[#info]]
-                        if value == "TRANSITION" and type(_G.FarstriderLib_API) ~= "table" then
+                        if value == "TRANSITION" and not routeProviders() then
                             return "ROUTE"
                         end
                         return value
@@ -1616,6 +1615,28 @@ SupertrackerOptions = {
                         Addon.db.profile[info[#info]] = value
                         resetRoute("game")
                         resolveSuperTrackedTarget("OPTIONS")
+                    end,
+                },
+                -- shared by the game's target and TomTom's arrow (Markers/Route.lua)
+                RouteProvider = {
+                    type = "select",
+                    name = "Route provider",
+                    desc = "Who plans the route, for this pointer and TomTom's arrow.\n"
+                        .. "|cffffd100FarstriderLib|r: needs FarstriderLib Data.\n"
+                        .. "|cffffd100Shortest Path|r: Shortest Path Forever.\n"
+                        .. "Not loaded: the other one.",
+                    values = function() return routeProviders() or {} end,
+                    width = 1,
+                    order = 65,
+                    disabled = function()
+                        return not routeProviders() or not (Options.OtherZonePointer == "ROUTE" or Options.TomTomRoute)
+                    end,
+                    set = function(info, value)
+                        Addon.db.profile[info[#info]] = value
+                        resetRoute("game")
+                        resetRoute("tomtom")
+                        resolveSuperTrackedTarget("OPTIONS")
+                        reapplyTomTomTarget()
                     end,
                 },
                 HideFar = {
@@ -3752,10 +3773,11 @@ function Addon:ConstructDefaultsAndOptions()
             TomTomRoute = {
                 type = "toggle",
                 order = 1.5,
-                name = "Lead the way with FarstriderLib",
-                desc = "If the crazy arrow's waypoint is in another zone, the pointer leads you along a route planned by FarstriderLib: to the flight master, the dock or the portal you need first, and its name says what to do there (for example \"Fly to Auberdine\"). Once you have taken that step, it leads to the next one. Otherwise the pointer points straight at the waypoint, like TomTom's arrow.\n\nNeeds the FarstriderLib and FarstriderLib Data addons.",
+                name = "Lead the way with a route",
+                desc = "Step by step (flight master, dock, portal) instead of straight at the waypoint.\n"
+                    .. "Planner: Supertracker -> General -> Route provider.",
                 width = "full",
-                disabled = function() return type(_G.FarstriderLib_API) ~= "table" end,
+                disabled = function() return not routeProviders() end,
                 get = function() return Options.TomTomRoute end,
                 set = function(_, value)
                     Options.TomTomRoute = value

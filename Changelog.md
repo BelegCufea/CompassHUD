@@ -3,6 +3,12 @@
 ## New
 
 - **Shortest Path Forever** (`Minimap tracking → Shortest Path`, WoW: Forever): a pointer above the compass follows your journey's walking path bend by bend, like Shortest Path's direction arrow, with the pin of its own compass.
+- **Route provider** (`Supertracker → General → Route provider`): routes can come from FarstriderLib (the default) or Shortest Path Forever, for the tracked target and TomTom's arrow.
+
+## Changed
+
+- **Navigation** (`Supertracker → General`, was `Targets in another zone`): routes now also lead to targets in your own zone, when a flight or a boat gets you there quicker.
+- **Lead the way with a route** (`Minimap tracking → TomTom → Crazy arrow`, was `Lead the way with FarstriderLib`): uses the route provider.
 
 # v2.3.0 (7.12.2026)
 
