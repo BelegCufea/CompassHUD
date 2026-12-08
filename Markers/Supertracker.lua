@@ -627,6 +627,12 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
         end
     end
     if routeName and not routed then clearRouteStep(routeName) end
+    -- the provider has been planning for a while (Shortest Path can take many seconds): say so
+    -- instead of the game's exit hint below
+    local planning = routeName and not routed and routePlanningText(routeName)
+    if planning then
+        title = title .. " (" .. planning .. ")"
+    end
     -- The game's next waypoint is on the way to the game's own target: not for TomTom's arrow, which
     -- aims at its waypoint itself (or follows its route)
     if not routed and questID ~= tomTom and questID ~= shortestPath and playerUiMapId and uiMapID ~= playerUiMapId then
@@ -636,7 +642,7 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
             if mx and my then
                 x, y, HBDuiMapID = mx, my, playerUiMapId
             end
-            if waypointDescription then
+            if waypointDescription and not planning then
                 title = title .. " (" .. waypointDescription .. ")"
             end
         else

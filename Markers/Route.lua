@@ -39,6 +39,10 @@ local RIDE_END_YARDS = 100
 local RIDE_MAX_SECONDS = 15 * 60
 -- a provider that can't plan right now (Shortest Path in combat) is asked again after this long
 local RETRY_SECONDS = 3
+-- an answer that takes longer than this (Shortest Path can take many seconds) puts
+-- PLANNING_TEXT after the pointer's name until it comes; a quicker one shows nothing
+local PLANNING_TEXT_DELAY = 2
+local PLANNING_TEXT = "planning route..."
 
 -- How each pointer's target is looked up again (on the next frame, not from within the update that
 -- asked for it): the game's through the target lookup, TomTom's by applying its arrow again.
@@ -263,8 +267,10 @@ function routeStep(name, uiMapID, x, y, playerUiMapId)
         route.steps = nil
         -- an answer that comes later looks the target up again; one for an older request is dropped
         local returned = false
+        route.planningSince = GetTime()
         local retry = provider.plan(name, uiMapID, x, y, function(steps)
             if routes[name] ~= route or route.key ~= key then return end
+            route.planningSince = nil
             route.steps = steps
             if Addon.db.profile.Debug and steps then
                 for i, step in ipairs(steps) do
@@ -276,6 +282,12 @@ function routeStep(name, uiMapID, x, y, playerUiMapId)
             if returned then refreshTarget(name) end
         end)
         returned = true
+        -- still waiting for the answer after a while: show that it's being planned (routePlanningText)
+        if route.planningSince then
+            After(PLANNING_TEXT_DELAY + 0.1, function()
+                if routes[name] == route and route.key == key and route.planningSince then refreshTarget(name) end
+            end)
+        end
         -- can't plan now (in combat): try again in a while
         if retry == "retry" then
             After(RETRY_SECONDS, function()
@@ -309,6 +321,14 @@ function routeStep(name, uiMapID, x, y, playerUiMapId)
         return place.x, place.y, place.map, text
     end
     return nil, nil, nil, text
+end
+
+-- The text for the pointer's name while its route has been planned for more than
+-- PLANNING_TEXT_DELAY seconds (the provider's answer has not come yet), else nil.
+function routePlanningText(name)
+    local route = routes[name]
+    local since = route and route.planningSince
+    if since and GetTime() - since >= PLANNING_TEXT_DELAY then return PLANNING_TEXT end
 end
 
 -- The pointer's target is reached without a route (same map, routes off): no step to watch.
