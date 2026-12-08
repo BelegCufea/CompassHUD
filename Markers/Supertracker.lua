@@ -612,7 +612,8 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     local routeName = (questID == tomTom and "tomtom") or (questID ~= corpse and questID ~= shortestPath and "game") or nil
     if routeName and playerUiMapId and not (moreArgs and moreArgs.exactPlace) then
         local rx, ry, rMap, stepText
-        rx, ry, rMap, stepText = routeStep(routeName, uiMapID, x, y, playerUiMapId)
+        -- (the title finds Shortest Path's journey to the same quest: Route.lua)
+        rx, ry, rMap, stepText = routeStep(routeName, uiMapID, x, y, playerUiMapId, title)
         if stepText or rx then
             routed = true
             if rx and ry and rMap then

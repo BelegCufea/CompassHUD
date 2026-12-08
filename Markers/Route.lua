@@ -170,8 +170,72 @@ local function shortestPathSteps(planned, goal)
     return list
 end
 
--- The route providers. plan(name, uiMapID, x, y, done) calls done(steps) (nil: no route), at once or
--- later; it returns "retry" when the provider can't plan right now (combat, still loading).
+-- Shortest Path's own journey, when it goes where the pointer's target is: its steps are the ones
+-- in Shortest Path's tracker, and Shortest Path moves them on itself as you go (no planning of our
+-- own, no waiting). The same place: within JOURNEY_SAME_YARDS, or the journey is titled after the
+-- target ("Fragments of the Past (turn in)" for the quest "Fragments of the Past").
+local JOURNEY_SAME_YARDS = 100
+
+local function shortestPathAPI()
+    local spf = _G.ShortestPathForever
+    local api = type(spf) == "table" and spf.API
+    return type(api) == "table" and api or nil
+end
+
+-- The journey under way, guided, to the target (map, x, y, title); else nil.
+local function matchingJourney(uiMapID, x, y, title)
+    local api = shortestPathAPI()
+    if not (api and type(api.Journey) == "function") then return end
+    local ok, journey = pcall(api.Journey)
+    local goal = ok and type(journey) == "table" and journey.guided and journey.goal
+    if type(goal) ~= "table" or type(journey.legs) ~= "table" then return end
+    if type(title) == "string" and title ~= "" and type(goal.title) == "string"
+        and goal.title:sub(1, #title) == title then
+        return journey
+    end
+    local gx, gy, gInstance = worldFromPlace(goal)
+    local tx, ty, tInstance = HBD:GetWorldCoordinatesFromZone(x, y, uiMapID)
+    if gx and tx and gInstance == tInstance then
+        local distance = HBD:GetWorldDistance(tInstance, gx, gy, tx, ty)
+        if distance and distance <= JOURNEY_SAME_YARDS then return journey end
+    end
+end
+
+-- Whether the journey's current leg, a ride, is under way: on the flight, or away from its start
+-- (the dock: Shortest Path makes the boat the current leg once you are at it). The pointer then
+-- shows the step after it.
+local function legUnderWay(leg)
+    if type(leg) ~= "table" or leg.mode == "walk" then return false end
+    if leg.mode == "flight" and UnitOnTaxi("player") then return true end
+    local px, py, playerInstance = HBD:GetPlayerWorldPosition()
+    local sx, sy, startInstance = worldFromPlace(leg.from)
+    if not (px and sx) then return false end
+    if startInstance ~= playerInstance then return true end
+    local distance = HBD:GetWorldDistance(playerInstance, px, py, sx, sy)
+    return distance ~= nil and distance >= RIDE_LEFT_START_YARDS
+end
+
+-- The journey's legs (from the current one on) as the common steps.
+local function journeySteps(journey)
+    local legs = journey.legs
+    local first = legUnderWay(legs[1]) and 2 or 1
+    local rest = {}
+    for i = first, #legs do rest[#rest + 1] = legs[i] end
+    return shortestPathSteps({ legs = rest }, journey.goal), legs[1], first == 2
+end
+
+-- What the steps are, to tell a changed journey from a notice that changes nothing here (Shortest
+-- Path also says when its arrow passed a bend).
+local function stepsSignature(steps)
+    if not steps then return "" end
+    local ids = {}
+    for i, step in ipairs(steps) do ids[i] = tostring(step.id) end
+    return table.concat(ids, "|")
+end
+
+-- The route providers. plan(name, uiMapID, x, y, done, title) calls done(steps) (nil: no route), at
+-- once or later; it returns "retry" when the provider can't plan right now (combat, still loading),
+-- "journey" when the steps are Shortest Path's journey (moved on by Shortest Path, see above).
 local providers = {
     FARSTRIDER = {
         name = "FarstriderLib",
@@ -203,10 +267,24 @@ local providers = {
             local api = type(spf) == "table" and spf.API
             return type(api) == "table" and type(api.PlanRoute) == "function"
         end,
-        plan = function(name, uiMapID, x, y, done)
+        plan = function(name, uiMapID, x, y, done, title)
+            local journey = matchingJourney(uiMapID, x, y, title)
+            if journey then
+                local steps, firstLeg, underWay = journeySteps(journey)
+                local route = routes[name]
+                route.journeyLeg, route.journeyUnderWay = firstLeg, underWay
+                route.journeySignature = stepsSignature(steps)
+                Addon.DEBUG:Info("Route (" .. name .. "): Shortest Path's journey,", tostring(steps and #steps), "steps")
+                done(steps)
+                return "journey"
+            end
             local goal = { map = uiMapID, x = x, y = y }
+            local asked = GetTime()
             local ok, cancel, reason = pcall(_G.ShortestPathForever.API.PlanRoute, ADDON_NAME .. "-" .. name, "player", goal,
-                function(planned)
+                function(planned, why)
+                    Addon.DEBUG:Info(string.format("Route (%s): Shortest Path answered after %.1f s: %s legs, %s", name,
+                        GetTime() - asked, tostring(type(planned) == "table" and type(planned.legs) == "table" and #planned.legs),
+                        tostring(why)))
                     done(shortestPathSteps(planned, goal))
                 end)
             if ok and cancel then return end
@@ -246,16 +324,49 @@ local function routeProvider(name)
     return currentProvider()
 end
 
+-- Shortest Path says when its journey changed (started, a step taken, planned again, ended): a
+-- route that follows the journey reads it again, and a route that doesn't checks whether a journey
+-- to its target has just started.
+local journeyWatched = false
+function watchJourney()
+    if journeyWatched then return end
+    local api = shortestPathAPI()
+    if not (api and type(api.Subscribe) == "function") then return end
+    journeyWatched = true
+    pcall(api.Subscribe, function()
+        if currentProvider() ~= providers.SPF then return end
+        for pointer, route in pairs(routes) do
+            local goal = route.goal
+            if routeWanted(pointer) and goal then
+                local journey = matchingJourney(goal.map, goal.x, goal.y, goal.title)
+                -- a journey started, ended, or its steps changed
+                local changed
+                if route.followsJourney then
+                    changed = not journey or stepsSignature((journeySteps(journey))) ~= route.journeySignature
+                else
+                    changed = journey ~= nil
+                end
+                if changed then
+                    Addon.DEBUG:Info("Route (" .. pointer .. "): Shortest Path's journey changed, reading it again")
+                    replanRoute(pointer)
+                end
+            end
+        end
+    end)
+end
+
 -- The step of a pointer's route (name: "game" or "tomtom") to (uiMapID, x, y) the pointer leads
 -- to: x, y, uiMap of the place to go (nil for a step done where you stand, like the hearthstone)
 -- and the step's text. Nothing when there is no route or the target is reached by just going there.
 -- While riding (see checkRouteProgress) the route is not planned again (from the air or the sea it
 -- would be nonsense, and the zones flown over change the player's map): the pointer shows the step
 -- after the ride.
-function routeStep(name, uiMapID, x, y, playerUiMapId)
+function routeStep(name, uiMapID, x, y, playerUiMapId, title)
     local route = routes[name]
     local provider = routeProvider(name)
     if not route or not provider or not (uiMapID and x and y and playerUiMapId) then return end
+    if provider == providers.SPF then watchJourney() end
+    route.goal = { map = uiMapID, x = x, y = y, title = title }
     local target = string.format("%d:%.4f:%.4f", uiMapID, x, y)
     if route.ride and route.ride.target ~= target then
         route.ride = nil -- another target: the ride is no longer part of its route
@@ -268,8 +379,12 @@ function routeStep(name, uiMapID, x, y, playerUiMapId)
         -- an answer that comes later looks the target up again; one for an older request is dropped
         local returned = false
         route.planningSince = GetTime()
+        Addon.DEBUG:Info("Route (" .. name .. "): planning", key)
         local retry = provider.plan(name, uiMapID, x, y, function(steps)
-            if routes[name] ~= route or route.key ~= key then return end
+            if routes[name] ~= route or route.key ~= key then
+                Addon.DEBUG:Info("Route (" .. name .. "): answer for an older request dropped", key)
+                return
+            end
             route.planningSince = nil
             route.steps = steps
             if Addon.db.profile.Debug and steps then
@@ -280,8 +395,10 @@ function routeStep(name, uiMapID, x, y, playerUiMapId)
                 end
             end
             if returned then refreshTarget(name) end
-        end)
+        end, title)
         returned = true
+        -- Shortest Path's journey: moved on by Shortest Path (watchJourney), not by checkRoute
+        route.followsJourney = retry == "journey"
         -- still waiting for the answer after a while: show that it's being planned (routePlanningText)
         if route.planningSince then
             After(PLANNING_TEXT_DELAY + 0.1, function()
@@ -379,6 +496,14 @@ end
 --   the player's new map in the key).
 local function checkRoute(name, now, px, py, playerInstance, onTaxi)
     local route = routes[name]
+    -- Shortest Path's journey: Shortest Path moves its steps on (watchJourney); here only whether
+    -- the current ride got under way (the pointer then shows the step after it)
+    if route.followsJourney then
+        if route.journeyLeg and legUnderWay(route.journeyLeg) ~= route.journeyUnderWay then
+            replanRoute(name)
+        end
+        return
+    end
     local ride = route.ride
     if ride then
         local arrived = (ride.taxi and not onTaxi)
