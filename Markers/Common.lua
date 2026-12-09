@@ -61,15 +61,27 @@ end
 -- The arrival time's place while the target is reached (frame.here, set by Supertracker.lua)
 local hereTextKeys = { near = "HereText", area = "HereAreaText" }
 
+local function formatSeconds(seconds)
+    return string.format("%d:%02.f", math.floor(seconds / 60), math.floor(seconds % 60))
+end
+
 local function formatTime(distance, speed)
     if not (distance and speed and speed > 0) then return "***" end
-    local eta = math.abs(distance / speed)
-    return string.format("%d:%02.f", math.floor(eta / 60), math.floor(eta % 60))
+    return formatSeconds(math.abs(distance / speed))
+end
+
+-- The arrival time; frame.totalTime: the seconds to the end of a trip with more legs (Polestar's
+-- trip time), shown after it.
+local function setTimeText(frame, text)
+    if frame.totalTime then
+        text = text .. " (total " .. formatSeconds(frame.totalTime) .. ")"
+    end
+    frame.TimeText:SetText(text)
 end
 
 -- legacy arrival time (Options.StraightArrivalTime): as if going straight at the target
 function setTime(frame, distance, speed)
-    frame.TimeText:SetText(formatTime(distance, speed))
+    setTimeText(frame, formatTime(distance, speed))
 end
 
 -- Arrival time that counts in detours. Over the last DIRECT_WINDOW seconds, directness =
@@ -113,7 +125,7 @@ local function updateDirectTime(frame, speed)
         frame.ttaMovingSpeed = moved / (now - oldest.time)
     end
     local movingSpeed = frame.ttaMovingSpeed
-    frame.TimeText:SetText(formatTime(frame.distance, movingSpeed and movingSpeed * (frame.ttaDirectness or 1)))
+    setTimeText(frame, formatTime(frame.distance, movingSpeed and movingSpeed * (frame.ttaDirectness or 1)))
 end
 
 function questPointerSetTexts(frame, dt)

@@ -83,7 +83,7 @@ local function stopTracking()
     if target then
         target.track = false
         target.polestarArrived = nil
-        if target.frame then target.frame.ownDistance = nil end
+        if target.frame then target.frame.ownDistance, target.frame.totalTime = nil, nil end
     end
     bearing = nil
     smoothed, smoothedAt = nil, nil
@@ -91,19 +91,50 @@ local function stopTracking()
 end
 
 -- The arrow's reading of the moment: state, distance (yards; along the walk while there is one),
--- and the direction as an angle from the player's facing (Polestar's: counter-clockwise).
+-- the direction as an angle from the player's facing (Polestar's: counter-clockwise), and whether
+-- the distance is along a path.
 local function sample()
     if sampleFailures >= SAMPLE_FAILURES then return end
     local N = nav()
     if not N or type(N.Sample) ~= "function" then return end
-    local ok, state, distance, angle = pcall(N.Sample)
+    local ok, state, distance, angle, _, _, measured = pcall(N.Sample)
     if not ok then
         sampleFailures = sampleFailures + 1
         Addon.DEBUG:Info("Polestar Sample: " .. tostring(state))
         return
     end
     if type(state) ~= "string" then return end
-    return state, type(distance) == "number" and distance or nil, type(angle) == "number" and angle or nil
+    return state, type(distance) == "number" and distance or nil, type(angle) == "number" and angle or nil,
+        measured and true or false
+end
+
+local function polestarSetting(path)
+    local get = type(_G.Polestar) == "table" and _G.Polestar.Get
+    if type(get) ~= "function" then return end
+    local ok, value = pcall(get, path)
+    if ok then return value end
+end
+
+-- Polestar's own setter (Polestar.Set), for the one Polestar setting on our page, or nil.
+local function polestarSetter()
+    local set = type(_G.Polestar) == "table" and _G.Polestar.Set
+    return type(set) == "function" and set or nil
+end
+
+-- The time to the end of the whole trip (seconds), as Polestar's arrow shows it: while a trip with
+-- more legs is planned and Polestar's own arrival time is on (nav.arrowEta). Nil otherwise.
+local function tripSeconds(state, distance, measured)
+    if not (current and validPlace(current.next)) then return end
+    if state ~= "travel" and state ~= "instruction" then return end
+    if polestarSetting("nav.arrowEta") == false then return end
+    local N = nav()
+    local travel = N and N.travel
+    if type(travel) ~= "table" or type(travel.Active) ~= "function" or type(travel.Remaining) ~= "function" then return end
+    local ok, active = pcall(travel.Active)
+    if not (ok and active) then return end
+    local seconds
+    ok, seconds = pcall(travel.Remaining, state == "travel" and distance or nil, measured)
+    if ok and type(seconds) == "number" and seconds >= 0 and seconds < math.huge then return seconds end
 end
 
 -- The pointer's place on the compass (the angle to the player's facing, as getPlayerFacingAngle):
@@ -171,7 +202,7 @@ function updatePolestarTarget()
         target.track = true
     end
 
-    local state, distance, angle = sample()
+    local state, distance, angle, measured = sample()
     target.polestarHidden = state ~= nil and HIDDEN_STATES[state] or false
     target.polestarArrived = state ~= nil and ARRIVED_STATES[state] or nil
     bearing = nil
@@ -180,6 +211,8 @@ function updatePolestarTarget()
     end
     if target.frame then
         target.frame.ownDistance = (state and not HIDDEN_STATES[state] and distance) or nil
+        -- (after the arrival time: Common.lua)
+        target.frame.totalTime = tripSeconds(state, distance, measured)
     end
 end
 
@@ -192,13 +225,6 @@ local function infoFor(atlasID)
         textureInfo[atlasID] = info
     end
     return info or nil
-end
-
-local function polestarSetting(path)
-    local get = type(_G.Polestar) == "table" and _G.Polestar.Get
-    if type(get) ~= "function" then return end
-    local ok, value = pcall(get, path)
-    if ok then return value end
 end
 
 local function navColor(name)
@@ -300,11 +326,24 @@ function polestarOptionsPage(pointerKey, pointerOptions)
                     ModuleDescription = {
                         type = "description",
                         order = 0,
-                        name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, while Polestar lets Shortest Path Forever guide).|r\n\n"
-                            .. "To hide Polestar's own arrow while this pointer shows the way, turn on Polestar's \"Let a following addon show the way\" (Polestar settings: Guide, Arrow & routes).\n",
+                        name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, while Polestar lets Shortest Path Forever guide). While a trip has more legs, the arrival time is followed by the whole trip's time, when Polestar's own arrival time is on.|r\n",
                         fontSize = "medium",
                     },
                     enabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 },
+                    -- Polestar's own setting, read and written through Polestar (not a CompassHUD setting)
+                    hidePolestarArrow = {
+                        type = "toggle",
+                        order = 20,
+                        name = "Hide Polestar's arrow",
+                        desc = "Hide Polestar's own arrow while this pointer shows the way. This is Polestar's setting \"Let a following addon show the way\" (Polestar settings: Guide, Arrow & routes): changing it here changes it there too.",
+                        width = "full",
+                        disabled = function() return not polestarSetter() end,
+                        get = function() return polestarSetting("nav.arrowToFollower") and true or false end,
+                        set = function(_, value)
+                            local set = polestarSetter()
+                            if set then pcall(set, "nav.arrowToFollower", value and true or false) end
+                        end,
+                    },
                 },
             },
             Textures = textures,
