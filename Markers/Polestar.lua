@@ -329,8 +329,11 @@ end
 
 -- Paints Polestar's arrow on the pointer (texture "Polestar's arrow"); false when it can't.
 -- 'angle': the pointer's place on the compass (to the right is positive); Polestar's dial turns
--- the other way round (counter-clockwise), so it points where the target is, as its arrow does.
-local function paintDial(quest, angle)
+-- the other way round (counter-clockwise), so with "Free rotation" it points where the target is,
+-- as its arrow does. Without it, it turns like the other pointer textures: toward the compass
+-- (pointing down when the pointer is above it, frame.flipped), and 'rotation' (the turn at the
+-- compass edge with "Edge rotation", setSupertrackerPointers).
+local function paintDial(quest, angle, rotation)
     local frame = quest.frame
     local A = arrowPainter()
     if not A then return false end
@@ -345,7 +348,13 @@ local function paintDial(quest, angle)
     local d = holder.dial
     local arrived = quest.polestarArrived
     local distance = frame.ownDistance or (player.x and pointerDistance(frame)) or 0
-    local ok = pcall(A.PaintDial, d, look, dialStyle(A), arrived and "arrived" or "travel", -(angle or 0), distance)
+    local turn
+    if Options.Pointers[frame.pointerType].freeRotate then
+        turn = -(angle or 0)
+    else
+        turn = (frame.flipped and math.pi or 0) + (rotation or 0)
+    end
+    local ok = pcall(A.PaintDial, d, look, dialStyle(A), arrived and "arrived" or "travel", turn, distance)
     if not ok then return false end
     -- the arrival's animation
     if arrived then
@@ -380,7 +389,7 @@ function polestarLook(quest, rotation, angle)
     local frame = quest.frame
     local options = Options.Pointers[frame.pointerType]
     local info = infoFor(usablePointerAtlas(options.atlasID, frame.pointerType))
-    if info and info.polestarDial and paintDial(quest, angle) then return end
+    if info and info.polestarDial and paintDial(quest, angle, rotation) then return end
     if frame.polestarDial then frame.polestarDial:Hide() end
     frame.texture:Show()
     -- at a stop: the leg's glyph, upright, in Polestar's arrow color (set on every update, so a
@@ -431,6 +440,17 @@ function polestarOptionsPage(pointerKey, pointerOptions)
             hearth = "Hearth dart",
         },
         sorting = { "polestar", "3d", "flat", "halo", "hearth" },
+        disabled = function()
+            local info = getPointerTextureByAtlasID(Options.Pointers[pointerKey].atlasID)
+            return not (info and info.polestarDial)
+        end,
+    }
+    textures.args.freeRotate = {
+        type = "toggle",
+        order = 125.5,
+        name = "Free rotation",
+        desc = "The arrow turns to point where the target is, as Polestar's arrow does. Off: it points at the compass like the other pointers, and turns sideways at the compass edge with \"Edge rotation\". Only for the texture \"Polestar's arrow\".",
+        width = "full",
         disabled = function()
             local info = getPointerTextureByAtlasID(Options.Pointers[pointerKey].atlasID)
             return not (info and info.polestarDial)
