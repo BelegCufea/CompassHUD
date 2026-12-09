@@ -2,7 +2,7 @@
 
 ## New
 
-- **Polestar** (`Tracking → Polestar`, WoW: Forever): a pointer below the compass shows the way Polestar's arrow points, along the walking path and to the flight master, dock or portal of the trip under way, with Polestar's own arrow textures and colors. On a trip with more legs, the arrival time also shows the whole trip's time, and `Hide Polestar's arrow` hides Polestar's own arrow meanwhile.
+- **Polestar** (`Tracking → Polestar`, WoW: Forever): a pointer below the compass shows the way Polestar's arrow points, along the walking path and to the flight master, dock or portal of the trip under way, drawn as Polestar's own arrow (in its style, or one picked for the pointer). At a stop it shows what to do next (fly, boat, portal, hearth) with Polestar's icons. On a trip with more legs, the arrival time also shows the whole trip's time, and `Hide Polestar's arrow` hides Polestar's own arrow meanwhile.
 
 ## Fixed
 

@@ -257,44 +257,17 @@ if C_AddOns.IsAddOnLoaded("ShortestPathForever") then
     }
 end
 
--- Polestar's arrows: the files of its own arrow, used from its folder (not copied), so they are
--- listed only while Polestar is loaded. They point up, like the rotating atlases. Most are white
--- shapes that Polestar colors itself: 'polestarTint' takes its arrow colors, far and near
--- (Markers/Polestar.lua: "flat" fades into the near color over Polestar's near range, "dart"
--- switches within 40 m, as its own arrow does). 'overlay' is the second layer drawn over it the
--- same way (the flat arrow's facets, the darts' dark edge), 'overlayColor' its fixed color.
-POLESTAR_NAV_MEDIA = "Interface\\AddOns\\Polestar\\Media\\Nav\\"
+-- Polestar's arrow: not a texture of ours but Polestar's own arrow, built and painted by Polestar
+-- (its Arrow.BuildDial / Arrow.PaintDial, Markers/Polestar.lua) in the style it has or one picked
+-- for the pointer: 3D, flat, or a skin's dart, in its colors, with its arrival ring. Listed only
+-- while Polestar is loaded; its file (the flat arrow) is what the texture lists show for it.
 POLESTAR_UI_MEDIA = "Interface\\AddOns\\Polestar\\Media\\UI\\"
-POLESTAR_ARROW = POLESTAR_NAV_MEDIA .. "arrow"
+POLESTAR_ARROW = "Interface\\AddOns\\Polestar\\Media\\Nav\\arrow"
 if C_AddOns.IsAddOnLoaded("Polestar") then
-    local dartEdge = POLESTAR_UI_MEDIA .. "dart-edge"
-    local edgeColor = { r = 0.165, g = 0.102, b = 0 } -- Polestar's Hearth dart edge
-    pointerTextures["Polestar arrow"] = {
+    pointerTextures["Polestar's arrow"] = {
         atlasID = POLESTAR_ARROW,
         textureRotate = true,
-        scaleMultiplier = 1.5,
-        polestarTint = "flat",
-        overlay = POLESTAR_NAV_MEDIA .. "arrow-facet",
-    }
-    pointerTextures["Polestar dart"] = {
-        atlasID = POLESTAR_UI_MEDIA .. "dart",
-        textureRotate = true,
-        scaleMultiplier = 1.5,
-        polestarTint = "dart",
-        overlay = dartEdge,
-        overlayColor = edgeColor,
-    }
-    pointerTextures["Polestar dart, gold"] = {
-        atlasID = POLESTAR_UI_MEDIA .. "dart-gold",
-        textureRotate = true,
-        scaleMultiplier = 1.5,
-        overlay = dartEdge,
-        overlayColor = edgeColor,
-    }
-    pointerTextures["Polestar dart, Forever"] = {
-        atlasID = POLESTAR_UI_MEDIA .. "dart-forever",
-        textureRotate = true,
-        scaleMultiplier = 1.5,
+        polestarDial = true,
     }
 end
 
@@ -351,10 +324,10 @@ texturePresets = {
             textureScaleAvailable = 1.2,
             textureRotateAvailable = true,
         },
-        -- Polestar's own flat arrow (pointerTextures, above)
+        -- Polestar's own arrow (pointerTextures, above)
         [polestar] = {
             atlasIDavailable = POLESTAR_ARROW,
-            atlasNameAvailable = "Polestar arrow",
+            atlasNameAvailable = "Polestar's arrow",
             textureScaleAvailable = 1,
             textureRotateAvailable = true,
         },

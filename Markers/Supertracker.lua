@@ -522,8 +522,8 @@ function setSupertrackerPointers()
                     end
                     quest.frame.arrowTexture:SetShown(arrowShow)
                     quest.frame.texture:SetRotation(pointerRotate)
-                    -- Polestar's arrow textures: its colors and their second layer
-                    if questID == polestar then polestarLook(quest, pointerRotate) end
+                    -- Polestar's own arrow painted on the pointer, or a leg's glyph at a stop
+                    if questID == polestar then polestarLook(quest, pointerRotate, angle) end
                 else
                     quest.frame:Hide()
                 end

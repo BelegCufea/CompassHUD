@@ -4,8 +4,9 @@
 -- reading of the moment (state, direction along the walking path or the leg, distance) from
 -- Polestar.Nav.Sample, which its arrow calls itself. Sample is not part of the interface: it is
 -- presence-checked and called in pcall, and without it the pointer aims straight at the target
--- (or the leg's stop). The textures can be Polestar's own arrow files (Data.lua), colored with its
--- arrow colors like its arrow (polestarLook).
+-- (or the leg's stop). The texture "Polestar's arrow" is Polestar's own arrow, built and painted by
+-- Polestar (Nav.arrow.BuildDial / PaintDial, what its settings' previews use) in its style and
+-- colors; nothing of its look is copied here (polestarLook).
 -- While Polestar steps aside (handedOff: its hand-off to Shortest Path Forever, or a journey of
 -- Shortest Path's that is not Polestar's), the pointer hides, as Polestar's arrow does.
 local ADDON_NAME, Addon = ...
@@ -20,17 +21,11 @@ local GetTime = GetTime
 local OWNER = "CompassHUD"
 local POLL_SECONDS = 1            -- read the target again this often, also without a change notice
 local SAMPLE_FAILURES = 5         -- errors from Sample before it is left alone until /reload
-local EASE = 6                    -- how fast the shown direction follows the arrow's (per second)
-local SNAP = math.pi / 2          -- a bigger change of direction (new target, new leg) is not eased
--- the colors (polestarLook), as Polestar's arrow: the flat arrow fades from its far to its near
--- color over the near range (nav.arrowNearRange) from the target's radius, the darts switch within
--- 40 m (scaled with the range)
-local CLOSE_RANGE = 250
-local DART_NEAR = 43.7
-local TARGET_RADIUS = 8
+local LOOK_SECONDS = 1            -- read Polestar's arrow settings again this often
 
--- Polestar's states (Nav.Sample) in which its arrow shows nothing
-local HIDDEN_STATES = { none = true, instance = true, taxi = true, unknown = true, nopos = true, far = true }
+-- Polestar's states (Nav.Sample) without a direction, besides those in which its arrow shows
+-- nothing at all (Nav.IsHiddenState): another continent, no position. The pointer hides then.
+local NO_DIRECTION = { far = true, nopos = true }
 -- arrived at the target ("you're there")
 local ARRIVED_STATES = { arrived = true, search = true, ["arrived-underwater"] = true }
 
@@ -42,7 +37,9 @@ local current                     -- Polestar's target (API.Target), or nil
 local sampleFailures = 0
 local last = {}                   -- what the pointer was set to
 local bearing                     -- the direction the arrow shows (a map bearing), or nil: straight at the target
-local smoothed, smoothedAt
+local turnBearing, turnVelocity, turnAt -- the shown direction, turned toward 'bearing' by Polestar's spring
+local look, lookAt = {}, nil      -- Polestar's arrow settings (Nav.arrow.ReadLook)
+local CreateFrame = CreateFrame
 
 local function nav()
     local polestar = _G.Polestar
@@ -82,11 +79,11 @@ local function stopTracking()
     local target = supertrackTargets[polestar]
     if target then
         target.track = false
-        target.polestarArrived = nil
+        target.polestarArrived, target.polestarGlyph = nil, nil
         if target.frame then target.frame.ownDistance, target.frame.totalTime = nil, nil end
     end
     bearing = nil
-    smoothed, smoothedAt = nil, nil
+    turnBearing, turnVelocity, turnAt = nil, nil, nil
     last.key = nil
 end
 
@@ -108,11 +105,36 @@ local function sample()
         measured and true or false
 end
 
+-- A state in which Polestar's arrow shows nothing (Polestar's own Nav.IsHiddenState: no target, in
+-- an instance, on a flight, ...).
+local function hiddenState(state)
+    local N = nav()
+    if not N or type(N.IsHiddenState) ~= "function" then return false end
+    local ok, hidden = pcall(N.IsHiddenState, state)
+    return ok and hidden and true or false
+end
+
 local function polestarSetting(path)
     local get = type(_G.Polestar) == "table" and _G.Polestar.Get
     if type(get) ~= "function" then return end
     local ok, value = pcall(get, path)
     if ok then return value end
+end
+
+-- At a stop of the trip where the next leg starts (Polestar's "instruction": fly, take the boat,
+-- hearth, ...), the glyph its arrow shows instead of the arrow: Polestar's own file for the leg's
+-- way of travel (Nav.arrow.LegGlyph of Nav.travel.CurrentLeg(), Media\UI\travel-*). Nil when
+-- either is missing.
+local function legGlyph()
+    local N = nav()
+    local travel, arrow = N and N.travel, N and N.arrow
+    if type(travel) ~= "table" or type(travel.CurrentLeg) ~= "function"
+        or type(arrow) ~= "table" or type(arrow.LegGlyph) ~= "function" then return end
+    local ok, leg = pcall(travel.CurrentLeg)
+    if not ok then return end
+    local name
+    ok, name = pcall(arrow.LegGlyph, leg)
+    if ok and type(name) == "string" and name:match("^[%w%-_]+$") then return POLESTAR_UI_MEDIA .. name end
 end
 
 -- Polestar's own setter (Polestar.Set), for the one Polestar setting on our page, or nil.
@@ -137,21 +159,44 @@ local function tripSeconds(state, distance, measured)
     if ok and type(seconds) == "number" and seconds >= 0 and seconds < math.huge then return seconds end
 end
 
+-- Polestar's arrow (Nav.arrow): its painter, turn and look settings, or nil.
+local function arrowTable()
+    local N = nav()
+    local A = N and N.arrow
+    return type(A) == "table" and A or nil
+end
+
+-- Polestar's arrow settings (A.ReadLook into 'look'), read again once a second; false when they
+-- can't be read.
+local function readLook(A)
+    local now = GetTime()
+    if lookAt and now - lookAt < LOOK_SECONDS then return true end
+    if type(A.ReadLook) ~= "function" or not pcall(A.ReadLook, look) then return false end
+    lookAt = now
+    return true
+end
+
 -- The pointer's place on the compass (the angle to the player's facing, as getPlayerFacingAngle):
--- the arrow's direction, eased toward its new value; without it straight at the target. Only the
+-- the arrow's direction, turned toward its new value by Polestar's own spring (Nav.arrow.TurnStep at
+-- the player's "Turn" setting, as its arrow turns); without it straight at the target. Only the
 -- direction on the map is eased: turning the character moves the pointer with the compass at once.
 function polestarAngle()
-    if not bearing then return getPlayerFacingAngle(polestar) end
-    local shown = bearing
+    if not bearing then
+        turnBearing = nil
+        return getPlayerFacingAngle(polestar)
+    end
     local now = GetTime()
-    if smoothed and smoothedAt then
-        local delta = (shown - smoothed + math.pi) % (2 * math.pi) - math.pi
-        if math.abs(delta) < SNAP then
-            shown = (smoothed + delta * (1 - math.exp(-EASE * (now - smoothedAt)))) % (2 * math.pi)
+    local A = arrowTable()
+    local turned = false
+    if turnBearing and turnAt and A and type(A.TurnStep) == "function" and readLook(A) and type(look.turnRate) == "number" then
+        local ok, b, v = pcall(A.TurnStep, turnBearing, turnVelocity or 0, bearing, now - turnAt, look.turnRate)
+        if ok and type(b) == "number" and type(v) == "number" then
+            turnBearing, turnVelocity, turned = b, v, true
         end
     end
-    smoothed, smoothedAt = shown, now
-    return bearingAngle(shown)
+    if not turned then turnBearing, turnVelocity = bearing, 0 end
+    turnAt = now
+    return bearingAngle(turnBearing)
 end
 
 -- Called on every update (setSupertrackerPointers): points the Polestar pointer where Polestar's
@@ -203,14 +248,17 @@ function updatePolestarTarget()
     end
 
     local state, distance, angle, measured = sample()
-    target.polestarHidden = state ~= nil and HIDDEN_STATES[state] or false
+    local hidden = state ~= nil and (NO_DIRECTION[state] or hiddenState(state)) or false
+    target.polestarHidden = hidden
     target.polestarArrived = state ~= nil and ARRIVED_STATES[state] or nil
+    target.polestarGlyph = state == "instruction" and Options.Pointers[questPointerIdent .. polestar].legIcons
+        and legGlyph() or nil
     bearing = nil
     if angle and player.angle and (state == "travel" or state == "routing" or state == "instruction") then
         bearing = (player.angle + angle) % (2 * math.pi)
     end
     if target.frame then
-        target.frame.ownDistance = (state and not HIDDEN_STATES[state] and distance) or nil
+        target.frame.ownDistance = (state and not hidden and distance) or nil
         -- (after the arrival time: Common.lua)
         target.frame.totalTime = tripSeconds(state, distance, measured)
     end
@@ -234,60 +282,123 @@ local function navColor(name)
     if ok and type(r) == "number" and type(g) == "number" and type(b) == "number" then return r, g, b end
 end
 
--- The color of a Polestar arrow texture at 'distance' yards, as Polestar's arrow has it; nil
--- without Polestar's colors.
-local function tintColor(kind, distance)
-    local ar, ag, ab = navColor("arrow")
-    local nr, ng, nb = navColor("arrowNear")
-    if not (ar and nr) then return end
-    local range = tonumber(polestarSetting("nav.arrowNearRange")) or CLOSE_RANGE
-    if kind == "dart" then
-        if distance <= DART_NEAR * range / CLOSE_RANGE then return nr, ng, nb end
-        return ar, ag, ab
-    end
-    local t
-    if range > 0 then t = 1 - (distance - TARGET_RADIUS) / range else t = distance <= TARGET_RADIUS and 1 or 0 end
-    t = math.max(0, math.min(1, t))
-    t = t * t * (3 - 2 * t)
-    return ar + (nr - ar) * t, ag + (ng - ag) * t, ab + (nb - ab) * t
+-- Polestar's arrow painter: Nav.arrow's sandbox dials (what its settings' previews draw with), or
+-- nil without them.
+local function arrowPainter()
+    local A = arrowTable()
+    if not A or type(A.BuildDial) ~= "function" or type(A.PaintDial) ~= "function"
+        or type(A.ReadLook) ~= "function" or type(A.StyleFor) ~= "function" or type(A.DIAL) ~= "number" then return end
+    return A
 end
 
--- After the pointer's place and turn are set (setSupertrackerPointers): Polestar's arrow textures
--- get its colors and their second layer (the flat arrow's facets, the darts' edge), turned and
--- flipped with the texture.
-function polestarLook(quest, rotation)
+-- the dials' texts go here: the pointer's texts are CompassHUD's own
+local hiddenTexts
+-- a dial's arrow parts, hidden while it shows a leg's glyph instead (as Polestar's own arrow does)
+local ARROW_PARTS = { "body", "facet", "glow", "sheet", "sheet2", "sheetSpec", "sheetSpec2", "dart", "dartEdge" }
+
+-- A Polestar dial on the pointer frame (A.BuildDial), the frame holding it as large as the dial
+-- itself, so the dial fills it whichever edge Polestar anchors it to. False when it can't be built.
+local function buildDial(frame, A)
+    local holder = CreateFrame("Frame", nil, frame)
+    holder:SetSize(A.DIAL, A.DIAL)
+    holder:SetPoint("CENTER")
+    local ok, d = pcall(A.BuildDial, holder)
+    if not (ok and type(d) == "table" and d.dial) then
+        Addon.DEBUG:Info("Polestar BuildDial: " .. tostring(d))
+        holder:Hide()
+        return false
+    end
+    if not hiddenTexts then
+        hiddenTexts = CreateFrame("Frame")
+        hiddenTexts:Hide()
+    end
+    for _, key in ipairs({ "distText", "timerText", "labelText", "etaText", "backing" }) do
+        local region = d[key]
+        if type(region) == "table" and region.SetParent then region:SetParent(hiddenTexts) end
+    end
+    holder.dial = d
+    return holder
+end
+
+-- The style the pointer's dial is painted in: the pointer's own pick, or Polestar's arrow's.
+local function dialStyle(A)
+    local pick = Options.Pointers[questPointerIdent .. polestar].arrowStyle
+    local ok, style = pcall(A.StyleFor, (pick and pick ~= "polestar") and pick or polestarSetting("nav.arrowStyle"))
+    return ok and style or "flat"
+end
+
+-- Paints Polestar's arrow on the pointer (texture "Polestar's arrow"); false when it can't.
+-- 'angle': the pointer's place on the compass (to the right is positive); Polestar's dial turns
+-- the other way round (counter-clockwise), so it points where the target is, as its arrow does.
+local function paintDial(quest, angle)
+    local frame = quest.frame
+    local A = arrowPainter()
+    if not A then return false end
+    local holder = frame.polestarDial
+    if holder == nil then
+        holder = buildDial(frame, A)
+        frame.polestarDial = holder
+    end
+    if not holder then return false end
+    if not readLook(A) then return false end
+    local now = GetTime()
+    local d = holder.dial
+    local arrived = quest.polestarArrived
+    local distance = frame.ownDistance or (player.x and pointerDistance(frame)) or 0
+    local ok = pcall(A.PaintDial, d, look, dialStyle(A), arrived and "arrived" or "travel", -(angle or 0), distance)
+    if not ok then return false end
+    -- the arrival's animation
+    if arrived then
+        frame.polestarArrivedAt = frame.polestarArrivedAt or now
+        if type(A.PulseDial) == "function" then pcall(A.PulseDial, d, now - frame.polestarArrivedAt) end
+    else
+        frame.polestarArrivedAt = nil
+    end
+    -- at a stop: the leg's glyph in the dial, as Polestar's arrow shows it
+    if quest.polestarGlyph and not arrived and d.legIcon then
+        for _, key in ipairs(ARROW_PARTS) do
+            if d[key] then d[key]:Hide() end
+        end
+        local size = A.DIAL * (tonumber(A.LEG_ICON_SIZE) or 0.6)
+        d.legIcon:SetSize(size, size)
+        d.legIcon:SetTexture(quest.polestarGlyph)
+        d.legIcon:SetTexCoord(0, 1, 0, 1)
+        local r, g, b = navColor("arrow")
+        d.legIcon:SetVertexColor(r or 1, g or 1, b or 1, 1)
+        d.legIcon:Show()
+    end
+    holder:SetScale(math.max(frame:GetWidth(), 1) / A.DIAL)
+    holder:Show()
+    frame.texture:Hide()
+    return true
+end
+
+-- After the pointer's place and turn are set (setSupertrackerPointers): with the texture
+-- "Polestar's arrow", Polestar paints its own arrow on the pointer (paintDial); with another
+-- texture, at a stop the texture is the leg's glyph instead, as on Polestar's arrow.
+function polestarLook(quest, rotation, angle)
     local frame = quest.frame
     local options = Options.Pointers[frame.pointerType]
     local info = infoFor(usablePointerAtlas(options.atlasID, frame.pointerType))
-    local distance = frame.ownDistance or (player.x and pointerDistance(frame)) or 0
-    if quest.polestarArrived then distance = 0 end
-    if info and info.polestarTint then
-        local r, g, b = tintColor(info.polestarTint, distance)
-        if r then frame.texture:SetVertexColor(r, g, b, 1) end
-        frame.polestarTinted = r ~= nil
-    elseif frame.polestarTinted then
-        frame.texture:SetVertexColor(1, 1, 1, 1)
-        frame.polestarTinted = false
+    if info and info.polestarDial and paintDial(quest, angle) then return end
+    if frame.polestarDial then frame.polestarDial:Hide() end
+    frame.texture:Show()
+    -- at a stop: the leg's glyph, upright, in Polestar's arrow color (set on every update, so a
+    -- settings change that sets the pointer's texture again does not leave it)
+    if quest.polestarGlyph then
+        frame.polestarGlyphShown = true
+        frame.texture:SetTexture(quest.polestarGlyph)
+        frame.texture:SetTexCoord(0, 1, 0, 1)
+        frame.texture:SetRotation(0)
+        local r, g, b = navColor("arrow")
+        frame.texture:SetVertexColor(r or 1, g or 1, b or 1, 1)
+    elseif frame.polestarGlyphShown then
+        -- on the way again: the pointer's own texture, flipped and cropped as before
+        frame.polestarGlyphShown = nil
+        applyPointerTexture(quest)
+        updatePointerFrame(frame)
+        frame.texture:SetRotation(rotation or 0)
     end
-    local overlay = frame.polestarOverlay
-    if not (info and info.overlay) then
-        if overlay then overlay:Hide() end
-        return
-    end
-    if not overlay then
-        overlay = frame:CreateTexture(nil, "ARTWORK", nil, 1)
-        overlay:SetAllPoints(frame.texture)
-        frame.polestarOverlay = overlay
-    end
-    if overlay.file ~= info.overlay then
-        overlay.file = info.overlay
-        overlay:SetTexture(info.overlay)
-    end
-    local c = info.overlayColor
-    overlay:SetVertexColor(c and c.r or 1, c and c.g or 1, c and c.b or 1, 1)
-    overlay:SetTexCoord(frame.texture:GetTexCoord())
-    overlay:SetRotation(rotation or 0)
-    overlay:Show()
 end
 
 -- The Polestar page under Tracking, laid out like the other addons' pages: General (on/off), and
@@ -305,6 +416,34 @@ function polestarOptionsPage(pointerKey, pointerOptions)
         textures.args[key] = nil
     end
     textures.args.headerProgress.name = "Pointer"
+    -- the style Polestar paints its arrow in (texture "Polestar's arrow"): the style names are
+    -- Polestar's (Nav.arrow.StyleFor)
+    textures.args.arrowStyle = {
+        type = "select",
+        order = 125, -- after the texture
+        name = "Arrow style",
+        desc = "How Polestar draws its arrow on the pointer. \"As Polestar's arrow\" follows Polestar's own arrow (its arrow settings' \"Style\", by default the one of its look). Only for the texture \"Polestar's arrow\".",
+        values = {
+            polestar = "As Polestar's arrow",
+            ["3d"] = "3D",
+            flat = "Flat",
+            halo = "Halo dart",
+            hearth = "Hearth dart",
+        },
+        sorting = { "polestar", "3d", "flat", "halo", "hearth" },
+        disabled = function()
+            local info = getPointerTextureByAtlasID(Options.Pointers[pointerKey].atlasID)
+            return not (info and info.polestarDial)
+        end,
+    }
+    -- the leg's glyph instead of the arrow at a stop (polestarLook), with any texture
+    textures.args.legIcons = {
+        type = "toggle",
+        order = 126,
+        name = "Travel icons at stops",
+        desc = "At the flight master, dock, portal or inn where you travel on, the pointer turns into an icon of how you travel on (fly, boat, zeppelin, portal, hearth, ...) instead of the arrow, as Polestar's arrow does.",
+        width = "full",
+    }
     textures.order, texts.order = 20, 30
     return {
         type = "group",

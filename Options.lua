@@ -3239,6 +3239,8 @@ function Addon:ConstructDefaultsAndOptions()
         -- Polestar (Markers/Polestar.lua): off until turned on (its own arrow shows the same way)
         if k == polestar then
             pointersDefaults[questPointerIdent .. k].enabled = false
+            pointersDefaults[questPointerIdent .. k].legIcons = true -- the leg's icon at a stop (Markers/Polestar.lua)
+            pointersDefaults[questPointerIdent .. k].arrowStyle = "polestar" -- Polestar's arrow: as Polestar's own
         end
         pointersDefaults[questPointerIdent .. k].distanceOffset = 0
         pointersDefaults[questPointerIdent .. k].ttaOffset =  0
