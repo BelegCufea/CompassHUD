@@ -1,6 +1,6 @@
 -- Shortest Path Forever: its journey as a supertracker pointer that follows the walking path (the
 -- dotted line on its maps) bend by bend, as its direction arrow does. Read through its public
--- interface, ShortestPathForever.API (version 2): Guidance() gives the walk under way (waypoints),
+-- interface, ShortestPathForever.API (version 2 or later): Guidance() gives the walk under way (waypoints),
 -- Journey() the destination's name and the step under way, Subscribe() says when either changed.
 -- Everything is presence-checked and called in pcall.
 -- Where the player is on the walk is worked out here, on every update: the pointer's target is the
@@ -37,11 +37,15 @@ local last = {}                   -- the destination's name, and what the pointe
 local walk
 local aheadBearing                -- the direction the walk leads in from the player (lookAheadBearing)
 
--- Shortest Path's interface, or nil without the addon (or with an interface version we don't know).
+-- Shortest Path's interface, or nil without the addon (or with a version older than 2, which has no
+-- Guidance). A later version is used as long as its calls are there: every call is presence-checked,
+-- in pcall and its answer type-checked, so a changed call stops the pointer instead of breaking it,
+-- and the pointer keeps working when a new version changes only calls it doesn't use.
 local function api()
     local spf = _G.ShortestPathForever
     local API = type(spf) == "table" and spf.API
-    if type(API) ~= "table" or API.version ~= 2 or type(API.Guidance) ~= "function" then return end
+    if type(API) ~= "table" or type(API.version) ~= "number" or API.version < 2
+        or type(API.Guidance) ~= "function" then return end
     return API
 end
 

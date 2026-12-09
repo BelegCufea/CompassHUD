@@ -1,3 +1,9 @@
+# v2.4.0a (unreleased)
+
+## Fixed
+
+- **Shortest Path pointer and future Shortest Path versions** (`Tracking → Shortest Path`): the pointer no longer turns itself off when a new Shortest Path version changes its interface. It keeps working as long as the parts it reads are still there.
+
 # v2.4.0 (8.12.2026)
 
 ## New
