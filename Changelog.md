@@ -1,4 +1,8 @@
-# v2.4.0a (unreleased)
+# v2.5.0 (unreleased)
+
+## New
+
+- **Polestar** (`Tracking → Polestar`, WoW: Forever): a pointer below the compass shows the way Polestar's arrow points, along the walking path and to the flight master, dock or portal of the trip under way, with Polestar's own arrow textures and colors.
 
 ## Fixed
 

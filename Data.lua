@@ -122,6 +122,7 @@ questUnknown = -999
 tomTom = -200
 corpse = -300
 shortestPath = -400 -- Shortest Path Forever's next step (Markers/ShortestPath.lua)
+polestar = -500 -- where Polestar's arrow points (Markers/Polestar.lua)
 mapPin = -100
 selectedPin = -110
 
@@ -256,11 +257,53 @@ if C_AddOns.IsAddOnLoaded("ShortestPathForever") then
     }
 end
 
+-- Polestar's arrows: the files of its own arrow, used from its folder (not copied), so they are
+-- listed only while Polestar is loaded. They point up, like the rotating atlases. Most are white
+-- shapes that Polestar colors itself: 'polestarTint' takes its arrow colors, far and near
+-- (Markers/Polestar.lua: "flat" fades into the near color over Polestar's near range, "dart"
+-- switches within 40 m, as its own arrow does). 'overlay' is the second layer drawn over it the
+-- same way (the flat arrow's facets, the darts' dark edge), 'overlayColor' its fixed color.
+POLESTAR_NAV_MEDIA = "Interface\\AddOns\\Polestar\\Media\\Nav\\"
+POLESTAR_UI_MEDIA = "Interface\\AddOns\\Polestar\\Media\\UI\\"
+POLESTAR_ARROW = POLESTAR_NAV_MEDIA .. "arrow"
+if C_AddOns.IsAddOnLoaded("Polestar") then
+    local dartEdge = POLESTAR_UI_MEDIA .. "dart-edge"
+    local edgeColor = { r = 0.165, g = 0.102, b = 0 } -- Polestar's Hearth dart edge
+    pointerTextures["Polestar arrow"] = {
+        atlasID = POLESTAR_ARROW,
+        textureRotate = true,
+        scaleMultiplier = 1.5,
+        polestarTint = "flat",
+        overlay = POLESTAR_NAV_MEDIA .. "arrow-facet",
+    }
+    pointerTextures["Polestar dart"] = {
+        atlasID = POLESTAR_UI_MEDIA .. "dart",
+        textureRotate = true,
+        scaleMultiplier = 1.5,
+        polestarTint = "dart",
+        overlay = dartEdge,
+        overlayColor = edgeColor,
+    }
+    pointerTextures["Polestar dart, gold"] = {
+        atlasID = POLESTAR_UI_MEDIA .. "dart-gold",
+        textureRotate = true,
+        scaleMultiplier = 1.5,
+        overlay = dartEdge,
+        overlayColor = edgeColor,
+    }
+    pointerTextures["Polestar dart, Forever"] = {
+        atlasID = POLESTAR_UI_MEDIA .. "dart-forever",
+        textureRotate = true,
+        scaleMultiplier = 1.5,
+    }
+end
+
 -- "Quest" Classifications
 questPointers = {
 	[tomTom] =  "TomTom",
 	[corpse] = "Corpse",
 	[shortestPath] = "Shortest Path",
+	[polestar] = "Polestar",
 	[questUnknown] = "Unknown pointer",
     [mapPin] = "User map pin",
     [selectedPin] = "POI map pin",
@@ -306,6 +349,13 @@ texturePresets = {
             atlasIDavailable = SPF_PIN,
             atlasNameAvailable = "Shortest Path pin",
             textureScaleAvailable = 1.2,
+            textureRotateAvailable = true,
+        },
+        -- Polestar's own flat arrow (pointerTextures, above)
+        [polestar] = {
+            atlasIDavailable = POLESTAR_ARROW,
+            atlasNameAvailable = "Polestar arrow",
+            textureScaleAvailable = 1,
             textureRotateAvailable = true,
         },
         [questUnknown] = {

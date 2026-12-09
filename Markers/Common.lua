@@ -50,7 +50,9 @@ end
 -- The distance from the player to a supertracker pointer's target (also used for "you're there").
 -- frame.pathRest: the yards after the target to where the pointer really leads (Shortest Path's
 -- walk: the pointer aims at the next bend, the distance is along the whole path).
+-- frame.ownDistance: a distance given with the target (Polestar's, along its walking path).
 function pointerDistance(frame)
+    if frame.ownDistance then return frame.ownDistance end
     local distance = gameDistance(frame) or HBD:GetWorldDistance(frame.instance, player.x, player.y, frame.x, frame.y)
     if distance and frame.pathRest then distance = distance + frame.pathRest end
     return distance

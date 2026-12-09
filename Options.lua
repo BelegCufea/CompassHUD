@@ -3194,7 +3194,7 @@ function Addon:ConstructDefaultsAndOptions()
     }
     for k, v in pairs(questPointers) do
         -- the options below read and write this pointer type's settings directly, not by their place
-        -- in the tree, so they can be shown elsewhere too (the Shortest Path page)
+        -- in the tree, so they can be shown elsewhere too (the Shortest Path and Polestar pages)
         local pointerKey = questPointerIdent .. k
         local preset = texturePresets[defaultTexturePreset][k]
         local reference = preset and preset.reference and texturePresets[defaultTexturePreset][preset.reference]
@@ -3207,7 +3207,8 @@ function Addon:ConstructDefaultsAndOptions()
         pointersDefaults[questPointerIdent .. k].textureAltScale = preset.textureScaleTurnin or (reference and reference.textureScaleTurnin) or (reference and reference.textureScaleAvailable) or preset.textureScaleAvailable or 1
         pointersDefaults[questPointerIdent .. k].textureRotate = (preset.textureRotateAvailable and 1) or (reference and reference.textureRotateAvailable and 1) or 0
         pointersDefaults[questPointerIdent .. k].textureAltRotate = (preset.textureRotateTurnin and 1) or (reference and reference.textureRotateTurnin and 1) or (reference and reference.textureRotateAvailable and 1) or (preset.textureRotateAvailable and 1) or 0
-        -- the TomTom and Shortest Path pointers above the compass, the others below it
+        -- the TomTom and Shortest Path pointers above the compass, the others below it (Polestar's
+        -- too: it shows the way like the tracked quest, with all its texts)
         pointersDefaults[questPointerIdent .. k].pointerOffset = (k == tomTom or k == shortestPath) and -1.1 or 1
         pointersDefaults[questPointerIdent .. k].enabled = true
         pointersDefaults[questPointerIdent .. k].stRetexture = false
@@ -3234,6 +3235,10 @@ function Addon:ConstructDefaultsAndOptions()
             pointersDefaults[questPointerIdent .. k].showDistance = false
             pointersDefaults[questPointerIdent .. k].showTTA = false
             pointersDefaults[questPointerIdent .. k].showQuest = false
+        end
+        -- Polestar (Markers/Polestar.lua): off until turned on (its own arrow shows the same way)
+        if k == polestar then
+            pointersDefaults[questPointerIdent .. k].enabled = false
         end
         pointersDefaults[questPointerIdent .. k].distanceOffset = 0
         pointersDefaults[questPointerIdent .. k].ttaOffset =  0
@@ -3818,6 +3823,11 @@ function Addon:ConstructDefaultsAndOptions()
     local spfOptions = pointersOptionsArgs[spfKey]
     pointersOptionsArgs[spfKey] = nil
     TrackingOption.args.ShortestPath = shortestPathOptionsPage(spfKey, spfOptions)
+    -- the Polestar pointer's settings: on its own page under Tracking too
+    local polestarKey = questPointerIdent .. polestar
+    local polestarOptions = pointersOptionsArgs[polestarKey]
+    pointersOptionsArgs[polestarKey] = nil
+    TrackingOption.args.Polestar = polestarOptionsPage(polestarKey, polestarOptions)
     TrackingOption.args.POITrack = POITrackOptions
     TrackingOption.args.Group = GroupOptions
     -- sources registered through the public interface (API.lua) bring their own page
