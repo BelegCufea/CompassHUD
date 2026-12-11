@@ -44,6 +44,7 @@ Markers\Questie.lua
 Markers\TomTom.lua
 Markers\ShortestPath.lua
 Markers\Polestar.lua
+Markers\PolestarIcons.lua
 Markers\HandyNotes.lua
 Glow.lua
 CompassHUD.lua

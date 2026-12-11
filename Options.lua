@@ -3830,12 +3830,19 @@ function Addon:ConstructDefaultsAndOptions()
     local polestarKey = questPointerIdent .. polestar
     local polestarOptions = pointersOptionsArgs[polestarKey]
     pointersOptionsArgs[polestarKey] = nil
-    TrackingOption.args.Polestar = polestarOptionsPage(polestarKey, polestarOptions)
+    -- with the pages of Polestar's leg end and minimap icons (Markers/PolestarIcons.lua) as tabs
+    local onPolestarPage = { PolestarLegEnd = true, PolestarIcons = true }
+    local polestarPages = {}
+    for _, source in ipairs(markerModules) do
+        if onPolestarPage[source.prefix] then polestarPages[source.prefix] = source.optionsPage end
+    end
+    TrackingOption.args.Polestar = polestarOptionsPage(polestarKey, polestarOptions,
+        polestarPages.PolestarLegEnd, polestarPages.PolestarIcons)
     TrackingOption.args.POITrack = POITrackOptions
     TrackingOption.args.Group = GroupOptions
     -- sources registered through the public interface (API.lua) bring their own page
     for _, source in ipairs(markerModules) do
-        if source.optionsPage then
+        if source.optionsPage and not onPolestarPage[source.prefix] then
             TrackingOption.args[source.prefix] = source.optionsPage
         end
     end

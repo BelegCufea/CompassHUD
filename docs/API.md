@@ -89,6 +89,7 @@ Registers a marker source and returns its [handle](#the-handle). Errors in `def`
 | `title` | function(marker) → string | The name text shown and read out. Default: the marker's `name`. Called when a marker is added and when settings change. |
 | `supertrack` | function(marker) → boolean | The [supertrack keybinding](#the-supertrack-keybinding) on one of your markers: return true when you handled it yourself. |
 | `bypassesRadius` | function(marker) → boolean | True: the marker is drawn (and can be the faced one) beyond the scanning radius. |
+| `staysOnHUD` | function(marker) → boolean | True: when the marker is outside the compass's field of view, it stays at the compass's edge on its side, like the pointers with `Pointers stay on HUD` (with the player's out-of-HUD indicator). For one marker that leads somewhere, e.g. CompassHUD's Polestar leg end. Added in CompassHUD 2.5.0. |
 | `defaults` | table | Your defaults for [shared settings](#shared-settings), e.g. `{ Radius = 0 }`. Unknown names are ignored. |
 | `options` | list | [Your own settings](#your-own-settings) on the options page. |
 | `speech` | table | `{ name, desc, default }`: the source's toggle on the Speech tab (`What to read out`). Default name: `name`; off unless `default = true`. |
@@ -139,10 +140,11 @@ The table given to `scan:Add` becomes the marker. Its fields:
 | `color` | `{ r, g, b, a }` (0-1): the icon's tint. |
 | `scale` | Size of this icon relative to the source's `Scale` setting (default 1). |
 | `circle` | true: a round icon with a border. |
+| `ring` | `{ r, g, b, a }` (0-1): a ring of that color behind the icon, to make one marker stand out (e.g. CompassHUD's Polestar leg end). Added in CompassHUD 2.5.0. |
 | `name` | The name text (unless `title` says otherwise) and what speech reads out. |
 | `hidden` | true: not drawn, but it can still be the faced marker for the supertrack keybinding (e.g. CompassHUD's TomTom source hides the crazy arrow's waypoint, which is shown as a pointer, and its keybinding then clears the arrow). Unlike the other fields, it can be changed at any time on the marker `Get` returns. |
 | `questID`, `areaPoiID`, `vignetteGUID` | What the supertrack keybinding tracks, see below. |
-| `data` | Anything of yours (the marker table is passed to `title`, `supertrack` and `bypassesRadius`). Keep your own values here: other field names may get a meaning in a later version. |
+| `data` | Anything of yours (the marker table is passed to `title`, `supertrack`, `bypassesRadius` and `staysOnHUD`). Keep your own values here: other field names may get a meaning in a later version. |
 
 ### The supertrack keybinding
 
@@ -173,10 +175,12 @@ checkboxes, in list order). Each is stored in CompassHUD's profile as `<id><key>
 | Field | |
 |---|---|
 | `key` | Required. Its name (letters and digits), not one of the [shared settings](#shared-settings). |
-| `type` | Required: `"toggle"` (checkbox), `"select"` (drop-down) or `"multiselect"` (a checkbox per item). |
+| `type` | Required: `"toggle"` (checkbox), `"select"` (drop-down), `"multiselect"` (a checkbox per item) or `"range"` (a slider; added in CompassHUD 2.5.0). |
 | `name`, `desc` | Label and tooltip. |
-| `default` | The default value: true/false for a toggle, a key of `values` for a select. For a multiselect, whether an item is chosen until the player changes it (only the player's changes are stored, so new items start at the default). |
+| `default` | The default value: true/false for a toggle, a key of `values` for a select, a number for a range. For a multiselect, whether an item is chosen until the player changes it (only the player's changes are stored, so new items start at the default). |
 | `values` | select and multiselect: `{ [key] = label }`, or a function returning it (called whenever the page is drawn). |
+| `min`, `max`, `step`, `isPercent` | range: the slider's ends (default 0 and 1), its step, and `isPercent = true` to show 0.5 as "50%". |
+| `disabled` | function(handle) → boolean: greyed out while it returns true, e.g. a setting that only matters while another is on. Added in CompassHUD 2.5.0. |
 | `onChange` | function(handle): called after the player changed it. |
 
 A change also asks for a new scan and re-applies the settings (titles are asked again), so most
@@ -219,7 +223,7 @@ The texts' fonts are settings too, but have no defaults of your own.
 
 ## Errors
 
-Every call into your functions (`scan`, `title`, `supertrack`, `bypassesRadius`, `isAvailable`,
+Every call into your functions (`scan`, `title`, `supertrack`, `bypassesRadius`, `staysOnHUD`, `isAvailable`,
 `values`, `onChange`) is protected. An error goes to the game's error handler (BugSack shows it)
 and does not stop the compass. When a scan fails, the markers it did not get to report stay until
 the next scan. After **5 errors** the source is turned off until the next `/reload`, with one line

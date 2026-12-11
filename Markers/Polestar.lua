@@ -410,10 +410,11 @@ function polestarLook(quest, rotation, angle)
     end
 end
 
--- The Polestar page under Tracking, laid out like the other addons' pages: General (on/off), and
--- the pointer type's own Textures and Texts tabs ('pointerOptions', built with the other pointer
--- types in Options.lua; they read and write Options.Pointers[pointerKey] themselves).
-function polestarOptionsPage(pointerKey, pointerOptions)
+-- The Polestar page under Tracking: the Arrow tab (the pointer: General with on/off, and the
+-- pointer type's own Textures and Texts tabs, 'pointerOptions', built with the other pointer types
+-- in Options.lua; they read and write Options.Pointers[pointerKey] themselves), then the pages of
+-- the marker sources of Markers/PolestarIcons.lua: Leg end ('legPage') and Minimap icons ('iconsPage').
+function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
     local textures = pointerOptions.args.Textures
     local texts = pointerOptions.args.Texts
     -- (on the General tab here; the SuperTracker diamond is the game's target's, not this one's)
@@ -465,48 +466,69 @@ function polestarOptionsPage(pointerKey, pointerOptions)
         width = "full",
     }
     textures.order, texts.order = 20, 30
+    local general = {
+        type = "group",
+        order = 10,
+        name = "General",
+        args = {
+            ModuleDescription = {
+                type = "description",
+                order = 0,
+                name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, while Polestar lets Shortest Path Forever guide). While a trip has more legs, the arrival time is followed by the whole trip's time, when Polestar's own arrival time is on.|r\n",
+                fontSize = "medium",
+            },
+            enabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 },
+            -- Polestar's own setting, read and written through Polestar (not a CompassHUD setting)
+            hidePolestarArrow = {
+                type = "toggle",
+                order = 20,
+                name = "Hide Polestar's arrow",
+                desc = "Hide Polestar's own arrow while this pointer shows the way. This is Polestar's setting \"Let a following addon show the way\" (Polestar settings: Guide, Arrow & routes): changing it here changes it there too.",
+                width = "full",
+                disabled = function() return not polestarSetter() end,
+                get = function() return polestarSetting("nav.arrowToFollower") and true or false end,
+                set = function(_, value)
+                    local set = polestarSetter()
+                    if set then pcall(set, "nav.arrowToFollower", value and true or false) end
+                end,
+            },
+        },
+    }
+    -- the marker sources' pages (Markers/PolestarIcons.lua) as tabs of their own
+    legPage.order, legPage.name = 20, "Leg end"
+    -- the leg end is shown at any distance: no scanning radius (it still fades with the distance)
+    local legGeneral = legPage.args.Settings.args
+    legGeneral.PolestarLegEndRadius = nil
+    if legGeneral.PolestarLegEndOpacityDescription then
+        legGeneral.PolestarLegEndOpacityDescription.name = "The leg end is shown at any distance; it fades from the maximum to the minimum opacity as it gets farther away."
+    end
+    iconsPage.order, iconsPage.name = 30, "Minimap icons"
     return {
         type = "group",
         order = 1100, -- with the marker sources (alphabetically)
         name = "Polestar",
         childGroups = "tab",
         hidden = function() return not polestarLoaded() end,
-        get = function(info) return Options.Pointers[pointerKey][info[#info]] end,
-        set = function(info, value)
-            Options.Pointers[pointerKey][info[#info]] = value
-            Addon:UpdateHUDSettings()
-        end,
+        -- (the sources' tabs keep the Tracking page's get and set)
         args = {
-            Settings = {
+            Arrow = {
                 type = "group",
                 order = 10,
-                name = "General",
+                name = "Arrow",
+                childGroups = "tab",
+                get = function(info) return Options.Pointers[pointerKey][info[#info]] end,
+                set = function(info, value)
+                    Options.Pointers[pointerKey][info[#info]] = value
+                    Addon:UpdateHUDSettings()
+                end,
                 args = {
-                    ModuleDescription = {
-                        type = "description",
-                        order = 0,
-                        name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, while Polestar lets Shortest Path Forever guide). While a trip has more legs, the arrival time is followed by the whole trip's time, when Polestar's own arrival time is on.|r\n",
-                        fontSize = "medium",
-                    },
-                    enabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 },
-                    -- Polestar's own setting, read and written through Polestar (not a CompassHUD setting)
-                    hidePolestarArrow = {
-                        type = "toggle",
-                        order = 20,
-                        name = "Hide Polestar's arrow",
-                        desc = "Hide Polestar's own arrow while this pointer shows the way. This is Polestar's setting \"Let a following addon show the way\" (Polestar settings: Guide, Arrow & routes): changing it here changes it there too.",
-                        width = "full",
-                        disabled = function() return not polestarSetter() end,
-                        get = function() return polestarSetting("nav.arrowToFollower") and true or false end,
-                        set = function(_, value)
-                            local set = polestarSetter()
-                            if set then pcall(set, "nav.arrowToFollower", value and true or false) end
-                        end,
-                    },
+                    Settings = general,
+                    Textures = textures,
+                    Texts = texts,
                 },
             },
-            Textures = textures,
-            Texts = texts,
+            LegEnd = legPage,
+            Icons = iconsPage,
         },
     }
 end
