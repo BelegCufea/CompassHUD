@@ -36,6 +36,14 @@ speechSourceArgs = {
         width = 1,
         hidden = function() return not TomTom end,
     },
+    SpeechPolestar = {
+        type = "toggle",
+        order = 16,
+        name = "Polestar's arrow",
+        desc = "Where Polestar's arrow leads (the Polestar pointer), read out when the pointer is in front of you, and again when it leads somewhere else.",
+        width = 1,
+        hidden = function() return not polestarLoaded() end,
+    },
 }
 
 Addon.Options = {

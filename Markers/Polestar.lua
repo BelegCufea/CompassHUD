@@ -613,6 +613,9 @@ end
 -- texture, at a stop the texture is the leg's glyph instead, as on Polestar's arrow.
 function polestarLook(quest, rotation, angle)
     local frame = quest.frame
+    -- where the pointer is on the compass, for text to speech (Speech.lua: it faces the way, not
+    -- the leg's stop)
+    quest.shownAngle = angle
     raisePointer(frame)
     updateTextBacking(frame)
     local options = Options.Pointers[frame.pointerType]
@@ -758,6 +761,17 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
                     local set = polestarSetter()
                     if set then pcall(set, "nav.arrowToFollower", value and true or false) end
                 end,
+            },
+            -- the same setting as on the Speech tab
+            SpeechPolestar = {
+                type = "toggle",
+                order = 30,
+                name = "Use text to speech",
+                desc = "Read out where the pointer leads when it is in front of you, and again when it leads somewhere else (the same setting as on the Speech tab). Text to speech itself is turned on on the Speech tab.",
+                width = "full",
+                disabled = function() return not Options.SpeechEnabled end,
+                get = function() return Options.SpeechPolestar end,
+                set = function(_, value) Options.SpeechPolestar = value end,
             },
         },
     }
