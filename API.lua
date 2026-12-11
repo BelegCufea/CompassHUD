@@ -175,7 +175,7 @@ function Handle:Rescan()
     self.source.throttle = math.huge
 end
 
-local OPTION_TYPES = { toggle = true, select = true, multiselect = true }
+local OPTION_TYPES = { toggle = true, select = true, multiselect = true, range = true }
 
 -- AceConfig options for a source's own settings ('options' list), on the General tab after the
 -- shared toggles. Their defaults go into 'defaults'.
@@ -184,7 +184,7 @@ local function sourceOptionArgs(source, handle, options, defaults)
     for index, option in ipairs(options) do
         local key, kind = option.key, option.type
         if type(key) ~= "string" or not OPTION_TYPES[kind] then
-            error("CompassHUD: options[" .. index .. "] needs a key and a type (toggle, select or multiselect)", 3)
+            error("CompassHUD: options[" .. index .. "] needs a key and a type (toggle, select, multiselect or range)", 3)
         end
         local name = source.prefix .. key
         local onChange = protect(source, option.onChange)
@@ -203,6 +203,20 @@ local function sourceOptionArgs(source, handle, options, defaults)
             width = "full",
             values = values,
         }
+        -- greyed out while it returns true (e.g. a setting that only matters when another is on)
+        local disabled = protect(source, option.disabled)
+        if disabled then arg.disabled = function() return disabled(handle) and true or false end end
+        if kind == "range" then
+            local min = type(option.min) == "number" and option.min or 0
+            local max = type(option.max) == "number" and option.max or 1
+            arg.min, arg.max = min, max
+            arg.step = type(option.step) == "number" and option.step or nil
+            arg.isPercent = option.isPercent and true or nil
+            arg.width = nil
+            if type(option.default) ~= "number" then
+                error("CompassHUD: options[" .. index .. "]: a range needs a number as its default", 3)
+            end
+        end
         if kind == "multiselect" then
             -- only the choices differing from the default are stored: new items start at the default
             local default = option.default and true or false
@@ -277,6 +291,7 @@ function API.RegisterMarkerSource(def)
     source.title = protect(source, def.title)
     source.supertrack = protect(source, def.supertrack)
     source.bypassesRadius = protect(source, def.bypassesRadius)
+    source.staysOnHUD = protect(source, def.staysOnHUD)
     local userScan = def.scan
     source.scan = function(_, mapX, mapY, radius)
         scan.uiMapID, scan.instance = player.uiMapID, player.instance

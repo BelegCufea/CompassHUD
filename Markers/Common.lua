@@ -50,7 +50,9 @@ end
 -- The distance from the player to a supertracker pointer's target (also used for "you're there").
 -- frame.pathRest: the yards after the target to where the pointer really leads (Shortest Path's
 -- walk: the pointer aims at the next bend, the distance is along the whole path).
+-- frame.ownDistance: a distance given with the target (Polestar's, along its walking path).
 function pointerDistance(frame)
+    if frame.ownDistance then return frame.ownDistance end
     local distance = gameDistance(frame) or HBD:GetWorldDistance(frame.instance, player.x, player.y, frame.x, frame.y)
     if distance and frame.pathRest then distance = distance + frame.pathRest end
     return distance
@@ -59,15 +61,27 @@ end
 -- The arrival time's place while the target is reached (frame.here, set by Supertracker.lua)
 local hereTextKeys = { near = "HereText", area = "HereAreaText" }
 
+local function formatSeconds(seconds)
+    return string.format("%d:%02.f", math.floor(seconds / 60), math.floor(seconds % 60))
+end
+
 local function formatTime(distance, speed)
     if not (distance and speed and speed > 0) then return "***" end
-    local eta = math.abs(distance / speed)
-    return string.format("%d:%02.f", math.floor(eta / 60), math.floor(eta % 60))
+    return formatSeconds(math.abs(distance / speed))
+end
+
+-- The arrival time; frame.totalTime: the seconds to the end of a trip with more legs (Polestar's
+-- trip time), shown after it.
+local function setTimeText(frame, text)
+    if frame.totalTime then
+        text = text .. " (total " .. formatSeconds(frame.totalTime) .. ")"
+    end
+    frame.TimeText:SetText(text)
 end
 
 -- legacy arrival time (Options.StraightArrivalTime): as if going straight at the target
 function setTime(frame, distance, speed)
-    frame.TimeText:SetText(formatTime(distance, speed))
+    setTimeText(frame, formatTime(distance, speed))
 end
 
 -- Arrival time that counts in detours. Over the last DIRECT_WINDOW seconds, directness =
@@ -111,7 +125,7 @@ local function updateDirectTime(frame, speed)
         frame.ttaMovingSpeed = moved / (now - oldest.time)
     end
     local movingSpeed = frame.ttaMovingSpeed
-    frame.TimeText:SetText(formatTime(frame.distance, movingSpeed and movingSpeed * (frame.ttaDirectness or 1)))
+    setTimeText(frame, formatTime(frame.distance, movingSpeed and movingSpeed * (frame.ttaDirectness or 1)))
 end
 
 function questPointerSetTexts(frame, dt)
@@ -530,6 +544,50 @@ function setMarkerCircle(frame, circle)
     end
 end
 
+-- A ring behind the icon in the color 'ring' ({ r, g, b, a }), or none: emphasizes one marker (e.g.
+-- the end of Polestar's travel leg). Made the first time a frame needs it; its size follows the
+-- icon's (styleMarkerNode).
+function setMarkerRing(frame, ring)
+    if ring and not frame.ring then
+        frame.ring = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
+        frame.ring:SetTexture(HERE_RING_TEXTURE)
+        frame.ring:SetPoint("CENTER")
+    end
+    if ring then
+        frame.ring:SetVertexColor(ring.r or 1, ring.g or 1, ring.b or 1, ring.a or 1)
+        frame.ring:Show()
+    elseif frame.ring then
+        frame.ring:Hide()
+    end
+end
+
+-- The out-of-HUD indicator of a marker held at the HUD's edge (staysOnHUD): the look's
+-- StayAtlasID beside the icon, pointing to 'side' (1 = right, -1 = left), as the pointers show it;
+-- nil/false hides it. Made the first time a frame needs it.
+function setMarkerStayArrow(frame, side)
+    if not side then
+        if frame.arrowTexture then frame.arrowTexture:Hide() end
+        return
+    end
+    local arrow = frame.arrowTexture
+    if not arrow then
+        arrow = frame:CreateTexture(nil, "BACKGROUND")
+        arrow:SetScale(0.75)
+        frame.arrowTexture = arrow
+    end
+    local width, height = frame:GetSize()
+    if arrow.atlas ~= Options.StayAtlasID then
+        arrow:SetAtlas(Options.StayAtlasID)
+        arrow.atlas = Options.StayAtlasID
+    end
+    arrow:ClearAllPoints()
+    -- (the same place as the pointers' arrow, Supertracker.lua)
+    arrow:SetPoint("CENTER", frame, "CENTER", side * (width * 0.75 + 3), 0)
+    arrow:SetSize(width, height)
+    arrow:SetRotation(math.pi / 2 * -side)
+    arrow:Show()
+end
+
 -- Removes a node and gives its frame back to the module's pool. 'nodes' is the table holding it,
 -- if not module.nodes (the minimap icons keep one table per map).
 function releaseMarkerNode(module, key, nodes)
@@ -558,6 +616,7 @@ function styleMarkerNode(module, node)
     -- node.scale: size of this kind of icon (e.g. flight points), texts keep the module's size
     local iconWidth = iconSize * size * (node.scale or 1)
     frame:SetSize(iconWidth, iconWidth)
+    if frame.ring then frame.ring:SetSize(iconWidth * 1.6, iconWidth * 1.6) end
     for _, text in ipairs({ { frame.DistanceText, "Distance" }, { frame.TimeText, "Tta" }, { frame.Title, "Title" } }) do
         local key = text[2]
         setPointerFont(text[1], scale, markerSetting(module, key .. "CustomFont"), markerSetting(module, key .. "Font"),
@@ -611,6 +670,7 @@ function drawMarkerNodes(module)
     local radius = markerSetting(module, "Radius")
     for _, node in pairs(module.nodes) do
         local shown = false
+        local held = false -- out of the field of view, kept at the HUD's edge (staysOnHUD)
         local angle
         -- nodes out of the scanning radius are not drawn and cannot be the faced one
         if node.frame and player.angle then
@@ -621,14 +681,20 @@ function drawMarkerNodes(module)
             end
         end
         node.angle = angle
+        node.held = nil
         if angle then
             -- picked before the target check: the keybinding can still toggle its tracking off
             if math.abs(angle) < minAngle then
                 minAngle = math.abs(angle)
                 module.heading = node
             end
-            if angle < visible and angle > -visible then
-                node.frame:SetPoint("CENTER", HUD, "CENTER", texturePosition() * angle, offset)
+            local inView = angle < visible and angle > -visible
+            -- like the pointers with "Pointers stay on HUD": held at the edge it lies beyond
+            held = not inView and module.staysOnHUD and module.staysOnHUD(node) and true or false
+            node.held = held or nil
+            if inView or held then
+                local x = held and (angle > 0 and visible or -visible) or angle
+                node.frame:SetPoint("CENTER", HUD, "CENTER", texturePosition() * x, offset)
                 shown = true
                 -- hidden by its source (e.g. the crazy arrow's waypoint, shown as the TomTom pointer)
                 if node.hidden then
@@ -648,10 +714,11 @@ function drawMarkerNodes(module)
             if distance and distance > opacityMinRadius then
                 opacity = distance >= fadeEnd and opacityMin or opacityMax + (distance - opacityMinRadius) * fadeFactor
             end
-            node.frame:SetAlpha(opacity * edgeFade("EdgeFadeMarkers", angle))
+            node.frame:SetAlpha(opacity * (held and edgeFadeHeld("EdgeFadeMarkers") or edgeFade("EdgeFadeMarkers", angle)))
             showMarkerTexts(module, node.frame, textsDegrees == 0)
         end
         if node.frame then
+            setMarkerStayArrow(node.frame, shown and held and Options.StayArrow and (angle > 0 and 1 or -1))
             node.frame:SetShown(shown)
         end
     end
@@ -668,7 +735,8 @@ end
 -- Shows the texts of a module's nominated node, at its own opacity.
 local function showModuleTexts(module, node)
     showMarkerTexts(module, node.frame, true)
-    node.frame:SetAlpha(markerSetting(module, "OpacitySelected") * edgeFade("EdgeFadeMarkers", node.angle))
+    node.frame:SetAlpha(markerSetting(module, "OpacitySelected")
+        * (node.held and edgeFadeHeld("EdgeFadeMarkers") or edgeFade("EdgeFadeMarkers", node.angle)))
 end
 
 -- With a texts visibility angle, only one marker shows its texts: the one closest to the facing
@@ -699,7 +767,7 @@ end
 --                setting Speech<prefix> or speechOption (optional)
 --   supertrack   function(node) -> true when it tracked the node its own way (optional; else the
 --                supertrack keybinding uses the game's tracking, see supertrackPOITrack)
---   title, bypassesRadius  optional, see markerTitle and drawMarkerNodes
+--   title, bypassesRadius, staysOnHUD  optional, see markerTitle and drawMarkerNodes
 -- The shared code does the rest: scan throttle, frames and their pool, styling, drawing, nodes no
 -- longer reported, settings changes, and the supertrack keybinding and speech (markerModules).
 function registerMarkerSource(source)
@@ -741,7 +809,8 @@ end
 
 -- Adds a node reported by a scan under 'key'. 'node' holds at least x, y (world coordinates, the
 -- current map's instance unless node.instance) and the icon: atlasName or texture (a question mark
--- if neither); optional name, scale (icon size factor), circle (round icon with a border),
+-- if neither); optional name, scale (icon size factor), circle (round icon with a border), ring
+-- ({ r, g, b, a }: a ring of that color behind the icon),
 -- texCoords ({ left, right, top, bottom } of the texture), color ({ r, g, b, a } tint),
 -- waypointMapID (the map the node lies on, if it can be outside the current one: the supertrack
 -- keybinding's waypoint is set there), hidden (not drawn, but can still be the faced node for the
@@ -764,6 +833,7 @@ function newMarkerNode(source, key, node)
     local color = node.color
     frame.texture:SetVertexColor(color and color.r or 1, color and color.g or 1, color and color.b or 1, color and color.a or 1)
     setMarkerCircle(frame, node.circle)
+    setMarkerRing(frame, type(node.ring) == "table" and node.ring or nil)
     frame.elapsed = 0
     node.frame = frame
     moveMarkerNode(node, node.x, node.y)

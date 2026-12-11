@@ -16,6 +16,7 @@ local GAME_VOICE = -1 -- SpeechVoice: the voice chosen in the game's text to spe
 
 local speech = {
     candidate = nil, -- marker faced right now
+    name = nil,      -- its name then
     since = 0,       -- since when it is faced
     spoken = nil,    -- marker read out last; read again only after facing something else
 }
@@ -82,6 +83,16 @@ function updateSpeech()
             end
         end
     end
+    -- the Polestar pointer: faced where it is on the compass (it shows the way along the walking
+    -- path, not straight at its target), its distance Polestar's own
+    local star = Options.SpeechPolestar and supertrackTargets[polestar]
+    star = star and star.track and star.frame and star.frame:IsShown() and star
+    if star and star.text and star.shownAngle and math.abs(star.shownAngle) <= limit
+        and nameShown(star.frame, star.frame.QuestText) then
+        limit = math.abs(star.shownAngle)
+        candidate, name = star, star.text
+        distance = star.frame.ownDistance or pointerDistance(star.frame)
+    end
 
     -- marker sources (minimap icons, Questie, gathering) with text to speech on
     for _, module in ipairs(markerModules) do
@@ -94,8 +105,11 @@ function updateSpeech()
     end
 
     local now = GetTime()
-    if candidate ~= speech.candidate then
-        speech.candidate, speech.since = candidate, now
+    -- (a new name counts as a new marker: the Polestar pointer keeps its target entry when it
+    -- leads to the next stop)
+    if candidate ~= speech.candidate or name ~= speech.name then
+        if name ~= speech.name and candidate == speech.spoken then speech.spoken = nil end
+        speech.candidate, speech.name, speech.since = candidate, name, now
         if not candidate then
             -- facing nothing: the same marker is read again when turned to
             speech.spoken = nil

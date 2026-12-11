@@ -36,6 +36,14 @@ speechSourceArgs = {
         width = 1,
         hidden = function() return not TomTom end,
     },
+    SpeechPolestar = {
+        type = "toggle",
+        order = 16,
+        name = "Polestar's arrow",
+        desc = "Where Polestar's arrow leads (the Polestar pointer), read out when the pointer is in front of you, and again when it leads somewhere else.",
+        width = 1,
+        hidden = function() return not polestarLoaded() end,
+    },
 }
 
 Addon.Options = {
@@ -3194,7 +3202,7 @@ function Addon:ConstructDefaultsAndOptions()
     }
     for k, v in pairs(questPointers) do
         -- the options below read and write this pointer type's settings directly, not by their place
-        -- in the tree, so they can be shown elsewhere too (the Shortest Path page)
+        -- in the tree, so they can be shown elsewhere too (the Shortest Path and Polestar pages)
         local pointerKey = questPointerIdent .. k
         local preset = texturePresets[defaultTexturePreset][k]
         local reference = preset and preset.reference and texturePresets[defaultTexturePreset][preset.reference]
@@ -3207,7 +3215,8 @@ function Addon:ConstructDefaultsAndOptions()
         pointersDefaults[questPointerIdent .. k].textureAltScale = preset.textureScaleTurnin or (reference and reference.textureScaleTurnin) or (reference and reference.textureScaleAvailable) or preset.textureScaleAvailable or 1
         pointersDefaults[questPointerIdent .. k].textureRotate = (preset.textureRotateAvailable and 1) or (reference and reference.textureRotateAvailable and 1) or 0
         pointersDefaults[questPointerIdent .. k].textureAltRotate = (preset.textureRotateTurnin and 1) or (reference and reference.textureRotateTurnin and 1) or (reference and reference.textureRotateAvailable and 1) or (preset.textureRotateAvailable and 1) or 0
-        -- the TomTom and Shortest Path pointers above the compass, the others below it
+        -- the TomTom and Shortest Path pointers above the compass, the others below it (Polestar's
+        -- too: it shows the way like the tracked quest, with all its texts)
         pointersDefaults[questPointerIdent .. k].pointerOffset = (k == tomTom or k == shortestPath) and -1.1 or 1
         pointersDefaults[questPointerIdent .. k].enabled = true
         pointersDefaults[questPointerIdent .. k].stRetexture = false
@@ -3234,6 +3243,16 @@ function Addon:ConstructDefaultsAndOptions()
             pointersDefaults[questPointerIdent .. k].showDistance = false
             pointersDefaults[questPointerIdent .. k].showTTA = false
             pointersDefaults[questPointerIdent .. k].showQuest = false
+        end
+        -- Polestar (Markers/Polestar.lua): off until turned on (its own arrow shows the same way)
+        if k == polestar then
+            pointersDefaults[questPointerIdent .. k].enabled = false
+            pointersDefaults[questPointerIdent .. k].legIcons = true -- the leg's icon at a stop (Markers/Polestar.lua)
+            pointersDefaults[questPointerIdent .. k].arrowStyle = "polestar" -- Polestar's arrow: as Polestar's own
+            pointersDefaults[questPointerIdent .. k].freeRotate = true -- Polestar's arrow points at the target
+            pointersDefaults[questPointerIdent .. k].textBacking = "veil" -- behind its texts: Polestar's soft veil
+            pointersDefaults[questPointerIdent .. k].textBackingColor = { r = 24/255, g = 29/255, b = 45/255, a = 0.8 } -- #181D2D, Polestar's Dusk background
+            pointersDefaults[questPointerIdent .. k].textBackingOverlap = true -- only while a text overlaps another
         end
         pointersDefaults[questPointerIdent .. k].distanceOffset = 0
         pointersDefaults[questPointerIdent .. k].ttaOffset =  0
@@ -3818,11 +3837,23 @@ function Addon:ConstructDefaultsAndOptions()
     local spfOptions = pointersOptionsArgs[spfKey]
     pointersOptionsArgs[spfKey] = nil
     TrackingOption.args.ShortestPath = shortestPathOptionsPage(spfKey, spfOptions)
+    -- the Polestar pointer's settings: on its own page under Tracking too
+    local polestarKey = questPointerIdent .. polestar
+    local polestarOptions = pointersOptionsArgs[polestarKey]
+    pointersOptionsArgs[polestarKey] = nil
+    -- with the pages of Polestar's leg end and minimap icons (Markers/PolestarIcons.lua) as tabs
+    local onPolestarPage = { PolestarLegEnd = true, PolestarIcons = true }
+    local polestarPages = {}
+    for _, source in ipairs(markerModules) do
+        if onPolestarPage[source.prefix] then polestarPages[source.prefix] = source.optionsPage end
+    end
+    TrackingOption.args.Polestar = polestarOptionsPage(polestarKey, polestarOptions,
+        polestarPages.PolestarLegEnd, polestarPages.PolestarIcons)
     TrackingOption.args.POITrack = POITrackOptions
     TrackingOption.args.Group = GroupOptions
     -- sources registered through the public interface (API.lua) bring their own page
     for _, source in ipairs(markerModules) do
-        if source.optionsPage then
+        if source.optionsPage and not onPolestarPage[source.prefix] then
             TrackingOption.args[source.prefix] = source.optionsPage
         end
     end

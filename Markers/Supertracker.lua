@@ -272,6 +272,8 @@ local CHECK_TEXTURE = [[Interface\RaidFrame\ReadyCheck-Ready]]
 -- "near" within the distance, "area" inside the tracked quest's area, else nil.
 local function hereState(questID, quest)
     if not Options.HereShow or player.inInstance or not player.x then return end
+    -- Polestar's arrow says it has arrived (its own radius, a spawn area)
+    if quest.polestarArrived then return "near" end
     -- a quest: to its place (the game's distance would be to the edge of its area, so "near" would
     -- show before the player is in the area)
     local frame = quest.frame
@@ -388,6 +390,7 @@ end
 function setSupertrackerPointers()
     updateCorpseTarget()
     updateShortestPathTarget()
+    updatePolestarTarget()
     checkRouteProgress()
     local vignetteGUID = GetSuperTrackedVignette()
     local supertrackingType = gameSuperTrackingType()
@@ -463,12 +466,14 @@ function setSupertrackerPointers()
         end
         -- (nil when dropped above)
         if quest then
-        local questHide = (questID == tomTom) and (hideTomTom or quest.arrowHidden)
+        local questHide = ((questID == tomTom) and (hideTomTom or quest.arrowHidden))
+            -- (Polestar's arrow shows nothing now: on a flight, in an instance, another continent)
+            or ((questID == polestar) and quest.polestarHidden)
         if quest.moreArgs and quest.moreArgs.vignetteGUID and quest.moreArgs.vignetteGUID == vignetteGUID and quest.frame and quest.frame.minDistance and quest.frame.minDistance < 10 then
             questHide = true
             ClearAllSuperTracked()
         end
-		if not questHide and ((not Options.HideFar or (quest.instance == playerInstance)) and ((questID == trackedQuest) or (questID == mapPin and isTrackingUserWaypoint) or (questID == selectedPin and isTrackingPOI) or ((questID == tomTom or questID == corpse or questID == shortestPath) and quest.track))) then
+		if not questHide and ((not Options.HideFar or (quest.instance == playerInstance)) and ((questID == trackedQuest) or (questID == mapPin and isTrackingUserWaypoint) or (questID == selectedPin and isTrackingPOI) or ((questID == tomTom or questID == corpse or questID == shortestPath or questID == polestar) and quest.track))) then
             if quest.frame then setHere(quest, updateHere(quest, hereState(questID, quest))) end
             -- right at the target the direction to it swings around: keep the one from the arrival
             -- (not while leaving: then the pointer shows the way back again)
@@ -478,6 +483,8 @@ function setSupertrackerPointers()
                 angle = bearingAngle(quest.hereBearing)
             elseif questID == shortestPath then
                 angle = shortestPathAngle(quest) -- eased (Markers/ShortestPath.lua)
+            elseif questID == polestar then
+                angle = polestarAngle() -- where Polestar's arrow points, eased (Markers/Polestar.lua)
             else
                 angle = getPlayerFacingAngle(questID)
             end
@@ -515,6 +522,8 @@ function setSupertrackerPointers()
                     end
                     quest.frame.arrowTexture:SetShown(arrowShow)
                     quest.frame.texture:SetRotation(pointerRotate)
+                    -- Polestar's own arrow painted on the pointer, or a leg's glyph at a stop
+                    if questID == polestar then polestarLook(quest, pointerRotate, angle) end
                 else
                     quest.frame:Hide()
                 end
@@ -608,8 +617,9 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     -- The route provider's route (Markers/Route.lua): the game's target and TomTom's arrow have one
     -- each, also for a target in the player's zone (a flight can be quicker there too)
     local routed = false
-    -- (none for the corpse and Shortest Path's step: the place itself)
-    local routeName = (questID == tomTom and "tomtom") or (questID ~= corpse and questID ~= shortestPath and "game") or nil
+    -- (none for the corpse, Shortest Path's step and Polestar's target: the place itself)
+    local routeName = (questID == tomTom and "tomtom")
+        or (questID ~= corpse and questID ~= shortestPath and questID ~= polestar and "game") or nil
     if routeName and playerUiMapId and not (moreArgs and moreArgs.exactPlace) then
         local rx, ry, rMap, stepText
         -- (the title finds Shortest Path's journey to the same quest: Route.lua)
@@ -636,7 +646,7 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     end
     -- The game's next waypoint is on the way to the game's own target: not for TomTom's arrow, which
     -- aims at its waypoint itself (or follows its route)
-    if not routed and questID ~= tomTom and questID ~= shortestPath and playerUiMapId and uiMapID ~= playerUiMapId then
+    if not routed and questID ~= tomTom and questID ~= shortestPath and questID ~= polestar and playerUiMapId and uiMapID ~= playerUiMapId then
         local mx, my, waypointDescription = GetNextWaypointForMapTracker(playerUiMapId)
         if Options.OtherZonePointer ~= "TARGET" and not (moreArgs and moreArgs.exactPlace) then
             -- the game's next exit or portal (also where a route is wanted but there is none)

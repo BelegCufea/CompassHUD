@@ -122,6 +122,7 @@ questUnknown = -999
 tomTom = -200
 corpse = -300
 shortestPath = -400 -- Shortest Path Forever's next step (Markers/ShortestPath.lua)
+polestar = -500 -- where Polestar's arrow points (Markers/Polestar.lua)
 mapPin = -100
 selectedPin = -110
 
@@ -256,11 +257,26 @@ if C_AddOns.IsAddOnLoaded("ShortestPathForever") then
     }
 end
 
+-- Polestar's arrow: not a texture of ours but Polestar's own arrow, built and painted by Polestar
+-- (its Arrow.BuildDial / Arrow.PaintDial, Markers/Polestar.lua) in the style it has or one picked
+-- for the pointer: 3D, flat, or a skin's dart, in its colors, with its arrival ring. Listed only
+-- while Polestar is loaded; its file (the flat arrow) is what the texture lists show for it.
+POLESTAR_UI_MEDIA = "Interface\\AddOns\\Polestar\\Media\\UI\\"
+POLESTAR_ARROW = "Interface\\AddOns\\Polestar\\Media\\Nav\\arrow"
+if C_AddOns.IsAddOnLoaded("Polestar") then
+    pointerTextures["Polestar's arrow"] = {
+        atlasID = POLESTAR_ARROW,
+        textureRotate = true,
+        polestarDial = true,
+    }
+end
+
 -- "Quest" Classifications
 questPointers = {
 	[tomTom] =  "TomTom",
 	[corpse] = "Corpse",
 	[shortestPath] = "Shortest Path",
+	[polestar] = "Polestar",
 	[questUnknown] = "Unknown pointer",
     [mapPin] = "User map pin",
     [selectedPin] = "POI map pin",
@@ -306,6 +322,13 @@ texturePresets = {
             atlasIDavailable = SPF_PIN,
             atlasNameAvailable = "Shortest Path pin",
             textureScaleAvailable = 1.2,
+            textureRotateAvailable = true,
+        },
+        -- Polestar's own arrow (pointerTextures, above)
+        [polestar] = {
+            atlasIDavailable = POLESTAR_ARROW,
+            atlasNameAvailable = "Polestar's arrow",
+            textureScaleAvailable = 1,
             textureRotateAvailable = true,
         },
         [questUnknown] = {

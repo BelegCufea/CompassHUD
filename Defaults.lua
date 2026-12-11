@@ -128,6 +128,7 @@ Addon.Defaults = {
         SpeechEnabled          = false,
         SpeechSupertracked     = true, -- the marker sources' Speech<prefix>: see registerMarkerSource
         SpeechTomTomArrow      = true,
+        SpeechPolestar         = true, -- the Polestar pointer (Markers/Polestar.lua)
         SpeechDistance         = false,
         SpeechOnlyShownNames   = false,
         SpeechDegrees          = 10,
