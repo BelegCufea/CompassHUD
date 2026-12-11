@@ -3242,6 +3242,9 @@ function Addon:ConstructDefaultsAndOptions()
             pointersDefaults[questPointerIdent .. k].legIcons = true -- the leg's icon at a stop (Markers/Polestar.lua)
             pointersDefaults[questPointerIdent .. k].arrowStyle = "polestar" -- Polestar's arrow: as Polestar's own
             pointersDefaults[questPointerIdent .. k].freeRotate = true -- Polestar's arrow points at the target
+            pointersDefaults[questPointerIdent .. k].textBacking = "veil" -- behind its texts: Polestar's soft veil
+            pointersDefaults[questPointerIdent .. k].textBackingColor = { r = 24/255, g = 29/255, b = 45/255, a = 0.8 } -- #181D2D, Polestar's Dusk background
+            pointersDefaults[questPointerIdent .. k].textBackingOverlap = true -- only while a text overlaps another
         end
         pointersDefaults[questPointerIdent .. k].distanceOffset = 0
         pointersDefaults[questPointerIdent .. k].ttaOffset =  0
