@@ -70,6 +70,14 @@ local function call(fn, ...)
     Addon.DEBUG:Info("Polestar: " .. tostring(a))
 end
 
+-- Polestar hidden (its minimap button, the addon compartment, /polestar hide): Polestar.Hidden,
+-- also with Polestar's "Keep the arrow when hidden" (the user's wish: hidden means all of it).
+local function polestarHidden()
+    local P = _G.Polestar
+    if type(P) ~= "table" then return false end
+    return call(P.Hidden) and true or false
+end
+
 local function validPlace(place)
     return type(place) == "table" and type(place.map) == "number"
         and type(place.x) == "number" and type(place.y) == "number"
@@ -205,7 +213,9 @@ function updatePolestarTarget()
     local API = api()
     if not API then return end
     local target = supertrackTargets[polestar]
-    if not Options.Pointers[questPointerIdent .. polestar].enabled then
+    -- off, or Polestar hidden: no pointer, and not following, so Polestar's walking router can
+    -- rest while nothing of its way is shown (its Nav.Idle counts followers)
+    if not Options.Pointers[questPointerIdent .. polestar].enabled or polestarHidden() then
         if following then
             call(API.Unfollow, OWNER)
             following, followTried = false, false
@@ -744,7 +754,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
             ModuleDescription = {
                 type = "description",
                 order = 0,
-                name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, while Polestar lets Shortest Path Forever guide). While a trip has more legs, the arrival time is followed by the whole trip's time, when Polestar's own arrival time is on.|r\n",
+                name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, while Polestar lets Shortest Path Forever guide, while Polestar is hidden from its minimap button or the addon compartment). While a trip has more legs, the arrival time is followed by the whole trip's time, when Polestar's own arrival time is on.|r\n",
                 fontSize = "medium",
             },
             enabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 },

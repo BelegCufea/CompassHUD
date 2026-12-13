@@ -4,6 +4,10 @@
 
 - *For addon authors: another addon can hide the user map pin pointer while a pin it set is up (`CompassHUD.SetPointerVeto`, `CompassHUD.RefreshPointers`, see [docs/API.md](https://github.com/BelegCufea/CompassHUD/blob/master/docs/API.md)).*
 
+## Fixed
+
+- **Polestar pointer while Polestar is hidden** (`Tracking → Polestar`): when you hide Polestar (its minimap button, the addon compartment, `/polestar hide`), the pointer hides too, also with Polestar's "Keep the arrow when hidden", and Polestar can stop working out the way meanwhile.
+
 # v2.5.0 (11.12.2026)
 
 ## New
