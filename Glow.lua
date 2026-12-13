@@ -50,10 +50,8 @@ local function createGlow()
     -- the glow inside the compass (with an inset): the same strongest color at the edge, fading inward
     glow.innerTop, glow.innerBottom = {}, {}
     for i = 1, SLICES do
-        glow.innerTop[i] = frame:CreateTexture(nil, "BACKGROUND")
-        glow.innerBottom[i] = frame:CreateTexture(nil, "BACKGROUND")
-        glow.innerTop[i]:SetColorTexture(1, 1, 1, 1)
-        glow.innerBottom[i]:SetColorTexture(1, 1, 1, 1)
+        glow.innerTop[i] = newRampStrip(frame)
+        glow.innerBottom[i] = newRampStrip(frame)
     end
     glow.innerLeft = frame:CreateTexture(nil, "BACKGROUND")
     glow.innerRight = frame:CreateTexture(nil, "BACKGROUND")
@@ -119,20 +117,21 @@ local function styleGlow(kind)
     local innerWidth = (width - 2 * corner) / SLICES
     for i = 1, SLICES do
         local x0, x1 = corner + (i - 1) * innerWidth, corner + i * innerWidth
-        local f = fade and edgeFadeAt(math.abs((x0 + x1) / 2 - width / 2) / (width / 2)) or 1
-        local strong, none = CreateColor(r, g, b, a * f), CreateColor(r, g, b, 0)
+        -- the fade at the slice's two ends, the gradient between them (no steps between slices)
+        local a0 = a * (fade and edgeFadeAcross(x0, width) or 1)
+        local a1 = a * (fade and edgeFadeAcross(x1, width) or 1)
         local top, bottom = glow.innerTop[i], glow.innerBottom[i]
         top:ClearAllPoints()
         top:SetPoint("TOPLEFT", HUD, "TOPLEFT", x0, 0)
         top:SetPoint("TOPRIGHT", HUD, "TOPLEFT", x1, 0)
         top:SetHeight(math.max(inset, 1))
-        top:SetGradient("VERTICAL", none, strong)
+        setRampStrip(top, false, r, g, b, a0, a1)
         top:SetShown(inset > 0)
         bottom:ClearAllPoints()
         bottom:SetPoint("BOTTOMLEFT", HUD, "BOTTOMLEFT", x0, 0)
         bottom:SetPoint("BOTTOMRIGHT", HUD, "BOTTOMLEFT", x1, 0)
         bottom:SetHeight(math.max(inset, 1))
-        bottom:SetGradient("VERTICAL", strong, none)
+        setRampStrip(bottom, true, r, g, b, a0, a1)
         bottom:SetShown(inset > 0)
     end
     do

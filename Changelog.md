@@ -7,6 +7,7 @@
 ## Fixed
 
 - **Polestar pointer while Polestar is hidden** (`Tracking → Polestar`): when you hide Polestar (its minimap button, the addon compartment, `/polestar hide`), the pointer hides too, also with Polestar's "Keep the arrow when hidden", and Polestar can stop working out the way meanwhile.
+- **Glow and shadow with "Fade toward the edges"** (`Glow`, `Appearance → Shadow`): they now fade smoothly toward the compass's ends, without visible steps (suggested by [senrik](https://github.com/BelegCufea/CompassHUD/issues/30)).
 
 # v2.5.0 (11.12.2026)
 

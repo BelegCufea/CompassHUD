@@ -221,6 +221,32 @@ end
 -- Halo: the shadow, and the quest-area glow's outer part
 ------------------------------------------------------------------------------------------------
 
+-- A strip along the compass's top or bottom (the halo's, the inner glow's): the falloff away from
+-- the edge comes from the Ramp texture, so the gradient is free to follow "Fade toward the edges"
+-- across the strip's width (from opacity 'a0' at its left end to 'a1' at its right end), without
+-- steps between the slices. 'strongBelow': the strongest color is at the strip's bottom.
+local RAMP = MEDIA .. "Ramp"
+
+function newRampStrip(frame)
+    local tex = frame:CreateTexture(nil, "BACKGROUND")
+    tex:SetTexture(RAMP)
+    return tex
+end
+
+function setRampStrip(tex, strongBelow, r, g, b, a0, a1)
+    if strongBelow then
+        tex:SetTexCoord(0, 1, 1, 0)
+    else
+        tex:SetTexCoord(0, 1, 0, 1)
+    end
+    tex:SetGradient("HORIZONTAL", CreateColor(r, g, b, a0), CreateColor(r, g, b, a1))
+end
+
+-- The fade at x pixels from the left of a strip 'width' wide (0 in the middle, 1 at the edges).
+function edgeFadeAcross(x, width)
+    return edgeFadeAt(math.min(math.abs(x - width / 2) / (width / 2), 1))
+end
+
 function newHalo(frame, slices)
     local halo = { top = {}, bottom = {}, corners = {} }
     local function texture()
@@ -229,8 +255,8 @@ function newHalo(frame, slices)
         return tex
     end
     for i = 1, slices do
-        halo.top[i] = texture()
-        halo.bottom[i] = texture()
+        halo.top[i] = newRampStrip(frame)
+        halo.bottom[i] = newRampStrip(frame)
     end
     halo.left, halo.right = texture(), texture()
     for _, corner in ipairs(CORNERS) do
@@ -251,20 +277,20 @@ function layoutHalo(halo, anchor, color, size, radius, fade)
     local sideAlpha = a * (fade and edgeFadeAt(1) or 1)
     for i = 1, slices do
         local x0, x1 = radius + (i - 1) * sliceWidth, radius + i * sliceWidth
-        -- the fade at the middle of the slice (0 in the middle of the strip, 1 at the edge)
-        local f = fade and edgeFadeAt(math.abs((x0 + x1) / 2 - width / 2) / (width / 2)) or 1
-        local strong, none = CreateColor(r, g, b, a * f), CreateColor(r, g, b, 0)
+        -- the fade at the slice's two ends, the gradient between them
+        local a0 = a * (fade and edgeFadeAcross(x0, width) or 1)
+        local a1 = a * (fade and edgeFadeAcross(x1, width) or 1)
         local top, bottom = halo.top[i], halo.bottom[i]
         top:ClearAllPoints()
         top:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", x0, 0)
         top:SetPoint("BOTTOMRIGHT", anchor, "TOPLEFT", x1, 0)
         top:SetHeight(size)
-        top:SetGradient("VERTICAL", strong, none)
+        setRampStrip(top, true, r, g, b, a0, a1)
         bottom:ClearAllPoints()
         bottom:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x0, 0)
         bottom:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", x1, 0)
         bottom:SetHeight(size)
-        bottom:SetGradient("VERTICAL", none, strong)
+        setRampStrip(bottom, false, r, g, b, a0, a1)
     end
 
     local strong, none = CreateColor(r, g, b, sideAlpha), CreateColor(r, g, b, 0)

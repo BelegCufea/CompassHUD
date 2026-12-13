@@ -6,6 +6,8 @@
 --   Inner<i>.tga 64x64  quarter of a glow inside a curve: full at the edge, fading linearly to 0 at i/16
 --   InnerSquare.tga 64x64  the same for a square corner (the stronger of its two edges)
 --   Disc.tga     64x64  a full disc (mask for the rounded background's corners)
+--   Ramp.tga     64x64  full at the top, fading linearly to 0 at the bottom (the glow's and shadow's
+--                       strips: the falloff from the texture, so their gradient can follow the edge fade)
 local out = assert(arg[1], "output folder")
 local STEPS = 16
 local SS = 4 -- supersampling per axis
@@ -63,5 +65,8 @@ end)
 writeTGA(out .. "/Disc.tga", 64, function(u, v)
     local d = math.sqrt((u - 0.5) ^ 2 + (v - 0.5) ^ 2)
     return d <= 0.5 and 1 or 0
+end)
+writeTGA(out .. "/Ramp.tga", 64, function(_, v)
+    return 1 - v
 end)
 print("done")
