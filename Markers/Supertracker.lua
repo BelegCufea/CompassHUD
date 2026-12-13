@@ -506,6 +506,8 @@ function setSupertrackerPointers()
                 frame.minDistance = nil
                 frame.ttaLastDistance = nil
                 clearHere(frame)
+                -- owned by no target now: its text update hides it (questPointerSetTexts)
+                frame.questID = nil
                 HUD.pointers[questID] = nil
                 table.insert(pointerFramePool, frame)
             end

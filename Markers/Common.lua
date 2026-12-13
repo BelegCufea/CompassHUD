@@ -128,7 +128,20 @@ local function updateDirectTime(frame, speed)
     setTimeText(frame, formatTime(frame.distance, movingSpeed and movingSpeed * (frame.ttaDirectness or 1)))
 end
 
+-- The texts of a pointer or marker frame (its OnUpdate). It never shows the frame: that is decided
+-- by setSupertrackerPointers / drawMarkerNodes alone (a frame dropped, pooled or vetoed in the
+-- same OnUpdate pass would otherwise be shown again, frozen at its last place). It only hides a
+-- frame with no distance; the next HUD update shows it again.
 function questPointerSetTexts(frame, dt)
+    -- a pointer frame no longer its target's (pooled): it has nothing to show
+    if frame.pointerType then
+        local id = frame.questID
+        local owner = id and supertrackTargets[id]
+        if not (owner and owner.frame == frame) then
+            frame:Hide()
+            return
+        end
+    end
     if player.inInstance then return end
     frame.elapsed = frame.elapsed + dt
     if frame.distanceHidden and frame.timeHidden then return end
@@ -140,7 +153,6 @@ function questPointerSetTexts(frame, dt)
     if not frame.minDistance or frame.minDistance > frame.distance then
         frame.minDistance = frame.distance
     end
-    frame:Show()
     local distance = frame.distance * (Options.UseMeters and 0.9144 or 1)
     if Options.RoundDistance then
         -- BreakUpLargeNumbers shows a decimal below 1000 for non-integer values
