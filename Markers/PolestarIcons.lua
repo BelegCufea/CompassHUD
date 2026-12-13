@@ -231,6 +231,7 @@ legSource = CompassHUD.RegisterMarkerSource({
             desc = "The leg end's icon size, relative to the other icons.",
             min = 0.5, max = 2.5, step = 0.05, isPercent = true,
             default = 1.3,
+            look = true,
         },
         {
             key = "Ring",
@@ -238,6 +239,7 @@ legSource = CompassHUD.RegisterMarkerSource({
             name = "Ring",
             desc = "A ring in Polestar's arrow color behind the leg end, so it stands out among the other icons.",
             default = true,
+            look = true,
         },
         {
             key = "StayOnHUD",

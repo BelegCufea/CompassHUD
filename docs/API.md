@@ -182,6 +182,7 @@ checkboxes, in list order). Each is stored in CompassHUD's profile as `<id><key>
 | `min`, `max`, `step`, `isPercent` | range: the slider's ends (default 0 and 1), its step, and `isPercent = true` to show 0.5 as "50%". |
 | `disabled` | function(handle) → boolean: greyed out while it returns true, e.g. a setting that only matters while another is on. Added in CompassHUD 2.5.0. |
 | `onChange` | function(handle): called after the player changed it. |
+| `look` | `true` for a setting that changes how the markers look (a size, a color, a ring), not which ones are shown: it becomes part of the looks (shared with `Looks → Export`, set to its default by a ready-made look). Not for a multiselect. Added after CompassHUD 2.5.0 (older versions ignore it). |
 
 A change also asks for a new scan and re-applies the settings (titles are asked again), so most
 sources need no `onChange`. Read the value with `handle:GetSetting(key)`.

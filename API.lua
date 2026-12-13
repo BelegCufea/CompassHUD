@@ -223,14 +223,18 @@ end
 local OPTION_TYPES = { toggle = true, select = true, multiselect = true, range = true }
 
 -- AceConfig options for a source's own settings ('options' list), on the General tab after the
--- shared toggles. Their defaults go into 'defaults'.
+-- shared toggles. Their defaults go into 'defaults'. An option with 'look' (not a multiselect) is part
+-- of the looks (Looks.lua: shared, reset by a ready-made look): source.optionKeys[key] = "look", else
+-- "other".
 local function sourceOptionArgs(source, handle, options, defaults)
     local args = {}
+    source.optionKeys = {}
     for index, option in ipairs(options) do
         local key, kind = option.key, option.type
         if type(key) ~= "string" or not OPTION_TYPES[kind] then
             error("CompassHUD: options[" .. index .. "] needs a key and a type (toggle, select, multiselect or range)", 3)
         end
+        source.optionKeys[key] = (option.look and kind ~= "multiselect") and "look" or "other"
         local name = source.prefix .. key
         local onChange = protect(source, option.onChange)
         local function changed()
