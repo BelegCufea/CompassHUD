@@ -208,14 +208,16 @@ SAME_POINT_YARDS = 10
 -- Set by setSupertrackerPointers on every update; other marker types use it to avoid a second marker there.
 shownGameTarget = nil
 
--- Other addons' vetoes on a pointer (CompassHUD.SetPointerVeto, API.lua): owner -> { fn = function(kind) },
--- a true result hides that pointer. An error counts as no veto and is reported once per owner.
+-- Other addons' vetoes on the game's target's pointer (CompassHUD.SetPointerVeto, API.lua):
+-- owner -> { fn = function(superTrackingType, id, pinType) }, a true result hides that pointer.
+-- An error counts as no veto and is reported once per owner.
 pointerVetoes = {}
 
--- Whether any owner's veto hides the pointer of 'kind' ("mapPin"). Runs every update: no tables.
-local function pointerVetoed(kind)
+-- Whether any owner's veto hides the pointer of the game's target of 'stType' (Enum.SuperTrackingType)
+-- with 'id' (questID, map pin ID, vignette GUID; nil for the user waypoint). Runs every update: no tables.
+local function pointerVetoed(stType, id, pinType)
     for owner, veto in pairs(pointerVetoes) do
-        local ok, hide = pcall(veto.fn, kind)
+        local ok, hide = pcall(veto.fn, stType, id, pinType)
         if not ok then
             if not veto.reported then
                 veto.reported = true
@@ -415,15 +417,31 @@ function setSupertrackerPointers()
     local vignetteGUID = GetSuperTrackedVignette()
     local supertrackingType = gameSuperTrackingType()
     local isTrackingUserWaypoint = (supertrackingType == Enum.SuperTrackingType.UserWaypoint)
-    -- another addon hides the map pin pointer (e.g. a pin it set itself): shown as if not tracked
-    local mapPinVetoed = isTrackingUserWaypoint and next(pointerVetoes) ~= nil and pointerVetoed("mapPin")
-    local mapPinShown = isTrackingUserWaypoint and not mapPinVetoed
     local trackingTypes = {[Enum.SuperTrackingType.MapPin] = true, [Enum.SuperTrackingType.Vignette] = true}
     local isTrackingPOI = trackingTypes[supertrackingType]
     local trackedQuest = GetSuperTrackedQuestID()
     local _, _, playerInstance = HBD:GetPlayerWorldPosition()
     if trackedQuest and isTask(trackedQuest) and not IsTaskQuestActive(trackedQuest) then
         trackedQuest = 0
+    end
+
+    -- Another addon hides the pointer of a game target (e.g. a pin it set itself): that pointer is
+    -- shown as if the target were not tracked. Asked once per tracked target.
+    local questVetoed, waypointVetoed, poiVetoed = false, false, false
+    if next(pointerVetoes) ~= nil then
+        local types = Enum.SuperTrackingType
+        if trackedQuest and trackedQuest > 0 then
+            questVetoed = pointerVetoed(types.Quest, trackedQuest)
+        end
+        if isTrackingUserWaypoint then
+            waypointVetoed = pointerVetoed(types.UserWaypoint)
+        end
+        if supertrackingType == types.Vignette then
+            poiVetoed = pointerVetoed(types.Vignette, vignetteGUID)
+        elseif supertrackingType == types.MapPin then
+            local pinType, pinID = GetSuperTrackedMapPin()
+            poiVetoed = pointerVetoed(types.MapPin, pinID, pinType)
+        end
     end
 
     -- the game's own super-tracked target (TomTom is not one of them)
@@ -435,9 +453,12 @@ function setSupertrackerPointers()
     -- A TomTom waypoint at the game's target (addons often set both) is shown once, as the game's
     -- pointer, if that one is enabled. Checked on every update, so the TomTom pointer is back as
     -- soon as the game tracks something else.
-    -- (a vetoed map pin is not shown: nothing is hidden or read out in its favour)
+    -- (a vetoed pointer is not shown: nothing is hidden or read out in its favour)
     local shownID = activeID
-    if mapPinVetoed and activeID == mapPin then shownID = nil end
+    if (questVetoed and activeID == trackedQuest) or (waypointVetoed and activeID == mapPin)
+        or (poiVetoed and activeID == selectedPin) then
+        shownID = nil
+    end
     local target = shownID and supertrackTargets[shownID]
     shownGameTarget = target and target.x and target.y and target.frame and target.instance == playerInstance
         and Options.Pointers[target.frame.pointerType].enabled and target or nil
@@ -499,7 +520,7 @@ function setSupertrackerPointers()
             questHide = true
             ClearAllSuperTracked()
         end
-		if not questHide and ((not Options.HideFar or (quest.instance == playerInstance)) and ((questID == trackedQuest) or (questID == mapPin and mapPinShown) or (questID == selectedPin and isTrackingPOI) or ((questID == tomTom or questID == corpse or questID == shortestPath or questID == polestar) and quest.track))) then
+		if not questHide and ((not Options.HideFar or (quest.instance == playerInstance)) and ((questID == trackedQuest and not questVetoed) or (questID == mapPin and isTrackingUserWaypoint and not waypointVetoed) or (questID == selectedPin and isTrackingPOI and not poiVetoed) or ((questID == tomTom or questID == corpse or questID == shortestPath or questID == polestar) and quest.track))) then
             if quest.frame then setHere(quest, updateHere(quest, hereState(questID, quest))) end
             -- right at the target the direction to it swings around: keep the one from the arrival
             -- (not while leaving: then the pointer shows the way back again)

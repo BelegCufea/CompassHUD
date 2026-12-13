@@ -27,9 +27,9 @@ function API.SupertrackMinimapIcon()
     supertrackPOITrack()
 end
 
--- Hides a pointer while fn(kind) returns true (see docs/API.md): one veto per owner (the caller's
--- addon name), fn = nil removes it. kind is "mapPin" (the user map pin pointer) for now. Asked once
--- per update while that pointer would show (pointerVetoes in Markers/Supertracker.lua).
+-- Hides the pointer of the game's tracked target while fn(superTrackingType, id, pinType) returns
+-- true (see docs/API.md): one veto per owner (the caller's addon name), fn = nil removes it. Asked
+-- once per update for each tracked target (pointerVetoes in Markers/Supertracker.lua).
 function API.SetPointerVeto(owner, fn)
     if type(owner) ~= "string" or owner == "" then return false end
     if fn == nil then
@@ -39,6 +39,31 @@ function API.SetPointerVeto(owner, fn)
     if type(fn) ~= "function" then return false end
     pointerVetoes[owner] = { fn = fn }
     return true
+end
+
+-- Pointers IsPointerEnabled knows -> their setting's key, and what makes the pointer available
+-- (nil: always). The game's targets by their Enum.SuperTrackingType (as SetPointerVeto), the
+-- others by name. The quest pointer has a look per quest kind, so it has no single setting.
+local POINTER_KINDS = {
+    [Enum.SuperTrackingType.UserWaypoint] = { key = questPointerIdent .. mapPin },
+    [Enum.SuperTrackingType.MapPin]       = { key = questPointerIdent .. selectedPin },
+    [Enum.SuperTrackingType.Vignette]     = { key = questPointerIdent .. selectedPin },
+    [Enum.SuperTrackingType.Corpse]       = { key = questPointerIdent .. corpse },
+    tomtom       = { key = questPointerIdent .. tomTom, global = "TomTom" },
+    shortestPath = { key = questPointerIdent .. shortestPath, global = "ShortestPathForever" },
+    polestar     = { key = questPointerIdent .. polestar, global = "Polestar" },
+}
+
+-- Whether the pointer of 'kind' (an Enum.SuperTrackingType value or a name) is enabled in the
+-- current profile (its setting, not whether it is shown now): true or false, nil for an unknown
+-- kind or a pointer whose addon is not loaded.
+function API.IsPointerEnabled(kind)
+    local pointer = POINTER_KINDS[kind]
+    if not pointer or not Options then return nil end
+    if pointer.global and type(_G[pointer.global]) ~= "table" then return nil end
+    local settings = Options.Pointers and Options.Pointers[pointer.key]
+    if not settings then return nil end
+    return settings.enabled and true or false
 end
 
 -- Updates the pointers now instead of on the next update (e.g. after a veto's answer changed).

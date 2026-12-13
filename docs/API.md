@@ -231,28 +231,48 @@ in the chat.
 
 ## Hiding a pointer: CompassHUD.SetPointerVeto(owner, fn)
 
-Hides one of CompassHUD's pointers while your addon says so, e.g. the map pin pointer while the
-pin is one your addon (or an addon you know) set, so it is not shown twice. You decide which pin is
-which; a pin the player set by hand should keep its pointer.
+Hides the pointer of the game's tracked target (a quest, the map waypoint, a map pin or a vignette)
+while your addon says so, e.g. the waypoint's pointer while the waypoint is one your addon (or an
+addon you know) set, so the way is not shown twice. You decide which target is which; a waypoint
+the player set by hand should keep its pointer. The pointers of other addons' targets (TomTom,
+Shortest Path, Polestar) cannot be vetoed.
 
 ```lua
-CompassHUD.SetPointerVeto("MyAddon", function(kind)
-    return kind == "mapPin" and MyAddon:IsMyPin()
+CompassHUD.SetPointerVeto("MyAddon", function(stType, id, pinType)
+    local T = Enum.SuperTrackingType
+    if stType == T.UserWaypoint then
+        return MyAddon:IsMyWaypoint()      -- compare C_Map.GetUserWaypoint() with your own
+    elseif stType == T.Quest then
+        return id == MY_QUEST_ID
+    end
+    -- other types: no veto (nil)
 end)
 ```
 
 - `owner`: a string, your addon's name. One veto per owner: setting it again replaces yours.
-- `fn(kind)`: return `true` to hide the pointer of `kind`. Pass `nil` instead of a function to
-  remove your veto.
+- `fn(superTrackingType, id, pinType)`: return `true` to hide the pointer of that target. Pass
+  `nil` instead of a function to remove your veto.
 - Returns `true`, or `false` when the arguments are wrong (owner not a string, fn neither a
   function nor nil).
-- `kind`: only `"mapPin"` is asked for now: the user map pin pointer (`Supertracker → Pointers →
-  User map pin`), asked only while the game tracks the user waypoint. Other kinds may come later, so return
-  `false` or `nil` for a kind you do not know.
 - Several addons may set a veto: **any** `true` hides the pointer.
+
+`fn` is asked for each target the game tracks (normally one), with the game's
+`Enum.SuperTrackingType`:
+
+| `superTrackingType` | `id` | `pinType` | Pointer (`Supertracker → Pointers`) |
+|---|---|---|---|
+| `Quest` | the questID | | the quest's pointer (its look depends on the kind of quest) |
+| `UserWaypoint` | `nil` (the game gives a waypoint no ID) | | User map pin |
+| `MapPin` | the pin's ID | its `Enum.SuperTrackingMapPinType` | POI map pin |
+| `Vignette` | the vignette's GUID | | POI map pin |
+
+`id` and `pinType` are what `C_SuperTrack.GetSuperTrackedQuestID`, `GetSuperTrackedMapPin` and
+`GetSuperTrackedVignette` return. Other types may be asked later, so return `false` or `nil` for
+a type you do not handle.
 - A hidden pointer counts as not tracked: no "you're there" effect, no text to speech for it, and
   nothing else (a TomTom waypoint, a minimap icon at the target) is hidden in its favour. The
-  game's own marker in the world stays as it is.
+  game's own marker in the world stays as it is, and so does the compass's glow inside a quest's
+  area.
 - `fn` is called on every compass update, so keep it cheap (no tables, no searching). An error
   counts as no veto; it is not reported again (with CompassHUD's Debug setting on, the first one
   shows in the chat).
@@ -260,6 +280,41 @@ end)
 `CompassHUD.RefreshPointers()` updates the pointers now instead of on the next compass update:
 call it when your answer changes (your setting changed, the pin changed). It does nothing while
 the compass is hidden.
+
+## Is a pointer on? CompassHUD.IsPointerEnabled(kind)
+
+Returns whether one of CompassHUD's pointers is switched on (its `Enabled` setting) in the
+current profile: `true` or `false`. It reads the setting only, not whether the pointer is shown
+right now (it may be off the compass, on a flight, hidden by its addon, ...). It follows profile
+changes and is cheap enough to call from a veto.
+
+Returns `nil` for an unknown kind, for a pointer whose addon is not loaded, and before CompassHUD
+has loaded its settings.
+
+`kind` is an `Enum.SuperTrackingType` value for the pointers of the game's targets (the same as
+`SetPointerVeto` gets), a name for the others:
+
+| kind | Pointer | Needs |
+|---|---|---|
+| `Enum.SuperTrackingType.UserWaypoint` | User map pin | |
+| `Enum.SuperTrackingType.MapPin`, `.Vignette` | POI map pin (one pointer for both) | |
+| `Enum.SuperTrackingType.Corpse` | Corpse | |
+| `"tomtom"` | TomTom's crazy arrow | TomTom |
+| `"shortestPath"` | Shortest Path Forever's journey | Shortest Path Forever |
+| `"polestar"` | Polestar's arrow | Polestar |
+
+`Enum.SuperTrackingType.Quest` gives `nil`: the quest pointer has a setting of its own per kind
+of quest.
+
+Example: hide the waypoint's pointer for your own waypoint only while the Polestar pointer shows
+the way instead:
+
+```lua
+CompassHUD.SetPointerVeto("MyAddon", function(stType)
+    return stType == Enum.SuperTrackingType.UserWaypoint
+        and CompassHUD.IsPointerEnabled("polestar") and MyAddon:IsMyWaypoint()
+end)
+```
 
 ## Other entries
 

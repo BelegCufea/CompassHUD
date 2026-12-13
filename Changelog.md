@@ -2,7 +2,7 @@
 
 ## New
 
-- *For addon authors: another addon can hide the user map pin pointer while a pin it set is up (`CompassHUD.SetPointerVeto`, `CompassHUD.RefreshPointers`, see [docs/API.md](https://github.com/BelegCufea/CompassHUD/blob/master/docs/API.md)).*
+- *For addon authors: another addon can hide the pointer of the game's tracked target (quest, waypoint, map pin, vignette) while it is one the addon set (`CompassHUD.SetPointerVeto`, `CompassHUD.RefreshPointers`), and ask whether a pointer is turned on (`CompassHUD.IsPointerEnabled`), see [docs/API.md](https://github.com/BelegCufea/CompassHUD/blob/master/docs/API.md).*
 
 ## Fixed
 
