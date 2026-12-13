@@ -3334,7 +3334,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "toggle",
             order = 15,
             name = "Re-texture SuperTracker",
-            desc = "When enabled, the SuperTracker diamond will use the same texture as the pointer.",
+            desc = "When enabled, the SuperTracker diamond will use the same texture as the pointer. With WaypointUI (Tracking → WaypointUI), so will WaypointUI's icon.",
         }
         if k == selectedPin then
             pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.worldmapTexture = {
@@ -3849,6 +3849,7 @@ function Addon:ConstructDefaultsAndOptions()
     end
     TrackingOption.args.Polestar = polestarOptionsPage(polestarKey, polestarOptions,
         polestarPages.PolestarLegEnd, polestarPages.PolestarIcons)
+    TrackingOption.args.WaypointUI = WaypointUIOptions -- (Markers/WaypointUI.lua)
     TrackingOption.args.POITrack = POITrackOptions
     TrackingOption.args.Group = GroupOptions
     -- sources registered through the public interface (API.lua) bring their own page
