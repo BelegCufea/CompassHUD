@@ -27,6 +27,26 @@ function API.SupertrackMinimapIcon()
     supertrackPOITrack()
 end
 
+-- Hides a pointer while fn(kind) returns true (see docs/API.md): one veto per owner (the caller's
+-- addon name), fn = nil removes it. kind is "mapPin" (the user map pin pointer) for now. Asked once
+-- per update while that pointer would show (pointerVetoes in Markers/Supertracker.lua).
+function API.SetPointerVeto(owner, fn)
+    if type(owner) ~= "string" or owner == "" then return false end
+    if fn == nil then
+        pointerVetoes[owner] = nil
+        return true
+    end
+    if type(fn) ~= "function" then return false end
+    pointerVetoes[owner] = { fn = fn }
+    return true
+end
+
+-- Updates the pointers now instead of on the next update (e.g. after a veto's answer changed).
+function API.RefreshPointers()
+    if not (HUD and HUD:IsShown() and HUD:GetScript("OnUpdate")) or player.inInstance then return end
+    updateHUD(false)
+end
+
 -- Not promised, may change any time: the addon object (AceAddon), for inspecting CompassHUD in
 -- DevTool/ViragDevTool. Its env field holds the state and functions shared by CompassHUD's files.
 API.Debug = Addon

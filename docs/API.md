@@ -229,6 +229,38 @@ and does not stop the compass. When a scan fails, the markers it did not get to 
 the next scan. After **5 errors** the source is turned off until the next `/reload`, with one line
 in the chat.
 
+## Hiding a pointer: CompassHUD.SetPointerVeto(owner, fn)
+
+Hides one of CompassHUD's pointers while your addon says so, e.g. the map pin pointer while the
+pin is one your addon (or an addon you know) set, so it is not shown twice. You decide which pin is
+which; a pin the player set by hand should keep its pointer.
+
+```lua
+CompassHUD.SetPointerVeto("MyAddon", function(kind)
+    return kind == "mapPin" and MyAddon:IsMyPin()
+end)
+```
+
+- `owner`: a string, your addon's name. One veto per owner: setting it again replaces yours.
+- `fn(kind)`: return `true` to hide the pointer of `kind`. Pass `nil` instead of a function to
+  remove your veto.
+- Returns `true`, or `false` when the arguments are wrong (owner not a string, fn neither a
+  function nor nil).
+- `kind`: only `"mapPin"` is asked for now: the user map pin pointer (`Supertracker → Pointers →
+  User map pin`), asked only while the game tracks the user waypoint. Other kinds may come later, so return
+  `false` or `nil` for a kind you do not know.
+- Several addons may set a veto: **any** `true` hides the pointer.
+- A hidden pointer counts as not tracked: no "you're there" effect, no text to speech for it, and
+  nothing else (a TomTom waypoint, a minimap icon at the target) is hidden in its favour. The
+  game's own marker in the world stays as it is.
+- `fn` is called on every compass update, so keep it cheap (no tables, no searching). An error
+  counts as no veto; it is not reported again (with CompassHUD's Debug setting on, the first one
+  shows in the chat).
+
+`CompassHUD.RefreshPointers()` updates the pointers now instead of on the next compass update:
+call it when your answer changes (your setting changed, the pin changed). It does nothing while
+the compass is hidden.
+
 ## Other entries
 
 - `CompassHUD.SupertrackMinimapIcon()`: does what the supertrack keybinding does.

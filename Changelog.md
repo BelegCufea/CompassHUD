@@ -1,3 +1,9 @@
+# v2.5.0a (unreleased)
+
+## New
+
+- *For addon authors: another addon can hide the user map pin pointer while a pin it set is up (`CompassHUD.SetPointerVeto`, `CompassHUD.RefreshPointers`, see [docs/API.md](https://github.com/BelegCufea/CompassHUD/blob/master/docs/API.md)).*
+
 # v2.5.0 (11.12.2026)
 
 ## New

@@ -5,7 +5,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, type, tostring = pairs, type, tostring
+local pairs, next, type, tostring, pcall = pairs, next, type, tostring, pcall
 local math, string, table = math, string, table
 
 local HBD               = LibStub("HereBeDragons-2.0")
@@ -208,6 +208,26 @@ SAME_POINT_YARDS = 10
 -- Set by setSupertrackerPointers on every update; other marker types use it to avoid a second marker there.
 shownGameTarget = nil
 
+-- Other addons' vetoes on a pointer (CompassHUD.SetPointerVeto, API.lua): owner -> { fn = function(kind) },
+-- a true result hides that pointer. An error counts as no veto and is reported once per owner.
+pointerVetoes = {}
+
+-- Whether any owner's veto hides the pointer of 'kind' ("mapPin"). Runs every update: no tables.
+local function pointerVetoed(kind)
+    for owner, veto in pairs(pointerVetoes) do
+        local ok, hide = pcall(veto.fn, kind)
+        if not ok then
+            if not veto.reported then
+                veto.reported = true
+                Addon.DEBUG:Info("Pointer veto of " .. tostring(owner) .. " failed (ignored from now on): " .. tostring(hide))
+            end
+        elseif hide then
+            return true
+        end
+    end
+    return false
+end
+
 local GetCorpseMapPosition = C_DeathInfo and C_DeathInfo.GetCorpseMapPosition
 local GetMapInfo = C_Map.GetMapInfo
 local GetTime = GetTime
@@ -395,6 +415,9 @@ function setSupertrackerPointers()
     local vignetteGUID = GetSuperTrackedVignette()
     local supertrackingType = gameSuperTrackingType()
     local isTrackingUserWaypoint = (supertrackingType == Enum.SuperTrackingType.UserWaypoint)
+    -- another addon hides the map pin pointer (e.g. a pin it set itself): shown as if not tracked
+    local mapPinVetoed = isTrackingUserWaypoint and next(pointerVetoes) ~= nil and pointerVetoed("mapPin")
+    local mapPinShown = isTrackingUserWaypoint and not mapPinVetoed
     local trackingTypes = {[Enum.SuperTrackingType.MapPin] = true, [Enum.SuperTrackingType.Vignette] = true}
     local isTrackingPOI = trackingTypes[supertrackingType]
     local trackedQuest = GetSuperTrackedQuestID()
@@ -412,7 +435,10 @@ function setSupertrackerPointers()
     -- A TomTom waypoint at the game's target (addons often set both) is shown once, as the game's
     -- pointer, if that one is enabled. Checked on every update, so the TomTom pointer is back as
     -- soon as the game tracks something else.
-    local target = activeID and supertrackTargets[activeID]
+    -- (a vetoed map pin is not shown: nothing is hidden or read out in its favour)
+    local shownID = activeID
+    if mapPinVetoed and activeID == mapPin then shownID = nil end
+    local target = shownID and supertrackTargets[shownID]
     shownGameTarget = target and target.x and target.y and target.frame and target.instance == playerInstance
         and Options.Pointers[target.frame.pointerType].enabled and target or nil
 
@@ -473,7 +499,7 @@ function setSupertrackerPointers()
             questHide = true
             ClearAllSuperTracked()
         end
-		if not questHide and ((not Options.HideFar or (quest.instance == playerInstance)) and ((questID == trackedQuest) or (questID == mapPin and isTrackingUserWaypoint) or (questID == selectedPin and isTrackingPOI) or ((questID == tomTom or questID == corpse or questID == shortestPath or questID == polestar) and quest.track))) then
+		if not questHide and ((not Options.HideFar or (quest.instance == playerInstance)) and ((questID == trackedQuest) or (questID == mapPin and mapPinShown) or (questID == selectedPin and isTrackingPOI) or ((questID == tomTom or questID == corpse or questID == shortestPath or questID == polestar) and quest.track))) then
             if quest.frame then setHere(quest, updateHere(quest, hereState(questID, quest))) end
             -- right at the target the direction to it swings around: keep the one from the arrival
             -- (not while leaving: then the pointer shows the way back again)
