@@ -1,4 +1,4 @@
-# v2.5.0a (unreleased)
+# Unreleased
 
 ## New
 
