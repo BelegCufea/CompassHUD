@@ -221,7 +221,7 @@ local function pointerVetoed(stType, id, pinType)
         if not ok then
             if not veto.reported then
                 veto.reported = true
-                Addon.DEBUG:Info("Pointer veto of " .. tostring(owner) .. " failed (ignored from now on): " .. tostring(hide))
+                Addon.DEBUG:Info("Pointer veto of " .. tostring(owner) .. " failed (counts as no veto, not reported again): " .. tostring(hide))
             end
         elseif hide then
             return true

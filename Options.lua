@@ -3070,7 +3070,8 @@ function hideUnusableOptions(group, seen)
     seen[group] = true
     for _, option in pairs(args) do
         local disabled = option.disabled
-        if disabled ~= nil then
+        -- (a method name, AceConfig's handler style, is left as it is: not ours to turn into hidden)
+        if disabled ~= nil and type(disabled) ~= "string" then
             option.disabled = nil
             local hidden = option.hidden
             if type(disabled) ~= "function" then
@@ -3921,10 +3922,13 @@ function Addon:ConstructDefaultsAndOptions()
     self.Options.args.Supertracker = SupertrackerOptions
     buildPresetPreviews()
     self.Options.args.TrackingIntegrations = TrackingOption
+    -- (before the profiles page: AceDBOptions gives every addon the same args table, whose
+    -- disabled = "HasNoProfiles" would turn into always hidden, for all of them)
+    hideUnusableOptions(self.Options)
+
     self.Options.args.Profiles = AceDBOptions:GetOptionsTable(self.db)
     self.Options.args.Profiles.order = 900
 
-    hideUnusableOptions(self.Options)
     AceConfig:RegisterOptionsTable(Const.METADATA.NAME, self.Options)
     local _, categoryID = AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, nil, nil, "Tabs")
     Addon.categoryID = categoryID

@@ -125,12 +125,12 @@ function isTexturePath(atlasID)
     return type(atlasID) == "string" and atlasID:find("\\", 1, true) ~= nil
 end
 
+local function near(a, b) return math.abs(a - b) < 0.01 end
+
 -- Whether a marker's texture is one of the game's square, button-like icons (items, spells,
 -- rewards): a file of Interface\Icons, or a file number (how the game hands out those icons).
 -- Atlases and other files (an addon's own pins) have a shape of their own. "Round icons" shows
 -- the square ones round with a ring, like world quest rewards.
-local function near(a, b) return math.abs(a - b) < 0.01 end
-
 -- texCoords ({ left, right, top, bottom }): an icon is used whole or trimmed evenly on every side
 -- (e.g. 0.1-0.9 to lose its border); other coordinates are a piece of a texture sheet, e.g. an
 -- atlas handed over as its file number and coordinates (HandyNotes_WarWithin), not an icon.
