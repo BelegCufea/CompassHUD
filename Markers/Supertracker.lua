@@ -6,7 +6,7 @@ local ADDON_NAME, Addon = ...
 setfenv(1, Addon.env)
 
 local pairs, next, type, tostring, pcall = pairs, next, type, tostring, pcall
-local math, string, table = math, string, table
+local math, table = math, table
 
 local HBD               = LibStub("HereBeDragons-2.0")
 local GetTitleForQuestID = C_QuestLog.GetTitleForQuestID
@@ -718,17 +718,7 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     end
 
     local lx, ly, instance = HBD:GetWorldCoordinatesFromZone(x, y, HBDuiMapID)
-    -- Debug: a quest pointer that moves, and why (to find what makes it creep)
     local old = supertrackTargets[questID]
-    if questID > 0 and Addon.db.profile.Debug and old.x and lx and old.instance == instance then
-        local moved = HBD:GetWorldDistance(instance, old.x, old.y, lx, ly)
-        if moved and moved > 0.5 then
-            Addon.DEBUG:Info(string.format("Quest pointer moved %.1f yd: quest %d, event %s, quest map %s, player map %s, map transition %s, in area %s",
-                moved, questID, tostring(pointerMoveEvent), tostring(uiMapID), tostring(playerUiMapId),
-                HBDuiMapID ~= uiMapID and "yes" or "no",
-                tostring(IsInsideQuestBlob and IsInsideQuestBlob(questID))))
-        end
-    end
     -- A target that moved to another place (a new map pin, a quest step elsewhere): "there" ends at
     -- once instead of after the leave delay, so "Arrived" does not stay up for the new place.
     if old.here and old.x and not (lx and old.instance == instance

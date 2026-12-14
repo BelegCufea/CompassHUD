@@ -251,8 +251,6 @@ end
 
 -- The quest place the pointer shows (as the game gave it, before setSupertrackTarget converts it).
 questPlace = {}
--- The event that is moving the quest pointer, for setSupertrackTarget's Debug output
-pointerMoveEvent = nil
 
 function resolveSuperTrackedTarget(event)
     -- (the TomTom pointer follows TomTom's arrow on every update: setSupertrackerPointers)
@@ -271,21 +269,10 @@ function resolveSuperTrackedTarget(event)
             local target = supertrackTargets[questID]
             local inside = questPlace.questID == questID and questPlace.completed == completed
                 and target and target.frame and IsInsideQuestBlob and IsInsideQuestBlob(questID)
-            if inside then
-                if not questPlace.kept then
-                    questPlace.kept = true
-                    Addon.DEBUG:Info("Quest area: pointer kept in place", questID)
-                end
-            else
-                if questPlace.kept then
-                    questPlace.kept = false
-                    Addon.DEBUG:Info("Quest area: pointer follows the game again", questID)
-                end
-                pointerMoveEvent = event
+            if not inside then
                 questPlace.questID, questPlace.uiMapID, questPlace.x, questPlace.y = questID, uiMapID, x, y
                 questPlace.completed = completed
                 setSupertrackTarget(questID, x, y, uiMapID, 0, nil, completed)
-                pointerMoveEvent = nil
             end
         end
     else

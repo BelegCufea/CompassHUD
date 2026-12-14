@@ -262,7 +262,6 @@ local providers = {
                 rebuildHooked = true
                 lib.RegisterRebuildCallback(function()
                     routeGeneration = routeGeneration + 1
-                    Addon.DEBUG:Info("Route: FarstriderLib rebuilt its network, planning again")
                     for pointer, route in pairs(routes) do
                         if not route.ride then replanRoute(pointer) end
                     end
@@ -287,7 +286,6 @@ local providers = {
                 local route = routes[name]
                 route.journeyLeg, route.journeyUnderWay = firstLeg, underWay
                 route.journeySignature = stepsSignature(steps)
-                Addon.DEBUG:Info("Route (" .. name .. "): Shortest Path's journey,", tostring(steps and #steps), "steps")
                 done(steps)
                 return "journey"
             end
@@ -300,12 +298,8 @@ local providers = {
             local goal = { map = uiMapID, x = x, y = y }
             local function planOwn()
                 route.waitingForJourney = nil
-                local asked = GetTime()
                 local ok, cancel, reason = pcall(_G.ShortestPathForever.API.PlanRoute, ADDON_NAME .. "-" .. name, "player", goal,
-                    function(planned, why)
-                        Addon.DEBUG:Info(string.format("Route (%s): Shortest Path answered after %.1f s: %s legs, %s", name,
-                            GetTime() - asked, tostring(type(planned) == "table" and type(planned.legs) == "table" and #planned.legs),
-                            tostring(why)))
+                    function(planned)
                         done(shortestPathSteps(planned, goal))
                     end)
                 if ok and cancel then return end
@@ -321,7 +315,6 @@ local providers = {
                 if matchingJourney(uiMapID, x, y, title) then
                     replanRoute(name) -- started meanwhile: follow it
                 elseif journeyPlanning() then
-                    Addon.DEBUG:Info("Route (" .. name .. "): Shortest Path is planning its journey, waiting for it")
                     route.waitingForJourney = true
                     -- watchJourney hears when it's ready; this also checks every few seconds, in
                     -- case a notice is missed: wait as long as Shortest Path is planning, then
@@ -399,10 +392,7 @@ function watchJourney()
                 else
                     changed = journey ~= nil
                 end
-                if changed then
-                    Addon.DEBUG:Info("Route (" .. pointer .. "): Shortest Path's journey changed, reading it again")
-                    replanRoute(pointer)
-                end
+                if changed then replanRoute(pointer) end
             end
         end
     end)
@@ -433,21 +423,10 @@ function routeStep(name, uiMapID, x, y, playerUiMapId, title)
         -- an answer that comes later looks the target up again; one for an older request is dropped
         local returned = false
         route.planningSince = GetTime()
-        Addon.DEBUG:Info("Route (" .. name .. "): planning", key)
         local retry = provider.plan(name, uiMapID, x, y, function(steps)
-            if routes[name] ~= route or route.key ~= key then
-                Addon.DEBUG:Info("Route (" .. name .. "): answer for an older request dropped", key)
-                return
-            end
+            if routes[name] ~= route or route.key ~= key then return end
             route.planningSince = nil
             route.steps = steps
-            if Addon.db.profile.Debug and steps then
-                for i, step in ipairs(steps) do
-                    local place = step.start
-                    Addon.DEBUG:Info(string.format("Route (%s) step %d: %s (map %s %.3f %.3f)", name, i, tostring(step.text),
-                        tostring(place and place.map), place and place.x or 0, place and place.y or 0))
-                end
-            end
             if returned then refreshTarget(name) end
         end, title)
         returned = true
@@ -534,7 +513,6 @@ local function startRide(name, onTaxi, playerInstance)
         endX = onRoute and ex or nil, endY = ey, endInstance = endInstance,
     }
     route.nearStart = nil
-    Addon.DEBUG:Info("Route (" .. name .. "): on the way", onTaxi and "(flight)" or "(left the start)", tostring(step.text))
     refreshTarget(name)
 end
 
@@ -568,7 +546,6 @@ local function checkRoute(name, now, px, py, playerInstance, onTaxi)
             arrived = distance ~= nil and distance <= RIDE_END_YARDS
         end
         if arrived then
-            Addon.DEBUG:Info("Route (" .. name .. "): arrived, planning again")
             route.ride = nil
             replanRoute(name)
         end
@@ -603,7 +580,6 @@ local function checkRoute(name, now, px, py, playerInstance, onTaxi)
     -- at the end of a step without a ride; once per step: planning from here may give it again
     if toEnd and toEnd <= ROUTE_STEP_DONE_YARDS and route.doneStep ~= step.id then
         route.doneStep = step.id
-        Addon.DEBUG:Info("Route (" .. name .. "): step done, planning again", tostring(step.text))
         replanRoute(name)
     end
 end
