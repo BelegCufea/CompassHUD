@@ -5,11 +5,16 @@
 - **WaypointUI** (`Tracking → WaypointUI`): WaypointUI's icon for your tracked target shows the pointer's texture, for pointer types with `Re-texture SuperTracker` on.
 - *For addon authors: another addon can hide the pointer of the game's tracked target (quest, waypoint, map pin, vignette) while it is one the addon set (`CompassHUD.SetPointerVeto`, `CompassHUD.RefreshPointers`), and ask whether a pointer is turned on (`CompassHUD.IsPointerEnabled`), see [docs/API.md](https://github.com/BelegCufea/CompassHUD/blob/master/docs/API.md).*
 
+## Changed
+
+- **Shared settings** (`Tracking → Shared settings`): what all icon sections share is now in one place. The `Markers` and `Texts` tabs hold the settings that `Use minimap icons settings` used to borrow from the minimap icons (the option is now called `Use shared marker settings`); minimap icons use them by default too, and can now have settings of their own (`Minimap icons → Use shared marker settings` off). The `Supertrack keybind` tab holds the keybind and its waypoint textures (before in `Minimap icons → Supertracking`) and lists every icon section the keybind tracks. Your current settings stay as they are.
+- **No more greyed-out options**: a setting, box or tab that can't be used right now is hidden instead, and shows up as soon as it applies. For example, a section's own marker settings and `Texts` tab appear only while `Use shared marker settings` is off, and font settings only while `Use custom font` is on.
+
 ## Fixed
 
 - **Shared looks include the newer settings** (`Looks → Your own look → Export`): Polestar's arrow and text background, Shortest Path's pin, the "you're there" effect, the in-area distance sign, the party/raid markers in other zones and Polestar's leg end ring and size are now part of a look. Looks exported before still import.
 - **Polestar pointer while Polestar is hidden** (`Tracking → Polestar`): when you hide Polestar (its minimap button, the addon compartment, `/polestar hide`), the pointer hides too, also with Polestar's "Keep the arrow when hidden", and Polestar can stop working out the way meanwhile.
-- **Glow and shadow with "Fade toward the edges"** (`Glow`, `Appearance → Shadow`): they now fade smoothly toward the compass's ends, without visible steps (suggested by [senrik](https://github.com/BelegCufea/CompassHUD/issues/30)).
+- **Glow and shadow with "Fade toward the edges"** (`Glow`, `Appearance → Shadow`): they now fade smoothly toward the compass's ends, without visible steps (reported by [senrik](https://github.com/BelegCufea/CompassHUD/issues/30)).
 
 # v2.5.0 (11.12.2026)
 

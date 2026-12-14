@@ -814,7 +814,7 @@ Addon.Options = {
                             order = 20,
                             name = "Custom compass",
                             inline = true,
-                            disabled = function() return not Addon.db.profile.UseCustomCompass end,
+                            hidden = function() return not Addon.db.profile.UseCustomCompass end,
                             args = {
                                 MainCardinal = {
                                     type = "group",
@@ -1271,6 +1271,15 @@ Addon.Options = {
                             fontSize = "medium",
                             width = "full",
                         },
+                        -- (the settings below are hidden then: hideUnusableOptions)
+                        SpeechUnavailable = {
+                            type = "description",
+                            order = 9,
+                            name = "|cnPURE_RED_COLOR:Text to speech isn't available in this game version.|r",
+                            fontSize = "medium",
+                            width = "full",
+                            hidden = function() return speechAvailable() end,
+                        },
                         SpeechEnabled = {
                             type = "toggle",
                             order = 10,
@@ -1283,7 +1292,7 @@ Addon.Options = {
                             order = 20,
                             name = "What to read out",
                             inline = true,
-                            disabled = function() return not Options.SpeechEnabled end,
+                            hidden = function() return not Options.SpeechEnabled end,
                             args = speechSourceArgs,
                         },
                         SpeechDistance = {
@@ -1377,6 +1386,14 @@ Addon.Options = {
                             fontSize = "medium",
                             width = "full",
                         },
+                        GlowUnavailable = {
+                            type = "description",
+                            order = 9,
+                            name = "|cnPURE_RED_COLOR:The glow isn't available in this game version: it can't tell when you are inside a quest's area.|r",
+                            fontSize = "medium",
+                            width = "full",
+                            hidden = function() return glowAvailable() end,
+                        },
                         GlowEnabled = {
                             type = "toggle",
                             order = 10,
@@ -1424,7 +1441,7 @@ Addon.Options = {
                             order = 30,
                             name = "Supertracked quest",
                             inline = true,
-                            disabled = function() return not Options.GlowEnabled end,
+                            hidden = function() return not Options.GlowEnabled end,
                             args = {
                                 GlowSuperColor = {
                                     type = "color",
@@ -1479,7 +1496,7 @@ Addon.Options = {
                             order = 40,
                             name = "Other watched quests",
                             inline = true,
-                            disabled = function() return not Options.GlowEnabled end,
+                            hidden = function() return not Options.GlowEnabled end,
                             args = {
                                 GlowWatched = {
                                     type = "toggle",
@@ -1933,229 +1950,80 @@ local poiTrackFilterArgs = {
     },
 }
 
--- Texts tab of the minimap icons: the faced-icon settings, then the three texts
-local poiTrackTextArgs = {
-    POITrackTextsDegrees = {
-        type = "range",
-        order = 10,
-        name = "Texts visibility angle",
-        desc = "Texts will be shown only if the angle to the icon is less than this value.\nOnly the closest icon to heading will show texts.\nIf set to 0, then all selected texts are shown for every visible icon.",
-        min = 0,
-        max = 360,
-        softMin = 0,
-        softMax = 30,
-        step = 0.5,
-    },
-    POITrackOpacitySelected = {
-        type = "range",
-        order = 20,
-        name = "Opacity of visible texts",
-        desc = "Set the opacity of the text labels for icon near the heading.\nThis option is only enabled when 'Texts visibility angle' is greater than 0.",
-        min = 0,
-        max = 1,
-        softMin = 0.1,
-        softMax = 1,
-        step = 0.01,
-        isPercent = true,
-        disabled = function() return Options.POITrackTextsDegrees == 0 end,
+-- Tracking -> Shared settings -> Supertrack keybind: the keybind tracks the faced minimap icon, or
+-- a marker of a source with "Use supertracker keybinding". Each marker source adds its row to
+-- supertrackSourceArgs when it registers (API.lua); it is the same setting as on its own page.
+supertrackSourceArgs = {
+    SupertrackSourcesDesc = {
+        type = "description",
+        order = 1,
+        name = "Of everything selected here, the marker closest to the direction you are facing is tracked. Markers only count while they are turned on on their own page. Minimap icons always count while they are shown.",
+        width = "full",
     },
 }
-markerTextOptions(poiTrackTextArgs, "POITrackDistance", "POITrackShowDistance", "Distance text", 100)
-markerTextOptions(poiTrackTextArgs, "POITrackTta", "POITrackShowTTA", "Time to arrive", 200)
-markerTextOptions(poiTrackTextArgs, "POITrackTitle", "POITrackShowTitle", "Icon name", 300)
 
-POITrackOptions = {
+SupertrackKeybindOptions = {
     type = "group",
-    order = 10,
-    name = "Minimap icons",
-    childGroups = "tab",
+    order = 30,
+    name = "Supertrack keybind",
     args = {
-        Settings = {
-            type = "group",
-            order = 10,
-            name = "General",
-            args = {
-                ModuleDescription = {
-                    type = "description",
-                    order = 0,
-                    name = "|cnACCOUNT_WIDE_FONT_COLOR:This module will display location, name, distance and TTA of some minimap icons in current zone.|r",
-                    fontSize = "medium",
-                },
-                POITrackAlert = {
-                    type = "description",
-                    name = "|cnPURE_RED_COLOR:Be aware that this option will eat your FPS!|r",
-                    fontSize = "medium",
-                    image = "Interface/EncounterJournal/UI-EJ-WarningTextIcon",
-                    order = 1,
-                },
-                POITrackEnabled = {
-                    type = "toggle",
-                    name = "Enabled",
-                    width = "full",
-                    order = 10,
-                },
-                POITrackRadius = {
-                    type = "range",
-                    order = 20,
-                    name = "Scanning radius",
-                    desc = "Radius around the player in which icons will be added to the HUD.\nIf set to 0, then all icons in current zone will be added.",
-                    min = 0,
-                    max = 10000,
-                    softMin = 0,
-                    softMax = 5000,
-                    step = 1,
-                    bigStep = 10,
-                },
-                POITrackInterval = {
-                    type = "range",
-                    order = 30,
-                    name = "Update throttle",
-                    desc = "Interval between adding/removing icons on the HUD based on their distance, relative to the 'Update Frequency' set on the 'General' tab.\nIf set to 30 (default) and 'Update Frequency' is set to 60 (default), then visibility check will be run 60/30 = 2 times per second.",
-                    min = 1,
-                    max = 100,
-                    softMin = 1,
-                    softMax = 60,
-                    step = 1,
-                },
-                HeaderPOITrackNode = {
-                    type = "header",
-                    order = 50,
-                    name = "Icon"
-                },
-                POITrackOffset = {
-                    type = "range",
-                    order = 60,
-                    name = "Vertical adjustment",
-                    min = -64,
-                    max = 64,
-                    step = 0.5,
-                },
-                POITrackScale = {
-                    type = "range",
-                    order = 70,
-                    name = "Scale",
-                    min = 0,
-                    max = 3,
-                    step = 0.01,
-                    isPercent = true,
-                },
-                HeaderPOITrackOpacity = {
-                    type = "header",
-                    order = 100,
-                    name = "Opacity"
-                },
-                POITrackOpacityDescription = {
-                    type = "description",
-                    order = 110,
-                    name = "Adjust the opacity range for POI icons on the HUD.\nIcons farther from the player will appear more transparent, down to the specified minimum opacity.",
-                    fontSize = "medium",
-                },
-                POITrackOpacityMin = {
-                    type = "range",
-                    order = 120,
-                    name = "Minimum opacity",
-                    min = 0,
-                    max = 1,
-                    softMin = 0.1,
-                    softMax = 1,
-                    step = 0.01,
-                    isPercent = true,
-                },
-                POITrackOpacityMax = {
-                    type = "range",
-                    order = 130,
-                    name = "Maximum opacity",
-                    min = 0,
-                    max = 1,
-                    softMin = 0.1,
-                    softMax = 1,
-                    step = 0.01,
-                    isPercent = true,
-                },
-            },
+        POITrackWaypointNote = {
+            type = "description",
+            order = 9,
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:The keybind tracks the minimap icon or marker you are facing, as if you had clicked it on the world map. When the game can't track it itself, a map waypoint is set there instead. Pressed again, it stops tracking it.|r\n\n",
+            fontSize = "medium",
         },
-        Filter = {
+        POITrackKeyBinding = {
+            order = 10,
+            type = "keybinding",
+            name = "Keybind (" .. BINDING_NAME_COMPASSHUD_SUPERTRACK .. ")",
+            desc = "Toggles the minimap icon or marker you are facing as a waypoint.",
+            width = "full",
+            get = function()
+                return GetBindingKey("COMPASSHUD_SUPERTRACK")
+            end,
+            set = function(_, key)
+                -- bindings can't be changed in combat
+                if InCombatLockdown() then return end
+                local oldKey1, oldKey2 = GetBindingKey("COMPASSHUD_SUPERTRACK")
+                if oldKey1 then SetBinding(oldKey1) end
+                if oldKey2 then SetBinding(oldKey2) end
+                if key and key ~= "" then
+                    SetBinding(key, "COMPASSHUD_SUPERTRACK")
+                end
+                -- without this the change is lost at logout
+                SaveBindings(GetCurrentBindingSet())
+            end,
+        },
+        SupertrackSources = {
             type = "group",
             order = 20,
-            name = "Filter",
-            -- one sub-tab per kind of icon, so each fits without scrolling
-            childGroups = "tab",
-            -- only the minimap icons use it (Texts and Supertracking also serve the other sections)
-            disabled = function() return not Options.POITrackEnabled end,
-            args = poiTrackFilterArgs,
+            name = "What the keybind tracks",
+            inline = true,
+            args = supertrackSourceArgs,
         },
-        Texts = {
-            type = "group",
-            order = 30,
-            name = "Texts",
-            args = poiTrackTextArgs,
+        HeaderPOITrackTexture = {
+            type = "header",
+            order = 108,
+            name = "Map waypoint texture"
         },
-        Supertracking = {
-            type = "group",
-            order = 40,
-            name = "Supertracking",
-            args = {
-                POITrackWaypointNote = {
-                    type = "description",
-                    order = 9,
-                    name = "|cnACCOUNT_WIDE_FONT_COLOR:This feature attempts to set world supertracking for currently facing minimap icon as if you had clicked the POI on the World Map.\nIf no valid POI is found, a user waypoint will be set instead.|r\n\n",
-                    fontSize = "medium",
-                },
-                POITrackKeyBinding = {
-                    order = 10,
-                    type = "keybinding",
-                    name = "Keybind (" .. BINDING_NAME_COMPASSHUD_SUPERTRACK .. ")",
-                    desc = "Toggles the minimap icon you are facing as a waypoint.",
-                    width = "full",
-                    get = function()
-                        return GetBindingKey("COMPASSHUD_SUPERTRACK")
-                    end,
-                    set = function(_, key)
-                        -- bindings can't be changed in combat
-                        if InCombatLockdown() then return end
-                        local oldKey1, oldKey2 = GetBindingKey("COMPASSHUD_SUPERTRACK")
-                        if oldKey1 then SetBinding(oldKey1) end
-                        if oldKey2 then SetBinding(oldKey2) end
-                        if key and key ~= "" then
-                            SetBinding(key, "COMPASSHUD_SUPERTRACK")
-                        end
-                        -- without this the change is lost at logout
-                        SaveBindings(GetCurrentBindingSet())
-                    end,
-                },
-                HidePOIAtTarget = {
-                    type = "toggle",
-                    name = "Hide icon at the tracked target",
-                    desc = "If an icon is at the same place (within 10 yards) as the quest, map pin or POI the game is tracking, show only the supertracker pointer. The icon comes back as soon as the game tracks something else. The keybind can still toggle its tracking.",
-                    width = "full",
-                    order = 20,
-                    disabled = function() return not Options.POITrackEnabled end,
-                },
-                HeaderPOITrackTexture = {
-                    type = "header",
-                    order = 108,
-                    name = "User Waypoint Texture"
-                },
-                POITrackTextureNote = {
-                    type = "description",
-                    order = 109,
-                    name = "|cnACCOUNT_WIDE_FONT_COLOR:Only applies if a user waypoint is used.\nOtherwise, the settings in Supertracker for the relevant pointer category are applied.|r\n\n",
-                    fontSize = "medium",
-                },
-                POITrackWorldmapTexture = {
-                    type = "toggle",
-                    order = 110,
-                    name = "Icon texture",
-                    desc = "If enabled, the user waypoint will use the minimap icon’s texture instead of the default diamond icon.",
-                },
-                POITrackSTRetexture = {
-                    type = "toggle",
-                    order = 120,
-                    name = "Retexture Waypoint",
-                    desc = "If enabled, the user waypoint will use the same texture as the minimap icon.",
-                },
-
-            },
+        POITrackTextureNote = {
+            type = "description",
+            order = 109,
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:Only for a map waypoint set by the keybind.\nOtherwise, the settings in Supertracker for the relevant pointer category are applied.|r\n\n",
+            fontSize = "medium",
+        },
+        POITrackWorldmapTexture = {
+            type = "toggle",
+            order = 110,
+            name = "Icon texture",
+            desc = "The supertracker pointer of the waypoint uses the icon's or marker's texture instead of the default diamond.",
+        },
+        POITrackSTRetexture = {
+            type = "toggle",
+            order = 120,
+            name = "Retexture Waypoint",
+            desc = "The game's waypoint diamond in the world is re-textured like the pointer (with the icon's or marker's texture while Icon texture is on).",
         },
     },
 }
@@ -2839,54 +2707,23 @@ GroupOptions = {
     },
 }
 
--- Settings of an integration marker module (Markers/Common.lua): the same layout for each, with
--- option names <prefix><setting> mirroring the minimap icons' POITrack<setting>.
---   prefix  option name prefix ("Questie", "GatherMate")
---   info    { name, order, description, hidden, enabledDesc, what (e.g. "icon"), titleHeader,
---             extraArgs (more options on the General tab) }
-function markerModuleOptions(prefix, info)
-    -- greyed out while the module uses the minimap icons' settings
-    local function usesMinimapSettings() return Options[prefix .. "UseMinimapSettings"] end
-    local what = info.what
+-- The settings every marker source has (markerSourceDefaults, Defaults.lua), laid out for a page:
+-- the General tab's scanning, hide at target, icon and opacity options, and the Texts tab.
+--   prefix       setting name prefix ("POITrack" = the shared marker settings, "Questie", ...)
+--   what         what one marker is called ("marker", "icon", "node", ...)
+--   hidden       function: hides the General tab's ones (while a source uses the shared settings;
+--                the page hides its Texts tab then too), or nil
+--   hideKey      name of its "Hide at the tracked target" setting (default <prefix>HideAtTarget)
+--   titleHeader  header of the name text's options
+local function markerSettingsArgs(prefix, what, hidden, hideKey, titleHeader)
     local general = {
-        ModuleDescription = {
-            type = "description",
-            order = 0,
-            name = "|cnACCOUNT_WIDE_FONT_COLOR:" .. info.description .. "|r\n",
-            fontSize = "medium",
-        },
-        [prefix .. "Enabled"] = { type = "toggle", order = 10, name = "Enabled", desc = info.enabledDesc, width = 1.2 },
-        [prefix .. "UseMinimapSettings"] = {
-            type = "toggle",
-            order = 11,
-            name = "Use minimap icons settings",
-            desc = "Use the settings of Tracking -> Minimap icons (radius, throttle, position, scale, opacity, texts) instead of the ones below and on the Texts tab.",
-            width = 1.2,
-        },
-        [prefix .. "Supertrack"] = {
-            type = "toggle",
-            order = 12,
-            name = "Use supertracker keybinding",
-            desc = "The supertrack keybinding of the minimap icons (Minimap icons -> Supertracking) also tracks the " .. what .. " you face, with its name and icon (a quest in your quest log is tracked as the quest).",
-            width = 1.2,
-        },
-        -- the same setting as on the Speech tab
-        ["Speech" .. prefix] = {
-            type = "toggle",
-            order = 13,
-            name = "Use text to speech",
-            desc = "Read out the " .. what .. " you face (the same setting as on the Speech tab). Text to speech itself is turned on on the Speech tab.",
-            width = 1.2,
-            disabled = function() return not Options.SpeechEnabled end,
-        },
         [prefix .. "Radius"] = {
             type = "range",
             order = 20,
             name = "Scanning radius",
             desc = "Only " .. what .. "s within this distance are shown. 0 = the whole zone.",
-            disabled = usesMinimapSettings,
             min = 0,
-            max = 5000,
+            max = 10000,
             softMax = 2000,
             step = 1,
             bigStep = 10,
@@ -2896,27 +2733,25 @@ function markerModuleOptions(prefix, info)
             order = 30,
             name = "Update throttle",
             desc = "Interval between scans for " .. what .. "s, relative to the 'Update Frequency' set on the 'General' tab.\nAt 30 with an 'Update Frequency' of 60 (defaults), they are scanned twice per second.",
-            disabled = usesMinimapSettings,
             min = 1,
             max = 300,
             softMax = 120,
             step = 1,
         },
-        [prefix .. "HideAtTarget"] = {
+        [hideKey or (prefix .. "HideAtTarget")] = {
             type = "toggle",
             order = 40,
             name = "Hide " .. what .. " at the tracked target",
-            desc = "While the game tracks a target at the place of a " .. what .. ", only its supertracker pointer is shown.",
+            desc = "While the game tracks a target at the place of a " .. what .. " (within 10 yards), only its supertracker pointer is shown. The " .. what .. " comes back as soon as the game tracks something else. The supertrack keybind can still toggle its tracking.",
             width = "full",
-            disabled = usesMinimapSettings,
         },
         ["Header" .. prefix .. "Node"] = { type = "header", order = 50, name = "Icon" },
         [prefix .. "Offset"] = {
-            type = "range", order = 60, name = "Vertical adjustment", disabled = usesMinimapSettings,
+            type = "range", order = 60, name = "Vertical adjustment",
             min = -64, max = 64, step = 0.5,
         },
         [prefix .. "Scale"] = {
-            type = "range", order = 70, name = "Scale", disabled = usesMinimapSettings,
+            type = "range", order = 70, name = "Scale",
             min = 0, max = 3, step = 0.01, isPercent = true,
         },
         ["Header" .. prefix .. "Opacity"] = { type = "header", order = 100, name = "Opacity" },
@@ -2927,21 +2762,22 @@ function markerModuleOptions(prefix, info)
             fontSize = "medium",
         },
         [prefix .. "OpacityMin"] = {
-            type = "range", order = 120, name = "Minimum opacity", disabled = usesMinimapSettings,
+            type = "range", order = 120, name = "Minimum opacity",
             min = 0, max = 1, step = 0.01, isPercent = true,
         },
         [prefix .. "OpacityMax"] = {
-            type = "range", order = 130, name = "Maximum opacity", disabled = usesMinimapSettings,
+            type = "range", order = 130, name = "Maximum opacity",
             min = 0, max = 1, step = 0.01, isPercent = true,
         },
         [prefix .. "OpacityMinRadius"] = {
             type = "range", order = 140, name = "Full opacity within",
             desc = what:gsub("^%l", string.upper) .. "s closer than this keep the maximum opacity.",
-            disabled = usesMinimapSettings, min = 0, max = 2000, softMax = 500, step = 1,
+            min = 0, max = 2000, softMax = 500, step = 1,
         },
     }
-    for key, option in pairs(info.extraArgs or {}) do
-        general[key] = option
+    -- (all of them, headers and description too, so none is left on its own)
+    for _, option in pairs(general) do
+        option.hidden = hidden
     end
 
     local texts = {
@@ -2951,7 +2787,8 @@ function markerModuleOptions(prefix, info)
             name = "Texts visibility angle",
             desc = "Texts are shown only on the " .. what .. " you face within this angle. 0 = texts on every " .. what .. ".",
             min = 0,
-            max = 30,
+            max = 360,
+            softMax = 30,
             step = 0.5,
         },
         [prefix .. "OpacitySelected"] = {
@@ -2968,7 +2805,61 @@ function markerModuleOptions(prefix, info)
     }
     markerTextOptions(texts, prefix .. "Distance", prefix .. "ShowDistance", "Distance text", 100)
     markerTextOptions(texts, prefix .. "Tta", prefix .. "ShowTTA", "Time to arrive", 200)
-    markerTextOptions(texts, prefix .. "Title", prefix .. "ShowTitle", info.titleHeader, 300)
+    markerTextOptions(texts, prefix .. "Title", prefix .. "ShowTitle", titleHeader, 300)
+    return general, texts
+end
+
+local USE_SHARED_NAME = "Use shared marker settings"
+local USE_SHARED_DESC = "Use the settings of Tracking -> Shared settings (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of its own. Turn it off to set them here: they show up below and on a Texts tab."
+
+-- Settings of an integration marker module (Markers/Common.lua): the same layout for each, with
+-- option names <prefix><setting> mirroring the shared marker settings' POITrack<setting>.
+--   prefix  option name prefix ("Questie", "GatherMate")
+--   info    { name, order, description, hidden, enabledDesc, what (e.g. "icon"), titleHeader,
+--             extraArgs (more options on the General tab) }
+function markerModuleOptions(prefix, info)
+    -- hidden while the module uses the shared marker settings
+    local function usesMinimapSettings() return Options[prefix .. "UseMinimapSettings"] end
+    local what = info.what
+    local general, texts = markerSettingsArgs(prefix, what, usesMinimapSettings, nil, info.titleHeader)
+    local head = {
+        ModuleDescription = {
+            type = "description",
+            order = 0,
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:" .. info.description .. "|r\n",
+            fontSize = "medium",
+        },
+        [prefix .. "Enabled"] = { type = "toggle", order = 10, name = "Enabled", desc = info.enabledDesc, width = 1.2 },
+        [prefix .. "UseMinimapSettings"] = {
+            type = "toggle",
+            order = 11,
+            name = USE_SHARED_NAME,
+            desc = USE_SHARED_DESC,
+            width = 1.2,
+        },
+        [prefix .. "Supertrack"] = {
+            type = "toggle",
+            order = 12,
+            name = "Use supertracker keybinding",
+            desc = "The supertrack keybind (Tracking -> Shared settings -> Supertrack keybind) also tracks the " .. what .. " you face, with its name and icon (a quest in your quest log is tracked as the quest).",
+            width = 1.2,
+        },
+        -- the same setting as on the Speech tab
+        ["Speech" .. prefix] = {
+            type = "toggle",
+            order = 13,
+            name = "Use text to speech",
+            desc = "Read out the " .. what .. " you face (the same setting as on the Speech tab). Text to speech itself is turned on on the Speech tab.",
+            width = 1.2,
+            disabled = function() return not Options.SpeechEnabled end,
+        },
+    }
+    for key, option in pairs(head) do
+        general[key] = option
+    end
+    for key, option in pairs(info.extraArgs or {}) do
+        general[key] = option
+    end
 
     return {
         type = "group",
@@ -2978,10 +2869,113 @@ function markerModuleOptions(prefix, info)
         hidden = info.hidden,
         args = {
             Settings = { type = "group", order = 10, name = "General", args = general },
-            Texts = { type = "group", order = 20, name = "Texts", disabled = usesMinimapSettings, args = texts },
+            Texts = { type = "group", order = 20, name = "Texts", hidden = usesMinimapSettings, args = texts },
         },
     }
 end
+
+-- Tracking -> Shared settings: what every marker section shares. Its Markers and Texts tabs are
+-- the settings of every source with "Use shared marker settings" on (the minimap icons by
+-- default); they kept the minimap icons' older names (POITrack<name>, HidePOIAtTarget), so no
+-- profile had to be converted. Its Supertrack keybind tab is SupertrackKeybindOptions.
+local function sharedMarkerOptionsPage()
+    local general, texts = markerSettingsArgs("POITrack", "marker", nil, "HidePOIAtTarget", "Name")
+    general.SharedDescription = {
+        type = "description",
+        order = 0,
+        name = "|cnACCOUNT_WIDE_FONT_COLOR:The settings of every marker section with \"" .. USE_SHARED_NAME .. "\" on: minimap icons (by default), gathering nodes, Questie, TomTom, HandyNotes, Polestar icons, ...|r\n",
+        fontSize = "medium",
+    }
+    return {
+        type = "group",
+        order = 5,
+        name = "Shared settings",
+        childGroups = "tab",
+        args = {
+            Settings = { type = "group", order = 10, name = "Markers", args = general },
+            Texts = { type = "group", order = 20, name = "Texts", args = texts },
+            SupertrackKeybind = SupertrackKeybindOptions,
+        },
+    }
+end
+SharedMarkerOptions = sharedMarkerOptionsPage()
+
+-- The minimap icons' own settings (MinimapIcon<name>) start from the shared ones: turning "Use
+-- shared marker settings" off copies each shared value whose own setting was never changed.
+local function sameSetting(a, b)
+    if type(a) == "table" and type(b) == "table" then
+        return a.r == b.r and a.g == b.g and a.b == b.b and a.a == b.a
+    end
+    return a == b
+end
+
+local function copySharedToMinimapIcons()
+    local profile, defaults = Addon.db.profile, Addon.Defaults.profile
+    local own = poiNodes.settingsPrefix
+    for key, default in pairs(defaults) do
+        if key:sub(1, #own) == own then
+            local name = key:sub(#own + 1)
+            local shared = name == "HideAtTarget" and "HidePOIAtTarget" or ("POITrack" .. name)
+            if defaults[shared] ~= nil and sameSetting(profile[key], default) then
+                local value = profile[shared]
+                profile[key] = type(value) == "table" and CopyTable(value) or value
+            end
+        end
+    end
+end
+
+-- Tracking -> Minimap icons: on/off, shared or own settings, filters and texts
+local function minimapIconsOptionsPage()
+    local own = "MinimapIcon" -- poiNodes.settingsPrefix (Markers/POI.lua, loaded later)
+    local function usesShared() return Options.POITrackUseMinimapSettings end
+    local general, texts = markerSettingsArgs(own, "icon", usesShared, nil, "Icon name")
+    general.ModuleDescription = {
+        type = "description",
+        order = 0,
+        name = "|cnACCOUNT_WIDE_FONT_COLOR:Shows some minimap icons of the current zone with their name, distance and time to arrive.|r",
+        fontSize = "medium",
+    }
+    general.POITrackAlert = {
+        type = "description",
+        name = "|cnPURE_RED_COLOR:Be aware that this option will eat your FPS!|r",
+        fontSize = "medium",
+        image = "Interface/EncounterJournal/UI-EJ-WarningTextIcon",
+        order = 1,
+    }
+    general.POITrackEnabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 }
+    general.POITrackUseMinimapSettings = {
+        type = "toggle",
+        order = 11,
+        name = USE_SHARED_NAME,
+        desc = USE_SHARED_DESC .. "\nTurned off, the icons start from the shared settings.",
+        width = 1.2,
+        set = function(_, value)
+            Addon.db.profile.POITrackUseMinimapSettings = value
+            if not value then copySharedToMinimapIcons() end
+            Addon:UpdateHUDSettings()
+        end,
+    }
+    return {
+        type = "group",
+        order = 10,
+        name = "Minimap icons",
+        childGroups = "tab",
+        args = {
+            Settings = { type = "group", order = 10, name = "General", args = general },
+            Filter = {
+                type = "group",
+                order = 20,
+                name = "Filter",
+                -- one sub-tab per kind of icon, so each fits without scrolling
+                childGroups = "tab",
+                hidden = function() return not Options.POITrackEnabled end,
+                args = poiTrackFilterArgs,
+            },
+            Texts = { type = "group", order = 30, name = "Texts", hidden = usesShared, args = texts },
+        },
+    }
+end
+POITrackOptions = minimapIconsOptionsPage()
 
 function Addon:GetPointerTypes()
     local pointerTypes = {}
@@ -3040,6 +3034,59 @@ function applyTexturePreset(presetName)
             if texture then
                 v.textureAltScale = texture.textureScale or 1
                 v.textureAltRotate = texture.textureRotate and 1 or -1
+            end
+        end
+    end
+end
+
+-- Whether an option is hidden now (its 'hidden' value or function, called with AceConfig's info)
+local function optionHidden(option, info)
+    local hidden = option.hidden
+    if type(hidden) == "function" then return hidden(info) end
+    return hidden
+end
+
+-- Settings that can't be used right now are hidden, not greyed out (the user's wish: no tabs or
+-- controls that can't be clicked). Every option's 'disabled' becomes part of its 'hidden', in the
+-- whole tree, so options written with 'disabled' keep working. A spacer (an empty description
+-- that breaks a row) hides with the option after it, so no empty lines are left. Run on the
+-- finished options and on pages added later (API.lua); a table seen twice is done once.
+function hideUnusableOptions(group, seen)
+    seen = seen or {}
+    local args = group.args
+    if seen[group] or type(args) ~= "table" then return end
+    seen[group] = true
+    for _, option in pairs(args) do
+        local disabled = option.disabled
+        if disabled ~= nil then
+            option.disabled = nil
+            local hidden = option.hidden
+            if type(disabled) ~= "function" then
+                if disabled then option.hidden = true end
+            elseif hidden == nil then
+                option.hidden = disabled
+            else
+                option.hidden = function(info)
+                    return optionHidden({ hidden = hidden }, info) or disabled(info)
+                end
+            end
+        end
+        if option.type == "group" then
+            hideUnusableOptions(option, seen)
+        end
+    end
+    for _, option in pairs(args) do
+        if option.type == "description" and option.name == "" and not option.image
+            and option.hidden == nil and type(option.order) == "number" then
+            local nextOption, nextOrder
+            for _, other in pairs(args) do
+                local order = other.order
+                if type(order) == "number" and order > option.order and (not nextOrder or order < nextOrder) then
+                    nextOption, nextOrder = other, order
+                end
+            end
+            if nextOption then
+                option.hidden = function(info) return optionHidden(nextOption, info) end
             end
         end
     end
@@ -3850,6 +3897,7 @@ function Addon:ConstructDefaultsAndOptions()
     TrackingOption.args.Polestar = polestarOptionsPage(polestarKey, polestarOptions,
         polestarPages.PolestarLegEnd, polestarPages.PolestarIcons)
     TrackingOption.args.WaypointUI = WaypointUIOptions -- (Markers/WaypointUI.lua)
+    TrackingOption.args.SharedMarkers = SharedMarkerOptions -- with the Supertrack keybind tab
     TrackingOption.args.POITrack = POITrackOptions
     TrackingOption.args.Group = GroupOptions
     -- sources registered through the public interface (API.lua) bring their own page
@@ -3864,6 +3912,7 @@ function Addon:ConstructDefaultsAndOptions()
     self.Options.args.Profiles = AceDBOptions:GetOptionsTable(self.db)
     self.Options.args.Profiles.order = 900
 
+    hideUnusableOptions(self.Options)
     AceConfig:RegisterOptionsTable(Const.METADATA.NAME, self.Options)
     local _, categoryID = AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, nil, nil, "Tabs")
     Addon.categoryID = categoryID

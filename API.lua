@@ -91,7 +91,7 @@ for name in pairs(markerSourceDefaults) do SHARED_SETTINGS[name] = true end
 
 -- Defaults of the shared settings a public source starts with, unless its 'defaults' say otherwise.
 local SOURCE_DEFAULTS = {
-    UseMinimapSettings = true, -- the Minimap icons' radius, look and texts
+    UseMinimapSettings = true, -- the shared marker settings' radius, look and texts
     Supertrack         = true,
     HideAtTarget       = true,
 }
@@ -252,7 +252,8 @@ local function sourceOptionArgs(source, handle, options, defaults)
             width = "full",
             values = values,
         }
-        -- greyed out while it returns true (e.g. a setting that only matters when another is on)
+        -- hidden while it returns true (e.g. a setting that only matters when another is on;
+        -- hideUnusableOptions turns 'disabled' into 'hidden')
         local disabled = protect(source, option.disabled)
         if disabled then arg.disabled = function() return disabled(handle) and true or false end end
         if kind == "range" then
@@ -379,11 +380,21 @@ function API.RegisterMarkerSource(def)
         titleHeader = type(def.titleHeader) == "string" and def.titleHeader or "Name",
         extraArgs = extraArgs,
     })
+    -- its "Use supertracker keybinding" also on Tracking -> Shared settings -> Supertrack keybind (Options.lua)
+    supertrackSourceArgs[id .. "Supertrack"] = {
+        type = "toggle",
+        order = 100, -- alphabetically, like the Speech tab
+        name = name,
+        desc = "The markers shown by Tracking -> " .. name .. " (the same setting as on its page).",
+        width = 1,
+        hidden = source.optionsPage.hidden,
+    }
 
     -- registered after CompassHUD set up its settings (another addon): add them now
     if Addon.db then
         Addon.db:RegisterDefaults(Addon.Defaults)
         TrackingOption.args[id] = source.optionsPage
+        hideUnusableOptions(source.optionsPage) -- (Options.lua; the others got it at setup)
         AceConfigRegistry:NotifyChange(Addon.CONST.METADATA.NAME)
     end
     return handle

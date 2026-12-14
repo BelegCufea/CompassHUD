@@ -197,13 +197,13 @@ end
 -- The end of the travel leg: Polestar's target pin (its layer nav.target, where its arrow leads:
 -- the flight master, dock or portal of the leg under way, else the goal). A source of its own, so
 -- it can be on without the other icons; shown at any distance, also while Polestar's own minimap
--- pins are off. It uses the minimap icons' settings unless "Use minimap icons settings" is off.
+-- pins are off. It uses the shared marker settings unless "Use shared marker settings" is off.
 -- It takes over the icon Polestar shows at its place (legEndIcon: that icon's look, which the
 -- icons source then leaves out), larger and on a ring in Polestar's arrow color (the target pin's).
 legSource = CompassHUD.RegisterMarkerSource({
     id = "PolestarLegEnd",
     name = "Polestar leg end",
-    description = "A marker where Polestar's arrow leads: the flight master, dock or portal where the travel leg under way ends, else the guide's goal. It is Polestar's own target pin, shown at any distance. Turn off \"Use minimap icons settings\" to give it a look of its own.",
+    description = "A marker where Polestar's arrow leads: the flight master, dock or portal where the travel leg under way ends, else the guide's goal. It is Polestar's own target pin, shown at any distance. Turn off \"Use shared marker settings\" to give it a look of its own.",
     enabledDesc = "Polestar has no public interface for its map pins, so a Polestar update may turn this off until CompassHUD is updated.",
     what = "leg end",
     isAvailable = polestarIconsLoaded,

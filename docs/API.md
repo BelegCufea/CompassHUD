@@ -149,7 +149,8 @@ The table given to `scan:Add` becomes the marker. Its fields:
 ### The supertrack keybinding
 
 The keybinding `Toggle Supertracking for Minimap icon` (the `Use supertracker keybinding` setting,
-on by default) acts on the marker closest to the facing direction among all sources:
+on by default, also listed on `Tracking → Shared settings → Supertrack keybind`) acts on the marker closest to the
+facing direction among all sources:
 
 1. your `supertrack(marker)`, if it returns true (e.g. CompassHUD's TomTom source sets the crazy
    arrow);
@@ -180,7 +181,7 @@ checkboxes, in list order). Each is stored in CompassHUD's profile as `<id><key>
 | `default` | The default value: true/false for a toggle, a key of `values` for a select, a number for a range. For a multiselect, whether an item is chosen until the player changes it (only the player's changes are stored, so new items start at the default). |
 | `values` | select and multiselect: `{ [key] = label }`, or a function returning it (called whenever the page is drawn). |
 | `min`, `max`, `step`, `isPercent` | range: the slider's ends (default 0 and 1), its step, and `isPercent = true` to show 0.5 as "50%". |
-| `disabled` | function(handle) → boolean: greyed out while it returns true, e.g. a setting that only matters while another is on. Added in CompassHUD 2.5.0. |
+| `disabled` | function(handle) → boolean: hidden while it returns true (greyed out in CompassHUD 2.5), e.g. a setting that only matters while another is on. Added in CompassHUD 2.5.0. |
 | `onChange` | function(handle): called after the player changed it. |
 | `look` | `true` for a setting that changes how the markers look (a size, a color, a ring), not which ones are shown: it becomes part of the looks (shared with `Looks → Export`, set to its default by a ready-made look). Not for a multiselect. Added after CompassHUD 2.5.0 (older versions ignore it). |
 
@@ -205,7 +206,7 @@ default for any of them in `defaults`, and read them with `GetSetting`.
 | Name | Default | |
 |---|---|---|
 | `Enabled` | false | The source is on. |
-| `UseMinimapSettings` | true | Use the `Minimap icons` settings (radius, throttle, position, scale, opacity, texts) instead of the source's own. |
+| `UseMinimapSettings` | true | Use the settings of `Tracking → Shared settings` (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of the source's own. (The name is from when these were the minimap icons' settings.) |
 | `Supertrack` | true | The supertrack keybinding acts on its markers. |
 | `HideAtTarget` | true | A marker at the place of the game's tracked target is not drawn (the target's pointer is). |
 | `Radius` | 1000 | Scanning radius in yards; 0 = the whole zone. |

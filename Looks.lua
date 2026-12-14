@@ -118,16 +118,18 @@ local SOURCE_OTHER_SETTINGS = { UseMinimapSettings = true, Supertrack = true, Hi
 -- 'look'), "other" (its other settings, its speech toggle) or nil (not a source's).
 local function sourceSettingKind(key)
     for _, module in ipairs(markerModules) do
-        local prefix = module.prefix
         if key == markerSpeechOption(module) then return "other" end
-        if prefix and key:sub(1, #prefix) == prefix then
-            local name = key:sub(#prefix + 1)
-            local kind = module.optionKeys and module.optionKeys[name]
-            if kind then return kind end
-            if SOURCE_OTHER_SETTINGS[name] or markerSourceDefaults[name] ~= nil then return "other" end
-            for _, text in ipairs({ "Distance", "Tta", "Title" }) do
-                for _, suffix in ipairs(FONT_SUFFIXES) do
-                    if name == text .. suffix then return "look" end
+        -- its settings, and its own ones under another prefix (the minimap icons' MinimapIcon...)
+        for _, prefix in ipairs({ module.prefix, module.settingsPrefix }) do
+            if key:sub(1, #prefix) == prefix then
+                local name = key:sub(#prefix + 1)
+                local kind = module.optionKeys and module.optionKeys[name]
+                if kind then return kind end
+                if SOURCE_OTHER_SETTINGS[name] or markerSourceDefaults[name] ~= nil then return "other" end
+                for _, text in ipairs({ "Distance", "Tta", "Title" }) do
+                    for _, suffix in ipairs(FONT_SUFFIXES) do
+                        if name == text .. suffix then return "look" end
+                    end
                 end
             end
         end
@@ -142,9 +144,11 @@ local function lookKeys()
         if key:find("^CompassCustom") then keys[#keys + 1] = key end
     end
     for _, module in ipairs(markerModules) do
-        for _, text in ipairs({ "Distance", "Tta", "Title" }) do
-            for _, suffix in ipairs(FONT_SUFFIXES) do
-                keys[#keys + 1] = module.prefix .. text .. suffix
+        for _, prefix in ipairs({ module.prefix, module.settingsPrefix }) do
+            for _, text in ipairs({ "Distance", "Tta", "Title" }) do
+                for _, suffix in ipairs(FONT_SUFFIXES) do
+                    keys[#keys + 1] = prefix .. text .. suffix
+                end
             end
         end
         for name, kind in pairs(module.optionKeys or {}) do
@@ -1136,8 +1140,8 @@ local SAMPLE_POINTERS = {
     { type = questPointerIdent .. tomTom, held = -1, distance = "2,051", time = "2:26", name = "Hidden cave" },
 }
 
--- the sample markers are styled like minimap icons (POITrack settings)
-local sampleModule = { prefix = "POITrack", framePool = {} }
+-- the sample markers are styled like minimap icons (the shared POITrack settings or their own)
+local sampleModule = { prefix = "POITrack", settingsPrefix = "MinimapIcon", framePool = {} }
 local sampleFrames
 
 local function createSampleFrames()
