@@ -91,7 +91,7 @@ for name in pairs(markerSourceDefaults) do SHARED_SETTINGS[name] = true end
 
 -- Defaults of the shared settings a public source starts with, unless its 'defaults' say otherwise.
 local SOURCE_DEFAULTS = {
-    UseMinimapSettings = true, -- the Minimap icons' radius, look and texts
+    UseMinimapSettings = true, -- the shared marker settings' radius, look and texts
     Supertrack         = true,
     HideAtTarget       = true,
 }
@@ -223,14 +223,18 @@ end
 local OPTION_TYPES = { toggle = true, select = true, multiselect = true, range = true }
 
 -- AceConfig options for a source's own settings ('options' list), on the General tab after the
--- shared toggles. Their defaults go into 'defaults'.
+-- shared toggles. Their defaults go into 'defaults'. An option with 'look' (not a multiselect) is part
+-- of the looks (Looks.lua: shared, reset by a ready-made look): source.optionKeys[key] = "look", else
+-- "other".
 local function sourceOptionArgs(source, handle, options, defaults)
     local args = {}
+    source.optionKeys = {}
     for index, option in ipairs(options) do
         local key, kind = option.key, option.type
         if type(key) ~= "string" or not OPTION_TYPES[kind] then
             error("CompassHUD: options[" .. index .. "] needs a key and a type (toggle, select, multiselect or range)", 3)
         end
+        source.optionKeys[key] = (option.look and kind ~= "multiselect") and "look" or "other"
         local name = source.prefix .. key
         local onChange = protect(source, option.onChange)
         local function changed()
@@ -248,7 +252,8 @@ local function sourceOptionArgs(source, handle, options, defaults)
             width = "full",
             values = values,
         }
-        -- greyed out while it returns true (e.g. a setting that only matters when another is on)
+        -- hidden while it returns true (e.g. a setting that only matters when another is on;
+        -- hideUnusableOptions turns 'disabled' into 'hidden')
         local disabled = protect(source, option.disabled)
         if disabled then arg.disabled = function() return disabled(handle) and true or false end end
         if kind == "range" then
@@ -375,11 +380,21 @@ function API.RegisterMarkerSource(def)
         titleHeader = type(def.titleHeader) == "string" and def.titleHeader or "Name",
         extraArgs = extraArgs,
     })
+    -- its "Use supertracker keybinding" also on Tracking -> Shared settings -> Supertrack keybind (Options.lua)
+    supertrackSourceArgs[id .. "Supertrack"] = {
+        type = "toggle",
+        order = 100, -- alphabetically, like the Speech tab
+        name = name,
+        desc = "The markers shown by Tracking -> " .. name .. " (the same setting as on its page).",
+        width = 1,
+        hidden = source.optionsPage.hidden,
+    }
 
     -- registered after CompassHUD set up its settings (another addon): add them now
     if Addon.db then
         Addon.db:RegisterDefaults(Addon.Defaults)
         TrackingOption.args[id] = source.optionsPage
+        hideUnusableOptions(source.optionsPage) -- (Options.lua; the others got it at setup)
         AceConfigRegistry:NotifyChange(Addon.CONST.METADATA.NAME)
     end
     return handle

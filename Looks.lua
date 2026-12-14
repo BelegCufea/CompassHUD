@@ -8,7 +8,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, type, tostring = pairs, ipairs, type, tostring
+local pairs, ipairs, type, tostring, tonumber = pairs, ipairs, type, tostring, tonumber
 local table = table
 
 local AceConfigRegistry = LibStub("AceConfigRegistry-3.0")
@@ -21,6 +21,11 @@ local GetClassColor = C_ClassColor and C_ClassColor.GetClassColor
 -- The look settings
 ------------------------------------------------------------------------------------------------
 
+-- Every setting is sorted: part of the look (LOOK_SETTINGS, POINTER_FIELDS, the patterns in lookKeys,
+-- a marker source's option with 'look') or not (OTHER_SETTINGS, OTHER_POINTER_FIELDS, a source's
+-- shared and other settings). checkLookSettings warns (Debug) about a setting in neither: it stays
+-- out of the looks until it is sorted. A new setting goes into one of the lists with its default.
+
 -- Settings of the profile that are part of the look (besides CompassCustom*, the marker texts'
 -- fonts and the pointer types' looks, added in lookKeys).
 local LOOK_SETTINGS = {
@@ -30,6 +35,8 @@ local LOOK_SETTINGS = {
     -- facing marker in the middle, arrow of a pointer staying at the edge, edge line
     "PinVisible", "PinShape", "PinPosition", "PinSize", "PinThickness", "PinOffset", "PinColor",
     "StayArrow", "StayAtlasID",
+    -- "you're there" effect, the sign before the distance inside a quest's area
+    "HereEffect", "HereEffectColor", "AreaDistanceGlyph", "AreaDistanceGlyphCustom",
     "Line", "LineThickness", "LinePosition", "LineColor",
     -- fade toward the edges
     "EdgeFade", "EdgeFadeStart", "EdgeFadeInner", "EdgeFadeOuter", "EdgeFadeCurve", "EdgeFadeFrame", "EdgeFadeCompass",
@@ -43,7 +50,8 @@ local LOOK_SETTINGS = {
     -- the font of all marker texts without a font of their own
     "PointerFontCustom", "PointerFont", "PointerFontSize", "PointerFontFlags", "PointerFontColor",
     -- party/raid markers
-    "GroupTexture", "GroupZoneTexture",
+    "GroupTexture", "GroupZoneTexture", "GroupRotate", "GroupZoneRotate", "GroupZoneDesaturate",
+    "GroupZoneTransparency",
     -- glow in quest areas: how it looks (not whether it is on, which quests, or the easing)
     "GlowSuperColor", "GlowSuperSize", "GlowSuperInset", "GlowSuperIntensity", "GlowSuperPulse",
     "GlowOtherSame", "GlowOtherColor", "GlowOtherSize", "GlowOtherInset", "GlowOtherIntensity", "GlowOtherPulse",
@@ -59,14 +67,72 @@ local GROUP_NAME_SUFFIXES = {
     "Background", "BackgroundClass", "BackgroundColor", "CornerRadius",
 }
 
--- A pointer type's look (Options.Pointers[<type>].<field>)
+-- A pointer type's look (Options.Pointers[<type>].<field>; a field only some types have, e.g.
+-- Polestar's, is left alone on the others)
 local POINTER_FIELDS = {
     "atlasID", "atlasAltID", "textureScale", "textureAltScale", "textureRotate", "textureAltRotate",
     "pointerOffset",
+    -- Shortest Path's pin below the compass
+    "pointToCompass",
+    -- Polestar's arrow and the background behind its texts
+    "arrowStyle", "freeRotate", "legIcons", "textBacking", "textBackingColor", "textBackingOverlap",
 }
 for _, text in ipairs({ "distance", "tta", "quest" }) do
     for _, suffix in ipairs(FONT_SUFFIXES) do
         table.insert(POINTER_FIELDS, text .. suffix)
+    end
+end
+
+-- Profile settings that are not part of the look: what is shown and when, size, position, field of
+-- view, strata, filters, behaviour, speech (marker sources' settings: sourceSettingKind).
+local OTHER_SETTINGS = {
+    "Enabled", "Debug", "Minimap", "Compartment", "PositionX", "PositionY", "Degrees", "Interval",
+    "Level", "Lock", "Scale", "HorizontalScale", "VerticalScale", "IconScale", "SizeMode", "Width",
+    "Height", "SizeVersion", "Strata", "Visibility", "HideFar", "PointerStay",
+    "HereShow", "HereYards", "HereText", "HereAreaText",
+    "HideTomTomAtTarget", "HidePOIAtTarget", "OtherZonePointer", "TomTomRoute", "RouteProvider",
+    "WaypointUIEnabled", "UseMeters", "RoundDistance", "StraightArrivalTime", "PointerTitleMaxWidth",
+    "HeadingEnabled", "HeadingDecimals", "HeadingTrueNorth", "HeadingScale", "HeadingWidth",
+    "HeadingPosition", "HeadingStrataLevel",
+    "SpeechEnabled", "SpeechTomTomArrow", "SpeechPolestar", "SpeechDistance", "SpeechOnlyShownNames",
+    "SpeechDegrees", "SpeechDelay", "SpeechVoice", "SpeechRate", "SpeechVolume", "SpeechSupertracked",
+    "GlowEnabled", "GlowWatched", "GlowQuestieAreas", "GlowEaseAfter", "GlowEaseTo",
+    "GroupShowParty", "GroupShowRaid", "GroupPartyFullName", "GroupRaidFullName", "GroupInterval",
+    "GroupShowAllZones", "GroupOffset", "GroupStay", "GroupScale", "GroupZoneOffset", "GroupZoneScale",
+    "GroupPartyNameShow", "GroupPartyNameOffset", "GroupRaidNameShow", "GroupRaidNameOffset",
+    "POITrackFilter", "POITrackQuestWhich", "POITrackQuestCurrentZone", "POITrackQuestIcon",
+    "POITrackWholeZone", "POITrackWQFilter", "POITrackWQWholeZone", "POITrackSTRetexture",
+    "POITrackWorldmapTexture",
+}
+
+-- A pointer type's fields that are not part of the look
+local OTHER_POINTER_FIELDS = {
+    "value", "name", "enabled", "stRetexture", "worldmapTexture", "showDistance", "showTTA", "showQuest",
+    "distanceOffset", "ttaOffset", "questOffset", "lookAhead",
+}
+
+-- A marker source's settings besides its options (<prefix><name>) that are not part of the look
+local SOURCE_OTHER_SETTINGS = { UseMinimapSettings = true, Supertrack = true, HideAtTarget = true }
+
+-- Whether a profile setting belongs to a marker source: "look" (its texts' fonts, an option with
+-- 'look'), "other" (its other settings, its speech toggle) or nil (not a source's).
+local function sourceSettingKind(key)
+    for _, module in ipairs(markerModules) do
+        if key == markerSpeechOption(module) then return "other" end
+        -- its settings, and its own ones under another prefix (the minimap icons' MinimapIcon...)
+        for _, prefix in ipairs({ module.prefix, module.settingsPrefix }) do
+            if key:sub(1, #prefix) == prefix then
+                local name = key:sub(#prefix + 1)
+                local kind = module.optionKeys and module.optionKeys[name]
+                if kind then return kind end
+                if SOURCE_OTHER_SETTINGS[name] or markerSourceDefaults[name] ~= nil then return "other" end
+                for _, text in ipairs({ "Distance", "Tta", "Title" }) do
+                    for _, suffix in ipairs(FONT_SUFFIXES) do
+                        if name == text .. suffix then return "look" end
+                    end
+                end
+            end
+        end
     end
 end
 
@@ -78,10 +144,15 @@ local function lookKeys()
         if key:find("^CompassCustom") then keys[#keys + 1] = key end
     end
     for _, module in ipairs(markerModules) do
-        for _, text in ipairs({ "Distance", "Tta", "Title" }) do
-            for _, suffix in ipairs(FONT_SUFFIXES) do
-                keys[#keys + 1] = module.prefix .. text .. suffix
+        for _, prefix in ipairs({ module.prefix, module.settingsPrefix }) do
+            for _, text in ipairs({ "Distance", "Tta", "Title" }) do
+                for _, suffix in ipairs(FONT_SUFFIXES) do
+                    keys[#keys + 1] = prefix .. text .. suffix
+                end
             end
+        end
+        for name, kind in pairs(module.optionKeys or {}) do
+            if kind == "look" then keys[#keys + 1] = module.prefix .. name end
         end
     end
     for _, plate in ipairs({ "GroupPartyName", "GroupRaidName" }) do
@@ -90,6 +161,45 @@ local function lookKeys()
         end
     end
     return keys
+end
+
+-- The guard: a setting with a default that is neither part of the look nor listed as not, or a
+-- listed one without a default (renamed, removed, misspelled), is reported (Debug, at login).
+function checkLookSettings()
+    local defaults = Addon.Defaults.profile
+    local sorted, problems = {}, {}
+    for _, key in ipairs(lookKeys()) do sorted[key] = true end
+    for _, key in ipairs(OTHER_SETTINGS) do sorted[key] = true end
+    for _, list in ipairs({ LOOK_SETTINGS, OTHER_SETTINGS }) do
+        for _, key in ipairs(list) do
+            if defaults[key] == nil then problems[#problems + 1] = key .. " (listed, no default)" end
+        end
+    end
+    for key in pairs(defaults) do
+        if key ~= "Pointers" and not sorted[key] and not sourceSettingKind(key) then
+            problems[#problems + 1] = key
+        end
+    end
+    local fields = {}
+    for _, list in ipairs({ POINTER_FIELDS, OTHER_POINTER_FIELDS }) do
+        for _, field in ipairs(list) do fields[field] = true end
+    end
+    local unsortedFields, usedFields = {}, {}
+    for _, pointer in pairs(defaults.Pointers or {}) do
+        for field in pairs(pointer) do
+            usedFields[field] = true
+            if not fields[field] then unsortedFields[field] = true end
+        end
+    end
+    for field in pairs(unsortedFields) do problems[#problems + 1] = "Pointers.<type>." .. field end
+    for field in pairs(fields) do
+        if not usedFields[field] then problems[#problems + 1] = "Pointers.<type>." .. field .. " (listed, no default)" end
+    end
+    if #problems > 0 then
+        table.sort(problems)
+        Addon.DEBUG:Info("|cnRED_FONT_COLOR:Settings not sorted as look or not look (lists in Looks.lua)|r",
+            table.concat(problems, ", "))
+    end
 end
 
 local function copy(value)
@@ -759,7 +869,14 @@ end
 local AceSerializer = LibStub("AceSerializer-3.0")
 local LibDeflate = LibStub("LibDeflate")
 
-local SHARE_PREFIX = "CompassHUD-Look:1:"
+-- The format's version: raised only when a look setting is renamed, removed or changes its meaning,
+-- with a conversion from the version before in LOOK_CONVERSIONS. A setting added to the look needs
+-- neither: an older look text lacks it (the default is used), an older CompassHUD skips it.
+local LOOK_FORMAT = 1
+local SHARE_PREFIX = "CompassHUD-Look:" .. LOOK_FORMAT .. ":"
+-- [version] = function(data) turning a look text's data { s = settings, p = pointer fields } of that
+-- version into the next one's
+local LOOK_CONVERSIONS = {}
 local MAX_SHARE_LENGTH = 20000 -- characters of pasted text
 local MAX_STRING_SETTING = 300 -- characters of one text setting (font names, texture paths)
 
@@ -822,15 +939,29 @@ local function importLook(text)
     if type(text) ~= "string" then return nil, "Paste a look first." end
     text = text:gsub("^%s+", ""):gsub("%s+$", "")
     if #text > MAX_SHARE_LENGTH then return nil, "That text is far too long for a look." end
-    if text:sub(1, #SHARE_PREFIX) ~= SHARE_PREFIX then
+    local version, body = text:match("^CompassHUD%-Look:(%d+):(.*)$")
+    version = tonumber(version)
+    if not version then
         return nil, "That is not a CompassHUD look: it should start with " .. SHARE_PREFIX
     end
-    local decoded = LibDeflate:DecodeForPrint(text:sub(#SHARE_PREFIX + 1))
+    if version > LOOK_FORMAT then
+        return nil, "That look was made with a newer CompassHUD: update CompassHUD to import it."
+    end
+    local decoded = LibDeflate:DecodeForPrint(body)
     local inflated = decoded and LibDeflate:DecompressDeflate(decoded)
     local ok, data
     if inflated then ok, data = AceSerializer:Deserialize(inflated) end
     if not (ok and type(data) == "table") then
         return nil, "The look text is damaged or incomplete: copy it again, all of it."
+    end
+    -- an older look text: its settings as they are named and meant now
+    for from = version, LOOK_FORMAT - 1 do
+        local convert = LOOK_CONVERSIONS[from]
+        if convert then
+            data.s = type(data.s) == "table" and data.s or {}
+            data.p = type(data.p) == "table" and data.p or {}
+            convert(data)
+        end
     end
     local defaults = Addon.Defaults.profile
     local allowed = {}
@@ -1009,8 +1140,8 @@ local SAMPLE_POINTERS = {
     { type = questPointerIdent .. tomTom, held = -1, distance = "2,051", time = "2:26", name = "Hidden cave" },
 }
 
--- the sample markers are styled like minimap icons (POITrack settings)
-local sampleModule = { prefix = "POITrack", framePool = {} }
+-- the sample markers are styled like minimap icons (the shared POITrack settings or their own)
+local sampleModule = { prefix = "POITrack", settingsPrefix = "MinimapIcon", framePool = {} }
 local sampleFrames
 
 local function createSampleFrames()

@@ -96,6 +96,9 @@ Addon.Defaults = {
         -- who plans the routes (Markers/Route.lua): FARSTRIDER (FarstriderLib) or SPF (Shortest Path
         -- Forever); the other one while the chosen one is not loaded
         RouteProvider   = "FARSTRIDER",
+        -- WaypointUI's icon gets the pointer's texture where "Re-texture SuperTracker" is on
+        -- (Markers/WaypointUI.lua)
+        WaypointUIEnabled = true,
         UseMeters       = false,
         RoundDistance   = false,
         StraightArrivalTime = false,

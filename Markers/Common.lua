@@ -294,6 +294,8 @@ function updateSuperTrackedTexture(activeID)
             STtexture.applied = false
             STtexture.last.valid = false
         end
+        -- WaypointUI's icon too (Markers/WaypointUI.lua)
+        updateWaypointUITexture(nil)
         return
     end
 
@@ -339,6 +341,8 @@ function updateSuperTrackedTexture(activeID)
     end
     local scale =(questPoint.completed and options.textureAltScale or options.textureScale) * (frame.scaleMultiplier or 1)
     local circle = questPoint.circle and true or false
+    -- the same texture on WaypointUI's icon, which hides the game's diamond (Markers/WaypointUI.lua)
+    updateWaypointUITexture(texture, atlas, texCoords)
 
     -- Runs on every HUD update: change the icon only when something differs from what was applied
     -- (or the game replaced it with its own atlas), so frames that watch it (Edit Mode, other
@@ -457,7 +461,9 @@ end
 -- Marker modules (minimap icons, Questie, GatherMate2/GatherLite) share their settings, frames and
 -- drawing. A module is a table:
 --   prefix    option name prefix ("POITrack", "Questie", "GatherMate"); the integrations' settings
---             mirror the minimap icons' (POITrack...) names, see markerSetting
+--             mirror the shared marker settings' (POITrack...) names, see markerSetting
+--   settingsPrefix  optional prefix of its own settings when it has another (the minimap icons:
+--             "MinimapIcon", since their POITrack... names became the shared settings)
 --   nodes     its nodes by key: { frame, instance (uiMapID), x, y (world), name, angle, distance,
 --             optional: scale (size factor), visible (false: filtered out, not drawn) }
 --   framePool frames given back by released nodes (WoW never frees frames)
@@ -485,18 +491,22 @@ function markerModuleHeading(module, option)
     end
 end
 
--- A module setting: its own (<prefix><name>) or, with "Use minimap icons settings"
--- (<prefix>UseMinimapSettings), the minimap icons' one (POITrack<name>).
+-- A module setting: its own (<settingsPrefix or prefix><name>) or, with "Use shared marker
+-- settings" (<prefix>UseMinimapSettings), the shared one (POITrack<name>: the shared marker
+-- settings kept the minimap icons' older names, so no profile had to be converted).
 function markerSetting(module, name)
-    return Options[(Options[module.prefix .. "UseMinimapSettings"] and "POITrack" or module.prefix) .. name]
+    if Options[module.prefix .. "UseMinimapSettings"] then
+        return Options["POITrack" .. name]
+    end
+    return Options[(module.settingsPrefix or module.prefix) .. name]
 end
 
 local function markerHideAtTarget(module)
-    -- the minimap icons' own setting has an older name
-    if module.prefix == "POITrack" or Options[module.prefix .. "UseMinimapSettings"] then
+    -- the shared setting has an older name
+    if Options[module.prefix .. "UseMinimapSettings"] then
         return Options.HidePOIAtTarget
     end
-    return Options[module.prefix .. "HideAtTarget"]
+    return Options[(module.settingsPrefix or module.prefix) .. "HideAtTarget"]
 end
 
 local function markerTitle(module, node)
@@ -784,6 +794,12 @@ end
 -- longer reported, settings changes, and the supertrack keybinding and speech (markerModules).
 function registerMarkerSource(source)
     addMarkerSourceDefaults(source.prefix, source.defaults)
+    local own = source.settingsPrefix
+    if own then
+        -- its own settings under the other prefix: the shared ones' names, without on/off
+        addMarkerSourceDefaults(own, { HideAtTarget = true })
+        Addon.Defaults.profile[own .. "Enabled"] = nil
+    end
     local speech = source.speech
     if speech then
         local key = markerSpeechOption(source)

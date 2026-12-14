@@ -91,7 +91,7 @@ source = CompassHUD.RegisterMarkerSource({
             key = "AnyDistance",
             type = "toggle",
             name = "Any distance",
-            desc = "Show waypoints at any distance, beyond the scanning radius (also when using the minimap icons settings). Far ones fade to the minimum opacity.",
+            desc = "Show waypoints at any distance, beyond the scanning radius (also when using the shared marker settings). Far ones fade to the minimum opacity.",
             default = true,
         },
     },

@@ -722,6 +722,7 @@ function Addon:OnEnable()
 
     registerEditMode()
     applyQuestieAreas()
+    checkLookSettings() -- (Debug) settings not sorted as look or not look (Looks.lua)
     self:RegisterEvent("PLAYER_ENTERING_WORLD", OnZoneChange)
     self:RegisterEvent("PLAYER_MAP_CHANGED", OnZoneChange)
     self:RegisterEvent("ZONE_CHANGED_NEW_AREA", OnZoneChange)
