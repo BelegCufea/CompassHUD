@@ -132,6 +132,7 @@ Addon.Defaults = {
         SpeechSupertracked     = true, -- the marker sources' Speech<prefix>: see registerMarkerSource
         SpeechTomTomArrow      = true,
         SpeechPolestar         = true, -- the Polestar pointer (Markers/Polestar.lua)
+        PolestarHidePin        = false, -- experimental: no Map Pin pointer for Polestar's own pin (Markers/Polestar.lua)
         SpeechDistance         = false,
         SpeechOnlyShownNames   = false,
         SpeechDegrees          = 10,

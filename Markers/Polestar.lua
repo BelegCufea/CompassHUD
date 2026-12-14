@@ -129,6 +129,106 @@ local function polestarSetting(path)
     if ok then return value end
 end
 
+------------------------------------------------------------------------------------------------
+-- Experimental, off by default (Options.PolestarHidePin; moved here from CufeaTweaks): with
+-- Polestar's "Blizzard waypoint" (or its ground trail's pin) Polestar sets the game's map pin at
+-- its target or the leg's stop and tracks it; the Map Pin pointer would then show the same way as
+-- the Polestar pointer. It is vetoed (pointerVetoes, as another addon's veto) while the pin is
+-- Polestar's: Polestar.Nav.bridges.OwnsPin (its internals, not its Nav API: looked up on every
+-- call, in pcall), true only for its own pin at the point it set. OwnsPin knows only this
+-- session: the pin found at login counts as Polestar's when it lies at Polestar's destination or
+-- the leg's stop (API.Target: map, x, y and next), decided once Polestar has a target and given
+-- up as soon as Polestar owns the pin again, the pin moves or goes, or it does not match.
+------------------------------------------------------------------------------------------------
+
+local GetUserWaypoint = C_Map.GetUserWaypoint
+local PIN_SAME_POINT = 0.001   -- map fraction (about a yard on a zone map)
+local PIN_RETRY_SECONDS = 0.5  -- between Target calls while Polestar has no target yet
+local LOGIN_WINDOW_SECONDS = 15 -- a pin first seen later than this after loading is not the login pin
+
+local loadedAt = GetTime()
+-- the pin found at login: "pending" (not decided), true (Polestar's by its place) or false (not
+-- Polestar's, or the check is over); its place, and when Target was last asked
+local loginState = "pending"
+local loginMap, loginX, loginY
+local pinAskedAt
+
+local function polestarOwnsPin()
+    local N = nav()
+    local bridges = N and N.bridges
+    local owns = type(bridges) == "table" and bridges.OwnsPin
+    if type(owns) ~= "function" then return false end
+    local ok, result = pcall(owns)
+    return ok and result == true
+end
+
+-- The game's map pin: uiMapID, x, y (0-1), or nil
+local function userPin()
+    local pin = GetUserWaypoint and GetUserWaypoint()
+    local pos = pin and pin.position
+    if not (pos and pin.uiMapID) then return end
+    local x, y = pos.x, pos.y
+    if pos.GetXY then x, y = pos:GetXY() end
+    if type(x) ~= "number" or type(y) ~= "number" then return end
+    return pin.uiMapID, x, y
+end
+
+local function samePlace(place, map, x, y)
+    return validPlace(place) and place.map == map
+        and math.abs(place.x - x) <= PIN_SAME_POINT and math.abs(place.y - y) <= PIN_SAME_POINT
+end
+
+-- Does the pin lie at Polestar's destination or the leg's stop? nil while Polestar has no target.
+local function atPolestarPlace(map, x, y)
+    local API = api()
+    if not API then return false end
+    local ok, target = pcall(API.Target)
+    if not ok then return false end
+    if type(target) ~= "table" then return nil end
+    return samePlace(target, map, x, y) or samePlace(target.next, map, x, y)
+end
+
+local function loginPinIsPolestars()
+    if loginState == false then return false end
+    local map, x, y = userPin()
+    if not loginMap then
+        -- (the game may restore the pin a moment after login)
+        if GetTime() - loadedAt > LOGIN_WINDOW_SECONDS then
+            loginState = false
+            return false
+        end
+        if not map then return false end
+        loginMap, loginX, loginY = map, x, y
+    end
+    if map ~= loginMap or x ~= loginX or y ~= loginY then
+        loginState = false -- a new pin: Polestar's own (OwnsPin) or the player's
+        return false
+    end
+    if loginState == "pending" then
+        local now = GetTime()
+        if pinAskedAt and now - pinAskedAt < PIN_RETRY_SECONDS then return false end
+        pinAskedAt = now
+        local at = atPolestarPlace(map, x, y)
+        if at == nil then return false end -- no target yet: ask again later
+        loginState = at
+    end
+    return loginState == true
+end
+
+-- The veto (asked once per update while the game tracks a target): only the map pin's pointer,
+-- and only while the Polestar pointer is on (else Polestar's way would have no pointer at all)
+local USER_WAYPOINT = Enum.SuperTrackingType.UserWaypoint
+pointerVetoes[OWNER .. ": Polestar's map pin"] = { fn = function(stType)
+    if stType ~= USER_WAYPOINT or not Options.PolestarHidePin then return false end
+    local settings = Options.Pointers[questPointerIdent .. polestar]
+    if not (settings and settings.enabled and api()) then return false end
+    if polestarOwnsPin() then
+        loginState = false -- Polestar has it again: the login check is over
+        return true
+    end
+    return loginPinIsPolestars()
+end }
+
 -- At a stop of the trip where the next leg starts (Polestar's "instruction": fly, take the boat,
 -- hearth, ...), the glyph its arrow shows instead of the arrow: Polestar's own file for the leg's
 -- way of travel (Nav.arrow.LegGlyph of Nav.travel.CurrentLeg(), Media\UI\travel-*). Nil when
@@ -770,6 +870,18 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
                 set = function(_, value)
                     local set = polestarSetter()
                     if set then pcall(set, "nav.arrowToFollower", value and true or false) end
+                end,
+            },
+            PolestarHidePin = {
+                type = "toggle",
+                order = 25,
+                name = "Hide the map pin pointer of Polestar's pin (experimental)",
+                desc = "When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. After a reload, the pin counts as Polestar's when it lies right at Polestar's destination or at the end of the leg under way.",
+                width = "full",
+                get = function() return Options.PolestarHidePin end,
+                set = function(_, value)
+                    Options.PolestarHidePin = value
+                    Addon:UpdateHUDSettings()
                 end,
             },
             -- the same setting as on the Speech tab

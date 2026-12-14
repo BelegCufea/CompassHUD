@@ -93,7 +93,7 @@ local OTHER_SETTINGS = {
     "Height", "SizeVersion", "Strata", "Visibility", "HideFar", "PointerStay",
     "HereShow", "HereYards", "HereText", "HereAreaText",
     "HideTomTomAtTarget", "HidePOIAtTarget", "OtherZonePointer", "TomTomRoute", "RouteProvider",
-    "WaypointUIEnabled", "UseMeters", "RoundDistance", "StraightArrivalTime", "PointerTitleMaxWidth",
+    "WaypointUIEnabled", "PolestarHidePin", "UseMeters", "RoundDistance", "StraightArrivalTime", "PointerTitleMaxWidth",
     "HeadingEnabled", "HeadingDecimals", "HeadingTrueNorth", "HeadingScale", "HeadingWidth",
     "HeadingPosition", "HeadingStrataLevel",
     "SpeechEnabled", "SpeechTomTomArrow", "SpeechPolestar", "SpeechDistance", "SpeechOnlyShownNames",
