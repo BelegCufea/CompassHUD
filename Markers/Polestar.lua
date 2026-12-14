@@ -875,7 +875,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
             PolestarHidePin = {
                 type = "toggle",
                 order = 25,
-                name = "Hide the map pin pointer of Polestar's pin (experimental)",
+                name = "Hide the map pin pointer of Polestar's pin |cnRED_FONT_COLOR:(experimental)|r",
                 desc = "When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. After a reload, the pin counts as Polestar's when it lies right at Polestar's destination or at the end of the leg under way.",
                 width = "full",
                 get = function() return Options.PolestarHidePin end,
