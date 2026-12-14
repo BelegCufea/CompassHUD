@@ -129,9 +129,19 @@ end
 -- rewards): a file of Interface\Icons, or a file number (how the game hands out those icons).
 -- Atlases and other files (an addon's own pins) have a shape of their own. "Round icons" shows
 -- the square ones round with a ring, like world quest rewards.
-function isSquareIcon(texture)
-    if type(texture) == "number" then return true end
-    return type(texture) == "string" and texture:lower():gsub("/", "\\"):find("^interface\\icons\\") ~= nil
+local function near(a, b) return math.abs(a - b) < 0.01 end
+
+-- texCoords ({ left, right, top, bottom }): an icon is used whole or trimmed evenly on every side
+-- (e.g. 0.1-0.9 to lose its border); other coordinates are a piece of a texture sheet, e.g. an
+-- atlas handed over as its file number and coordinates (HandyNotes_WarWithin), not an icon.
+function isSquareIcon(texture, texCoords)
+    local icon = type(texture) == "number"
+        or type(texture) == "string" and texture:lower():gsub("/", "\\"):find("^interface\\icons\\") ~= nil
+    if not icon then return false end
+    if not texCoords then return true end
+    local left, right, top, bottom = texCoords[1], texCoords[2], texCoords[3], texCoords[4]
+    if not (left and right and top and bottom) then return true end
+    return left < 0.25 and near(left, top) and near(right, bottom) and near(left, 1 - right)
 end
 
 -- The texture a pointer type shows: its setting, or while that is a texture file whose addon is not

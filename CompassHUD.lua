@@ -304,7 +304,7 @@ function resolveSuperTrackedTarget(event)
                         ["texCoords"] = poiTracked.texCoords,
                         ["color"] = poiTracked.color,
                         -- a square game icon: round with "Round icons" (applyPointerTexture)
-                        ["squareIcon"] = not poiTracked.atlasName and isSquareIcon(poiTracked.texture),
+                        ["squareIcon"] = not poiTracked.atlasName and isSquareIcon(poiTracked.texture, poiTracked.texCoords),
                     })
                 else
                     name = getTomTomWaypointTitle(point.uiMapID, point.position.x, point.position.y)

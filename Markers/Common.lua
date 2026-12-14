@@ -635,7 +635,7 @@ end
 -- rare's loot) with "Round icons" on.
 function roundMarkerIcon(module, node)
     if node.circle then return true end
-    return not node.atlasName and markerSetting(module, "RoundIcons") and isSquareIcon(node.texture) or false
+    return not node.atlasName and markerSetting(module, "RoundIcons") and isSquareIcon(node.texture, node.texCoords) or false
 end
 
 -- Applies the module's size, fonts, text layout and round icon to a node (new node, or settings
