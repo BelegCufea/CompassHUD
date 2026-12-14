@@ -174,6 +174,12 @@ WaypointUIOptions = {
     name = "WaypointUI",
     hidden = function() return not waypointUILoaded() end,
     args = {
+        ModuleDescription = {
+            type = "description",
+            order = 0,
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:WaypointUI replaces the game's diamond for your tracked target with its own marker in the world, a label above it and an arrow at the screen edge. With this on, their icon shows the same texture CompassHUD puts on the game's diamond: the pointer's texture, or the target's own icon (a world quest's reward, round with a ring; a map pin's icon). Only for pointer types with \"Re-texture SuperTracker\" on (Supertracker → Pointers → the pointer type → Textures; by default the map pin and world quest pointers, and the supertrack keybind's waypoints). WaypointUI keeps its own frame around the icon.|r\n",
+            fontSize = "medium",
+        },
         WaypointUIEnabled = {
             type = "toggle",
             order = 1,
