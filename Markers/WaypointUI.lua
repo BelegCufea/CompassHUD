@@ -8,7 +8,8 @@
 -- sets the icon with frame:SetIcon(contextIcon) and tints it with frame:SetIconRecolor(flag). Both
 -- are hooked (hooksecurefunc: WaypointUI's functions stay as they are): what WaypointUI sets is
 -- remembered, and while CompassHUD's texture applies it is put back on the icon's texture
--- (desaturation and tint undone). When it no longer applies, WaypointUI's own icon is handed back
+-- (desaturation and tint undone); a world quest's reward icon is made round with a ring, like on
+-- the HUD and the game's diamond. When it no longer applies, WaypointUI's own icon is handed back
 -- through its own SetIcon/SetIconRecolor. These frames are not WaypointUI's public API: every
 -- part is checked, and without them nothing happens.
 local ADDON_NAME, Addon = ...
@@ -25,8 +26,10 @@ local FRAME_NAMES = { "WUIWaypointFrame", "WUIPinpointFrame", "WUINavigatorFrame
 local state
 -- per frame: the icon's real texture object, and what WaypointUI last set (icon, recolor flag)
 local iconTextures, wuiIcon, wuiRecolor = {}, {}, {}
--- CompassHUD's texture on the icons, if any
-local applied, appliedTexture, appliedAtlas, appliedCoords = false, nil, nil, nil
+-- CompassHUD's texture on the icons, if any; appliedCircle: round, with a ring (a reward icon)
+local applied, appliedTexture, appliedAtlas, appliedCoords, appliedCircle = false, nil, nil, nil, false
+-- per frame: the circle mask and the ring, made the first time a round icon is shown
+local masks, rings, masked = {}, {}, {}
 
 -- The texture object WaypointUI draws a frame's icon on (its UIKit wrapper's real texture)
 local function iconTextureOf(frame)
@@ -39,10 +42,48 @@ local function iconTextureOf(frame)
     return nil
 end
 
+-- The ring shows only while the icon does (WaypointUI may hide or fade the icon on its own)
+local function syncRing(frame)
+    local ring, texture = rings[frame], iconTextures[frame]
+    if not ring then return end
+    ring:SetShown(masked[frame] and texture:IsShown())
+    ring:SetAlpha(texture:GetAlpha())
+end
+
+-- The round look of the HUD's reward icons (Supertracker.lua: circle mask and portrait ring) on
+-- one frame's icon, or taken off it
+local function setRound(frame, round)
+    local texture = iconTextures[frame]
+    if round and not masks[frame] then
+        local parent = texture:GetParent()
+        if not (parent and parent.CreateMaskTexture) then return end
+        local mask = parent:CreateMaskTexture()
+        mask:SetTexture("Interface/Masks/CircleMaskScalable", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(texture)
+        local ring = parent:CreateTexture(nil, "OVERLAY", nil, 7)
+        ring:SetAtlas("ui-frame-genericplayerchoice-portrait-border")
+        ring:SetAllPoints(texture)
+        ring:Hide()
+        masks[frame], rings[frame] = mask, ring
+        for _, method in ipairs({ "Show", "Hide", "SetShown", "SetAlpha" }) do
+            hooksecurefunc(texture, method, function() syncRing(frame) end)
+        end
+    end
+    if not masks[frame] or (masked[frame] or false) == round then return end
+    if round then
+        texture:AddMaskTexture(masks[frame])
+    else
+        texture:RemoveMaskTexture(masks[frame])
+    end
+    masked[frame] = round
+    syncRing(frame)
+end
+
 -- CompassHUD's texture onto one frame's icon
 local function paint(frame)
     local texture = iconTextures[frame]
     if not texture then return end
+    setRound(frame, appliedCircle)
     if appliedTexture then
         texture:SetTexture(appliedTexture)
         -- (a part of a texture sheet, e.g. a HandyNotes icon; else the whole file)
@@ -59,6 +100,7 @@ end
 -- WaypointUI's own icon back onto one frame, through its own functions
 local function handBack(frame)
     local texture = iconTextures[frame]
+    if texture then setRound(frame, false) end
     -- (WaypointUI's SetTexture keeps the coordinates the texture had)
     if texture then texture:SetTexCoord(0, 1, 0, 1) end
     if wuiIcon[frame] then pcall(frame.SetIcon, frame, wuiIcon[frame]) end
@@ -98,22 +140,25 @@ local function ready()
 end
 
 -- Called with the texture "Re-texture SuperTracker" puts on the game's diamond (texture or atlas,
--- texCoords), or with nothing when it does not apply (updateSuperTrackedTexture, every update):
--- the icons change only when that differs from what they have.
-function updateWaypointUITexture(texture, atlas, texCoords)
+-- texCoords, circle: a reward icon, shown round with a ring like on the HUD), or with nothing when
+-- it does not apply (updateSuperTrackedTexture, every update): the icons change only when that
+-- differs from what they have.
+function updateWaypointUITexture(texture, atlas, texCoords, circle)
     local on = (texture or atlas) and Options.WaypointUIEnabled and ready()
     if not on then
         if applied then
             applied = false
-            appliedTexture, appliedAtlas, appliedCoords = nil, nil, nil
+            appliedTexture, appliedAtlas, appliedCoords, appliedCircle = nil, nil, nil, false
             for frame in pairs(iconTextures) do handBack(frame) end
         end
         return
     end
-    if applied and appliedTexture == texture and appliedAtlas == atlas and appliedCoords == texCoords then
+    circle = circle and true or false
+    if applied and appliedTexture == texture and appliedAtlas == atlas and appliedCoords == texCoords
+        and appliedCircle == circle then
         return
     end
-    applied, appliedTexture, appliedAtlas, appliedCoords = true, texture, atlas, texCoords
+    applied, appliedTexture, appliedAtlas, appliedCoords, appliedCircle = true, texture, atlas, texCoords, circle
     for frame in pairs(iconTextures) do paint(frame) end
 end
 

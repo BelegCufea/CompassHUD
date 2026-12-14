@@ -2,7 +2,7 @@
 
 ## New
 
-- **WaypointUI** (`Tracking → WaypointUI`): WaypointUI's icon for your tracked target shows the pointer's texture, for pointer types with `Re-texture SuperTracker` on.
+- **WaypointUI** (`Tracking → WaypointUI`): WaypointUI's icon for your tracked target shows the pointer's texture, for pointer types with `Re-texture SuperTracker` on. A world quest's reward icon is round with a ring there too, like on the compass.
 - *For addon authors: another addon can hide the pointer of the game's tracked target (quest, waypoint, map pin, vignette) while it is one the addon set (`CompassHUD.SetPointerVeto`, `CompassHUD.RefreshPointers`), and ask whether a pointer is turned on (`CompassHUD.IsPointerEnabled`), see [docs/API.md](https://github.com/BelegCufea/CompassHUD/blob/master/docs/API.md).*
 
 ## Changed

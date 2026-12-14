@@ -342,7 +342,7 @@ function updateSuperTrackedTexture(activeID)
     local scale =(questPoint.completed and options.textureAltScale or options.textureScale) * (frame.scaleMultiplier or 1)
     local circle = questPoint.circle and true or false
     -- the same texture on WaypointUI's icon, which hides the game's diamond (Markers/WaypointUI.lua)
-    updateWaypointUITexture(texture, atlas, texCoords)
+    updateWaypointUITexture(texture, atlas, texCoords, circle)
 
     -- Runs on every HUD update: change the icon only when something differs from what was applied
     -- (or the game replaced it with its own atlas), so frames that watch it (Edit Mode, other
