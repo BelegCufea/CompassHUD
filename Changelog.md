@@ -4,7 +4,7 @@
 
 - **WaypointUI** (`Tracking → WaypointUI`): WaypointUI's icon for your tracked target shows the pointer's texture, for pointer types with `Re-texture SuperTracker` on. A world quest's reward icon is round with a ring there too, like on the compass.
 - **Round icons** (`Tracking → Shared settings → Markers` and `→ Supertrack keybind`): the game's square, button-like icons (item, spell and reward icons, e.g. a HandyNotes rare's loot) are shown round with a ring, on the compass and on the keybind's waypoint. On by default; turn it off for square icons. Telling these icons apart is best effort: an addon's own icon may now and then get rounded too.
-- *For addon authors: another addon can hide the pointer of the game's tracked target (quest, waypoint, map pin, vignette) while it is one the addon set (`CompassHUD.SetPointerVeto`, `CompassHUD.RefreshPointers`), and ask whether a pointer is turned on (`CompassHUD.IsPointerEnabled`), see [docs/API.md](https://github.com/BelegCufea/CompassHUD/blob/master/docs/API.md).*
+- *For addon authors: another addon can hide the pointer of the game's tracked target (quest, waypoint, map pin, vignette) while it is one the addon set (`CompassHUD.SetPointerVeto`, `CompassHUD.RefreshPointers`; the game's waypoint icon and WaypointUI's then keep their own look), and ask whether a pointer is turned on (`CompassHUD.IsPointerEnabled`), see [docs/API.md](https://github.com/BelegCufea/CompassHUD/blob/master/docs/API.md).*
 
 ## Changed
 

@@ -589,7 +589,9 @@ function setSupertrackerPointers()
         end -- not dropped
 	end
 
-    updateSuperTrackedTexture(activeID)
+    -- (a vetoed pointer re-textures nothing either: the game's diamond and WaypointUI's icon keep
+    -- their own look, e.g. the one another addon gave its own pin)
+    updateSuperTrackedTexture(shownID)
 end
 
 -- Sets a quest pointer's texture from its target data and pointer type settings:
