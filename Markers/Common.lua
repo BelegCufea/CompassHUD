@@ -630,9 +630,19 @@ function releaseMarkerNode(module, key, nodes)
     end
 end
 
--- Applies the module's size, fonts and text layout to a node (new node, or settings changed).
+-- Whether a node's icon is shown round with a ring: the source asks for it (node.circle), or it is
+-- a square game icon (an item, spell or reward, e.g. a world quest's reward or a HandyNotes
+-- rare's loot) with "Round icons" on.
+function roundMarkerIcon(module, node)
+    if node.circle then return true end
+    return not node.atlasName and markerSetting(module, "RoundIcons") and isSquareIcon(node.texture) or false
+end
+
+-- Applies the module's size, fonts, text layout and round icon to a node (new node, or settings
+-- changed).
 function styleMarkerNode(module, node)
     local frame = node.frame
+    setMarkerCircle(frame, roundMarkerIcon(module, node))
     local size = markerSetting(module, "Scale")
     local scale = Options.Scale * Options.IconScale * size
     -- node.scale: size of this kind of icon (e.g. flight points), texts keep the module's size
@@ -860,7 +870,7 @@ function newMarkerNode(source, key, node)
     end
     local color = node.color
     frame.texture:SetVertexColor(color and color.r or 1, color and color.g or 1, color and color.b or 1, color and color.a or 1)
-    setMarkerCircle(frame, node.circle)
+    -- (round or not: styleMarkerNode)
     setMarkerRing(frame, type(node.ring) == "table" and node.ring or nil)
     frame.elapsed = 0
     node.frame = frame

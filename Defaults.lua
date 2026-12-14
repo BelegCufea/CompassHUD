@@ -254,6 +254,7 @@ Addon.Defaults = {
         POITrackWQWholeZone        = false,
         POITrackSTRetexture        = true,
         POITrackWorldmapTexture    = true,
+        POITrackWaypointRoundIcons = true,
     },
 }
 
@@ -266,6 +267,7 @@ markerSourceDefaults = {
     Interval         = 30,
     Offset           = 20,
     Scale            = 1,
+    RoundIcons       = true, -- square game icons (items, rewards) round with a ring
     OpacityMax       = 0.7,
     OpacityMin       = 0.2,
     OpacitySelected  = 1,

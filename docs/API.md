@@ -213,6 +213,7 @@ default for any of them in `defaults`, and read them with `GetSetting`.
 | `Interval` | 30 | Scan every this many HUD updates. |
 | `Offset` | 20 | Vertical position of the markers. |
 | `Scale` | 1 | Marker size. |
+| `RoundIcons` | true | A marker whose `texture` is one of the game's square icons (a file of `Interface\Icons`, or a file number) is shown round with a ring, as with `circle`. |
 | `OpacityMax`, `OpacityMin` | 0.7, 0.2 | Opacity near and at the scanning radius. |
 | `OpacityMinRadius` | 100 | Markers closer than this keep `OpacityMax`. |
 | `OpacityMaxRadius` | 1000 | The fading distance when `Radius` is 0. |

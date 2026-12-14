@@ -613,6 +613,11 @@ function applyPointerTexture(entry)
         -- the coordinates are applied by updatePointerFrame
         entry.iconTexCoords = moreArgs and moreArgs.texCoords
         color = moreArgs and moreArgs.color
+        -- the keybind's waypoint with a square game icon: round with a ring, like a world quest's
+        -- reward (Tracking → Shared settings → Supertrack keybind → Round icons)
+        if moreArgs and moreArgs.squareIcon and Options.POITrackWaypointRoundIcons then
+            entry.circle = true
+        end
         if frame.pointerType == questPointerIdent .. tomTom then
             -- TomTom's minimap arrow: turns like the rotating pointer textures (at the strip and,
             -- with "Pointers stay on the compass", sideways toward the target)

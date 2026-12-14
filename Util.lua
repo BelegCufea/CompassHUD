@@ -3,7 +3,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs = pairs, ipairs
+local pairs, ipairs, type = pairs, ipairs, type
 local math, table = math, table
 
 local GetMapInfo = C_Map.GetMapInfo
@@ -123,6 +123,15 @@ end
 -- pin): both are kept in the same settings (atlasID, atlasAltID).
 function isTexturePath(atlasID)
     return type(atlasID) == "string" and atlasID:find("\\", 1, true) ~= nil
+end
+
+-- Whether a marker's texture is one of the game's square, button-like icons (items, spells,
+-- rewards): a file of Interface\Icons, or a file number (how the game hands out those icons).
+-- Atlases and other files (an addon's own pins) have a shape of their own. "Round icons" shows
+-- the square ones round with a ring, like world quest rewards.
+function isSquareIcon(texture)
+    if type(texture) == "number" then return true end
+    return type(texture) == "string" and texture:lower():gsub("/", "\\"):find("^interface\\icons\\") ~= nil
 end
 
 -- The texture a pointer type shows: its setting, or while that is a texture file whose addon is not

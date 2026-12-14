@@ -2025,6 +2025,13 @@ SupertrackKeybindOptions = {
             name = "Retexture Waypoint",
             desc = "The game's waypoint diamond in the world is re-textured like the pointer (with the icon's or marker's texture while Icon texture is on).",
         },
+        POITrackWaypointRoundIcons = {
+            type = "toggle",
+            order = 130,
+            name = "Round icons",
+            desc = "With Icon texture on, a square game icon (an item, spell or reward, e.g. a rare's loot) is shown round with a ring on the pointer, the game's diamond and WaypointUI's icon.",
+            disabled = function() return not Options.POITrackWorldmapTexture end,
+        },
     },
 }
 
@@ -2753,6 +2760,11 @@ local function markerSettingsArgs(prefix, what, hidden, hideKey, titleHeader)
         [prefix .. "Scale"] = {
             type = "range", order = 70, name = "Scale",
             min = 0, max = 3, step = 0.01, isPercent = true,
+        },
+        [prefix .. "RoundIcons"] = {
+            type = "toggle", order = 80, name = "Round icons",
+            desc = "The game's square icons (items, spells, rewards, e.g. a world quest's reward or a rare's loot) are shown round with a ring. Icons with a shape of their own stay as they are.",
+            width = "full",
         },
         ["Header" .. prefix .. "Opacity"] = { type = "header", order = 100, name = "Opacity" },
         [prefix .. "OpacityDescription"] = {

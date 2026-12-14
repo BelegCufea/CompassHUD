@@ -247,14 +247,17 @@ local function scanWorldQuests()
             if not currentNode(id) then
                 wq.name = GetTitleForQuestID(wq.questID)
                 wq.atlasName = "completiondialog-warwithincampaign-worldquests-icon"
-                wq.circle = true
             end
             local node = reportIcon(id, wq, wq.x, wq.y, 1, POI_TRACK_WORLD_QUEST)
-            -- the reward icon, once the game has loaded it
+            -- the reward icon, once the game has loaded it (round with "Round icons", like every
+            -- square game icon)
             if node and not node.texture then
                 node.texture = getWQicon(wq.questID)
                 if node.texture then
+                    node.atlasName = nil
                     node.frame.texture:SetTexture(node.texture)
+                    node.frame.texture:SetTexCoord(0, 1, 0, 1)
+                    setMarkerCircle(node.frame, roundMarkerIcon(poiNodes, node))
                 end
             end
         end

@@ -55,6 +55,8 @@ local LOOK_SETTINGS = {
     -- glow in quest areas: how it looks (not whether it is on, which quests, or the easing)
     "GlowSuperColor", "GlowSuperSize", "GlowSuperInset", "GlowSuperIntensity", "GlowSuperPulse",
     "GlowOtherSame", "GlowOtherColor", "GlowOtherSize", "GlowOtherInset", "GlowOtherIntensity", "GlowOtherPulse",
+    -- the supertrack keybind's waypoint: square game icons round
+    "POITrackWaypointRoundIcons",
 }
 
 -- A text's own font settings (<text><suffix>)
@@ -113,6 +115,10 @@ local OTHER_POINTER_FIELDS = {
 
 -- A marker source's settings besides its options (<prefix><name>) that are not part of the look
 local SOURCE_OTHER_SETTINGS = { UseMinimapSettings = true, Supertrack = true, HideAtTarget = true }
+-- The settings every marker source has (markerSourceDefaults) that are part of the look
+local SOURCE_LOOK_SETTINGS = { "RoundIcons" }
+local SOURCE_LOOK = {}
+for _, name in ipairs(SOURCE_LOOK_SETTINGS) do SOURCE_LOOK[name] = true end
 
 -- Whether a profile setting belongs to a marker source: "look" (its texts' fonts, an option with
 -- 'look'), "other" (its other settings, its speech toggle) or nil (not a source's).
@@ -125,6 +131,7 @@ local function sourceSettingKind(key)
                 local name = key:sub(#prefix + 1)
                 local kind = module.optionKeys and module.optionKeys[name]
                 if kind then return kind end
+                if SOURCE_LOOK[name] then return "look" end
                 if SOURCE_OTHER_SETTINGS[name] or markerSourceDefaults[name] ~= nil then return "other" end
                 for _, text in ipairs({ "Distance", "Tta", "Title" }) do
                     for _, suffix in ipairs(FONT_SUFFIXES) do
@@ -149,6 +156,9 @@ local function lookKeys()
                 for _, suffix in ipairs(FONT_SUFFIXES) do
                     keys[#keys + 1] = prefix .. text .. suffix
                 end
+            end
+            for _, name in ipairs(SOURCE_LOOK_SETTINGS) do
+                keys[#keys + 1] = prefix .. name
             end
         end
         for name, kind in pairs(module.optionKeys or {}) do
