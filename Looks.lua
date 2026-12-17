@@ -90,7 +90,7 @@ end
 local OTHER_SETTINGS = {
     "Enabled", "Debug", "Minimap", "Compartment", "PositionX", "PositionY", "Degrees", "Interval",
     "Level", "Lock", "Scale", "HorizontalScale", "VerticalScale", "IconScale", "SizeMode", "Width",
-    "Height", "SizeVersion", "Strata", "Visibility", "HideFar", "PointerStay",
+    "Height", "SizeVersion", "Strata", "Visibility", "HideAtNPC", "HideFar", "PointerStay",
     "HereShow", "HereYards", "HereText", "HereAreaText",
     "HideTomTomAtTarget", "HidePOIAtTarget", "OtherZonePointer", "TomTomRoute", "RouteProvider",
     "WaypointUIEnabled", "PolestarHidePin", "UseMeters", "RoundDistance", "StraightArrivalTime", "PointerTitleMaxWidth",

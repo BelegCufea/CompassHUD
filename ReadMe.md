@@ -67,6 +67,7 @@ Most settings have a tooltip with more details when you hover over them.
   - the arrival time counts in detours: it compares how much closer you got with how far you moved over the last 45 seconds, so it gets longer on a winding road and stays the same flying straight; standing still keeps the time. `Arrival time for a straight path` brings back the old time (distance divided by your current speed),
   - update frequency, field of view, scale, width and height (in percent, or in pixels with `Size by: Pixels`), marker scale (all markers, separate from the compass size) and frame strata,
   - `Visibility State`: a macro condition deciding when the HUD is shown (default `[petbattle] hide; show`); the HUD is always hidden in instances where the game gives no player facing (dungeons, raids),
+  - `Hide while an NPC window is open`: hides the HUD while an auction house, merchant, bank, mailbox, trainer or other window opened at an NPC or object is open (talking to an NPC counts too); macro conditions can't check for these windows,
   - center the HUD horizontally or reset its position.
 
 ![Settings](https://i.imgur.com/wym5Vc0.png)

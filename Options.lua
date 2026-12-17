@@ -298,6 +298,13 @@ Addon.Options = {
                             desc = "This works like a macro, you can run different situations to get the compass to show/hide differently.\nExample: '[petbattle][combat] hide;show' to hide in combat and during pet battles.",
                             width = "full",
                         },
+                        HideAtNPC = {
+                            type = "toggle",
+                            order = 501,
+                            name = "Hide while an NPC window is open",
+                            desc = "Hide the compass while you use an auction house, merchant, bank, mailbox, trainer or another window opened by talking to an NPC or using an object (talking to an NPC counts too). The macro conditions of the Visibility State can't tell when such a window is open.",
+                            width = "full",
+                        },
                         Center = {
                             type = "execute",
                             order = 510,

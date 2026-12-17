@@ -85,6 +85,7 @@ Addon.Defaults = {
         EdgeFadePointers = true,
         EdgeFadeHeld    = true, -- also markers held at the edge (target outside the field of view)
         Visibility      = "[petbattle] hide; show",
+        HideAtNPC       = false,
         HideFar         = false,
         HideTomTomAtTarget = true,
         HidePOIAtTarget = true,

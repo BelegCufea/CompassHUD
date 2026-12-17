@@ -124,12 +124,27 @@ function tomtomClearWaypoint(self, uid)
     end
 end
 
+-- NPC windows open now (auction house, merchant, bank, mailbox, ...), by interaction type: the
+-- macro conditions of the Visibility State can't tell, so Options.HideAtNPC needs these events.
+local openInteractions = {}
+
+local function onInteractionShow(_, interactionType)
+    openInteractions[interactionType or 0] = true
+    Addon:SetVisibility(shouldShowHUD())
+end
+
+local function onInteractionHide(_, interactionType)
+    openInteractions[interactionType or 0] = nil
+    Addon:SetVisibility(shouldShowHUD())
+end
+
 -- Effective HUD visibility: outside an instance and the Visibility macro condition says "show".
 -- Both the zone handler and the attribute driver go through this, so neither overrides the other.
 -- Before the driver has set the attribute (nil) the HUD counts as shown.
 function shouldShowHUD()
     -- always shown while the game's Edit Mode is open, so it can be found and moved (EditMode.lua)
     if editModeActive then return true end
+    if Options.HideAtNPC and next(openInteractions) then return false end
     local state = HUD:GetAttribute("state-hudvisibility")
     return (state == nil or state == "show") and not player.inInstance
 end
@@ -506,6 +521,8 @@ end
 function OnZoneChange(event, ...)
     if event == "PLAYER_ENTERING_WORLD" then
         schedulePointerFontRefresh()
+        -- a window can't stay open across a loading screen; don't wait for a hide event that never came
+        wipe(openInteractions)
     end
     cachePOIs()
     if updateInstanceState() and player.inInstance then
@@ -683,6 +700,10 @@ function Addon:UpdateHUDSettings()
     restyleAllMarkerSources()
     UnregisterAttributeDriver(HUD, 'state-hudvisibility')
     RegisterAttributeDriver(HUD, "state-hudvisibility", Options.Visibility)
+    -- the driver only reports a change; HideAtNPC (or a new profile) may change visibility by itself
+    if Addon:IsEnabled() then
+        Addon:SetVisibility(shouldShowHUD())
+    end
 end
 
 function Addon:RefreshConfig()
@@ -725,6 +746,12 @@ function Addon:OnEnable()
     self:RegisterEvent("WAYPOINT_UPDATE", OnEvent)
     self:RegisterEvent("SUPER_TRACKING_CHANGED", OnEvent)
     self:RegisterEvent("SUPER_TRACKING_PATH_UPDATED", OnEvent)
+    -- NPC windows for "Hide while an NPC window is open" (checked: not every client may have them)
+    if not (C_EventUtils and C_EventUtils.IsEventValid)
+        or C_EventUtils.IsEventValid("PLAYER_INTERACTION_MANAGER_FRAME_SHOW") then
+        self:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", onInteractionShow)
+        self:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", onInteractionHide)
+    end
 
 
     if TomTom then
