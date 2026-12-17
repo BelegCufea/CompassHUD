@@ -17,6 +17,7 @@ local type, pcall, tostring, tonumber, ipairs, pairs = type, pcall, tostring, to
 local math = math
 
 local GetTime = GetTime
+local hooksecurefunc = hooksecurefunc
 
 local OWNER = "CompassHUD"
 local POLL_SECONDS = 1            -- read the target again this often, also without a change notice
@@ -39,6 +40,7 @@ local last = {}                   -- what the pointer was set to
 local bearing                     -- the direction the arrow shows (a map bearing), or nil: straight at the target
 local turnBearing, turnVelocity, turnAt -- the shown direction, turned toward 'bearing' by Polestar's spring
 local look, lookAt = {}, nil      -- Polestar's arrow settings (Nav.arrow.ReadLook)
+local steadyBearing, steadyAt     -- the steadier direction (setting steady, a map bearing; steadied)
 local CreateFrame = CreateFrame
 
 local function nav()
@@ -92,6 +94,7 @@ local function stopTracking()
     end
     bearing = nil
     turnBearing, turnVelocity, turnAt = nil, nil, nil
+    steadyBearing, steadyAt = nil, nil
     last.key = nil
 end
 
@@ -102,7 +105,7 @@ local function sample()
     if sampleFailures >= SAMPLE_FAILURES then return end
     local N = nav()
     if not N or type(N.Sample) ~= "function" then return end
-    local ok, state, distance, angle, _, _, measured = pcall(N.Sample)
+    local ok, state, distance, angle, dn, dw, measured = pcall(N.Sample)
     if not ok then
         sampleFailures = sampleFailures + 1
         Addon.DEBUG:Info("Polestar Sample: " .. tostring(state))
@@ -110,7 +113,130 @@ local function sample()
     end
     if type(state) ~= "string" then return end
     return state, type(distance) == "number" and distance or nil, type(angle) == "number" and angle or nil,
-        measured and true or false
+        measured and true or false, type(dn) == "number" and dn or nil, type(dw) == "number" and dw or nil
+end
+
+------------------------------------------------------------------------------------------------
+-- Experimental, off by default (pointer setting steady): a steadier direction. Polestar's path
+-- follower (Nav.follow.Step, Polestar's Nav/Follow.lua) aims at single points: on open ground the
+-- farthest point of the walk in sight, up to 150 yards ahead, looked for again every 2 yards. When
+-- that point jumps, the arrow swings, also on a straight road. With the setting on:
+-- * while Polestar guides along a walk, the direction is where the walk leads over the next
+--   lookAhead yards (the weighted directions to places along it, as the Shortest Path pointer's
+--   lookAheadBearing), on Polestar's own walk: Follow.Step is hooked (hooksecurefunc, once the
+--   setting is first on; nothing of Polestar is changed) and its arguments kept: the walk's points
+--   xs/ys (Polestar's world yards: x north, y west), left (yards from each point to the walk's
+--   end), n, the follower's state S (S.idx = the end of the segment the player is on, S.along,
+--   S.off) and the player's place px/py. Only what the Step of this very Sample gave is used.
+-- * else (no walk, the player far off it, a route's other legs) Polestar's direction, with small
+--   changes (under DEAD_BAND) followed only slowly (DRIFT), so a wobble doesn't show.
+-- Polestar's turn spring (polestarAngle) still eases what comes out of either.
+------------------------------------------------------------------------------------------------
+
+local AHEAD_PARTS = { 0.25, 0.5, 0.75, 1 }  -- as Markers/ShortestPath.lua
+local AHEAD_WEIGHTS = { 4, 3, 2, 1 }
+local WALK_OFF = 25                          -- yards beside the walk: farther, Polestar's own aim (back to it)
+local DEAD_BAND = math.rad(12)               -- smaller changes of Polestar's direction are a wobble ...
+local DRIFT = 1.5                            -- ... followed this fast (per second)
+
+local trail = {}                  -- Follow.Step's arguments, and fresh = given during this Sample
+local trailHooked = false
+
+local function hookFollow()
+    if trailHooked then return end
+    local N = nav()
+    local F = N and N.follow
+    if type(F) ~= "table" or type(F.Step) ~= "function" then return end
+    trailHooked = true
+    hooksecurefunc(F, "Step", function(xs, ys, _, left, n, S, px, py)
+        trail.xs, trail.ys, trail.left, trail.n, trail.S, trail.px, trail.py = xs, ys, left, n, S, px, py
+        trail.fresh = true
+    end)
+end
+
+-- Where the walk leads from the player over 'yards' (Polestar's frame: atan2(west, north)), or nil.
+-- Places past a turn of more than 90° from the player's segment, or past the walk's end, stay at
+-- that corner, so a switchback is led round, not across. No tables: it runs on every update.
+local function walkAngle(yards)
+    local xs, ys, left, n, S, px, py = trail.xs, trail.ys, trail.left, trail.n, trail.S, trail.px, trail.py
+    if type(xs) ~= "table" or type(ys) ~= "table" or type(left) ~= "table" or type(S) ~= "table"
+        or type(n) ~= "number" or type(px) ~= "number" or type(py) ~= "number" then return end
+    local idx, along, off, total = S.idx, S.along, S.off, left[1]
+    if type(idx) ~= "number" or type(along) ~= "number" or type(off) ~= "number" or type(total) ~= "number"
+        or idx < 2 or idx > n or off > WALK_OFF then return end
+    local segment = idx - 1
+    local ax, ay, bx, by = xs[segment], ys[segment], xs[idx], ys[idx]
+    local refX, refY = bx - ax, by - ay
+    local refLength = math.sqrt(refX * refX + refY * refY)
+    if refLength == 0 then return end
+    -- the player's place on the segment (S.along, in the walk's yards), and the rest of the segment
+    local startAlong, endAlong = total - left[segment], total - left[idx]
+    local t = endAlong > startAlong and (along - startAlong) / (endAlong - startAlong) or 0
+    t = math.max(0, math.min(1, t))
+    local fromX, fromY = ax + t * refX, ay + t * refY
+    local segmentLeft = (1 - t) * refLength
+    local walked = 0
+    local sumX, sumY = 0, 0
+    local stopped = false
+    for k = 1, #AHEAD_PARTS do
+        local want = AHEAD_PARTS[k] * yards
+        while not stopped and walked + segmentLeft < want do
+            walked = walked + segmentLeft
+            local s, e = segment + 1, segment + 2
+            fromX, fromY = xs[s], ys[s]
+            if e > n then
+                stopped = true
+            else
+                local dx, dy = xs[e] - xs[s], ys[e] - ys[s]
+                if dx * refX + dy * refY < 0 then -- more than 90° from where the player walks
+                    stopped = true
+                else
+                    segment, segmentLeft = s, math.sqrt(dx * dx + dy * dy)
+                end
+            end
+        end
+        local sx, sy = fromX, fromY
+        if not stopped then
+            local s, e = segment, segment + 1
+            local dx, dy = xs[e] - xs[s], ys[e] - ys[s]
+            local length = math.sqrt(dx * dx + dy * dy)
+            if length > 0 then
+                local part = (want - walked) / length
+                sx, sy = fromX + dx * part, fromY + dy * part
+            end
+        end
+        local dx, dy = sx - px, sy - py
+        local distance = math.sqrt(dx * dx + dy * dy)
+        if distance > 1 then
+            local weight = AHEAD_WEIGHTS[k] / distance
+            sumX, sumY = sumX + dx * weight, sumY + dy * weight
+        end
+    end
+    if sumX == 0 and sumY == 0 then return end
+    return math.atan2(sumY, sumX)
+end
+
+-- The steadier direction (a map bearing) for Polestar's direction 'polestarBearing', its aim (dn,
+-- dw: north, west yards from the player) and state; see above.
+local function steadied(polestarBearing, state, dn, dw, yards, walkWas)
+    local now = GetTime()
+    if walkWas and state == "travel" and dn and dw and yards and yards > 0 then
+        local ok, ahead = pcall(walkAngle, yards)
+        if ok and ahead then
+            -- Polestar's angle to its aim is atan2(dw, dn) - facing: the walk's is that much turned
+            local b = (polestarBearing + ahead - math.atan2(dw, dn)) % (2 * math.pi)
+            steadyBearing, steadyAt = b, now
+            return b
+        end
+    end
+    local delta = steadyBearing and (polestarBearing - steadyBearing + math.pi) % (2 * math.pi) - math.pi
+    if not delta or math.abs(delta) > DEAD_BAND or not steadyAt then
+        steadyBearing = polestarBearing
+    else
+        steadyBearing = (steadyBearing + delta * (1 - math.exp(-DRIFT * (now - steadyAt)))) % (2 * math.pi)
+    end
+    steadyAt = now
+    return steadyBearing
 end
 
 -- A state in which Polestar's arrow shows nothing (Polestar's own Nav.IsHiddenState: no target, in
@@ -357,7 +483,13 @@ function updatePolestarTarget()
         target.track = true
     end
 
-    local state, distance, angle, measured = sample()
+    local settings = Options.Pointers[questPointerIdent .. polestar]
+    if settings.steady then hookFollow() end
+    trail.fresh = false
+    local state, distance, angle, measured, dn, dw = sample()
+    -- (Nav.noWalk: Polestar found no walk there and points straight)
+    local N = nav()
+    local walkWas = trail.fresh and not (N and N.noWalk)
     local hidden = state ~= nil and (NO_DIRECTION[state] or hiddenState(state)) or false
     target.polestarHidden = hidden
     target.polestarArrived = state ~= nil and ARRIVED_STATES[state] or nil
@@ -366,6 +498,7 @@ function updatePolestarTarget()
     bearing = nil
     if angle and player.angle and (state == "travel" or state == "routing" or state == "instruction") then
         bearing = (player.angle + angle) % (2 * math.pi)
+        if settings.steady then bearing = steadied(bearing, state, dn, dw, settings.lookAhead, walkWas) end
     end
     if target.frame then
         target.frame.ownDistance = (state and not hidden and distance) or nil
@@ -883,6 +1016,23 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
                     Options.PolestarHidePin = value
                     Addon:UpdateHUDSettings()
                 end,
+            },
+            -- (steadied)
+            steady = {
+                type = "toggle",
+                order = 26,
+                name = "Steadier direction |cnRED_FONT_COLOR:(experimental)|r",
+                desc = "Polestar's arrow aims at single points ahead on the path, and when that point jumps, the arrow sways, sometimes even on a straight road. With this on, the pointer points where the walking path leads over the next yards (see Look ahead), as the Shortest Path pointer does. Where there is no path to follow, small wobbles of Polestar's direction are smoothed out instead. Polestar's own arrow is not changed.",
+                width = "full",
+            },
+            lookAhead = {
+                type = "range",
+                order = 27,
+                name = "Look ahead",
+                desc = "How far along the path (in yards) the pointer looks to find the way: farther turns earlier into bends and ignores more small wiggles, nearer follows the path more closely. Before a sharp turn it points at the corner. 0: only the smoothing.",
+                min = 0, max = 100, step = 5,
+                width = "full",
+                disabled = function() return not Options.Pointers[pointerKey].steady end,
             },
             -- the same setting as on the Speech tab
             SpeechPolestar = {

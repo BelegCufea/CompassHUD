@@ -110,7 +110,7 @@ local OTHER_SETTINGS = {
 -- A pointer type's fields that are not part of the look
 local OTHER_POINTER_FIELDS = {
     "value", "name", "enabled", "stRetexture", "worldmapTexture", "showDistance", "showTTA", "showQuest",
-    "distanceOffset", "ttaOffset", "questOffset", "lookAhead",
+    "distanceOffset", "ttaOffset", "questOffset", "lookAhead", "steady",
 }
 
 -- A marker source's settings besides its options (<prefix><name>) that are not part of the look

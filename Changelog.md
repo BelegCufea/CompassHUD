@@ -1,3 +1,9 @@
+# Unreleased
+
+## New
+
+- **Steadier direction for the Polestar pointer** (`Tracking → Polestar → Arrow → General`, experimental, off by default): the pointer follows where Polestar's walking path leads over the next yards (`Look ahead`), so it no longer sways on a straight road.
+
 # v2.6.0 (14.12.2026)
 
 ## New

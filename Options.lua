@@ -3308,6 +3308,8 @@ function Addon:ConstructDefaultsAndOptions()
         if k == polestar then
             pointersDefaults[questPointerIdent .. k].enabled = false
             pointersDefaults[questPointerIdent .. k].legIcons = true -- the leg's icon at a stop (Markers/Polestar.lua)
+            pointersDefaults[questPointerIdent .. k].steady = false -- experimental: steadier direction (steadied)
+            pointersDefaults[questPointerIdent .. k].lookAhead = 40 -- yards, with steady (walkAngle)
             pointersDefaults[questPointerIdent .. k].arrowStyle = "polestar" -- Polestar's arrow: as Polestar's own
             pointersDefaults[questPointerIdent .. k].freeRotate = true -- Polestar's arrow points at the target
             pointersDefaults[questPointerIdent .. k].textBacking = "veil" -- behind its texts: Polestar's soft veil
