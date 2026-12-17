@@ -126,16 +126,51 @@ end
 
 -- NPC windows open now (auction house, merchant, bank, mailbox, ...), by interaction type: the
 -- macro conditions of the Visibility State can't tell, so Options.HideAtNPC needs these events.
+-- The events don't always come in pairs (gossip turning into a merchant window, ...), so a missed
+-- hide must never keep the compass hidden: any hide forgets every window, then only those the game
+-- still reports as open are kept, and while any is kept it is checked again every second.
 local openInteractions = {}
+local seenInteractions = {}
+local interactionTicker
+local IsInteractingWithNpcOfType = C_PlayerInteractionManager and C_PlayerInteractionManager.IsInteractingWithNpcOfType
 
-local function onInteractionShow(_, interactionType)
-    openInteractions[interactionType or 0] = true
+-- Drops windows the game no longer reports as open; without the API only the hide event counts.
+local function pruneInteractions()
+    if IsInteractingWithNpcOfType then
+        for interactionType in pairs(openInteractions) do
+            local ok, open = pcall(IsInteractingWithNpcOfType, interactionType)
+            if not (ok and open) then
+                openInteractions[interactionType] = nil
+                Addon.DEBUG:Info("NPC window " .. tostring(interactionType) .. " no longer open (no hide event)")
+            end
+        end
+    end
+    if not next(openInteractions) and interactionTicker then
+        interactionTicker:Cancel()
+        interactionTicker = nil
+    end
     Addon:SetVisibility(shouldShowHUD())
 end
 
-local function onInteractionHide(_, interactionType)
-    openInteractions[interactionType or 0] = nil
+local function onInteractionShow(_, interactionType)
+    interactionType = interactionType or 0
+    openInteractions[interactionType] = true
+    seenInteractions[interactionType] = true
+    if IsInteractingWithNpcOfType and not interactionTicker then
+        interactionTicker = C_Timer.NewTicker(1, pruneInteractions)
+    end
     Addon:SetVisibility(shouldShowHUD())
+end
+
+local function onInteractionHide()
+    wipe(openInteractions)
+    if IsInteractingWithNpcOfType then
+        for interactionType in pairs(seenInteractions) do
+            local ok, open = pcall(IsInteractingWithNpcOfType, interactionType)
+            if ok and open then openInteractions[interactionType] = true end
+        end
+    end
+    pruneInteractions()
 end
 
 -- Effective HUD visibility: outside an instance and the Visibility macro condition says "show".
