@@ -2,6 +2,7 @@
 
 ## New
 
+- **Polestar's hints on the Polestar pointer** (`Tracking → Polestar → Arrow → General`): like Polestar's arrow, the pointer now shows an arrow up or down in front of the distance when the target is on another floor. Inside a gathering area it shows the profession's icon and what to do there, and while the character you escort is in sight it shows "Stay with her". Each one has its own toggle (`Floor hint`, `Gathering areas`, `Escorts`), all on by default.
 - **Steadier direction for the Polestar pointer** (`Tracking → Polestar → Arrow → General`, experimental, off by default): the pointer follows where Polestar's walking path leads over the next yards (`Look ahead`), so it no longer sways on a straight road.
 
 # v2.6.0 (14.12.2026)

@@ -91,6 +91,8 @@ function updateSpeech()
         and nameShown(star.frame, star.frame.QuestText) then
         limit = math.abs(star.shownAngle)
         candidate, name = star, star.text
+        -- an escort or a gathering area (Polestar's hints): its first line too, read once when it comes
+        if star.polestarNote then name = name .. ". " .. (star.polestarNote:match("^[^\n]+") or star.polestarNote) end
         distance = star.frame.ownDistance or pointerDistance(star.frame)
     end
 

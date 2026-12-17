@@ -161,12 +161,24 @@ function questPointerSetTexts(frame, dt)
     -- inside a quest's area the distance is to its place in the middle (gameDistance): a sign says so
     local glyph = frame.questID and frame.questID > 0 and questInArea(frame)
         and areaDistanceGlyphText(Options.AreaDistanceGlyph, frame.DistanceText:GetTextColor())
+    -- frame.floorTexture: up or down to the target's floor (Polestar's chevron, 32 px), in the text's color
+    if frame.floorTexture then
+        local r, g, b = frame.DistanceText:GetTextColor()
+        glyph = string.format("|T%s:0:0:0:0:32:32:0:32:0:32:%d:%d:%d|t", frame.floorTexture,
+            math.floor((r or 1) * 255 + 0.5), math.floor((g or 1) * 255 + 0.5), math.floor((b or 1) * 255 + 0.5))
+    end
     if glyph and glyph ~= "" then
         frame.DistanceText:SetText(glyph .. " " .. BreakUpLargeNumbers(distance))
     else
         frame.DistanceText:SetText(BreakUpLargeNumbers(distance))
     end
     if frame.timeHidden then return end
+    -- frame.ownNote: a line given with the target (Polestar's escort or gathering area) in the
+    -- arrival time's place
+    if frame.ownNote then
+        frame.TimeText:SetText(frame.ownNote)
+        return
+    end
     if frame.here then
         frame.TimeText:SetText(Options[hereTextKeys[frame.here]])
         return

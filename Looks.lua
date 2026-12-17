@@ -111,6 +111,8 @@ local OTHER_SETTINGS = {
 local OTHER_POINTER_FIELDS = {
     "value", "name", "enabled", "stRetexture", "worldmapTexture", "showDistance", "showTTA", "showQuest",
     "distanceOffset", "ttaOffset", "questOffset", "lookAhead", "steady",
+    -- Polestar's hints (what is shown)
+    "floorHint", "roamHint", "escortHint",
 }
 
 -- A marker source's settings besides its options (<prefix><name>) that are not part of the look

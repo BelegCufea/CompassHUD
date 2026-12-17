@@ -89,8 +89,11 @@ local function stopTracking()
     local target = supertrackTargets[polestar]
     if target then
         target.track = false
-        target.polestarArrived, target.polestarGlyph = nil, nil
-        if target.frame then target.frame.ownDistance, target.frame.totalTime = nil, nil end
+        target.polestarArrived, target.polestarGlyph, target.polestarRest, target.polestarNote = nil, nil, nil, nil
+        if target.frame then
+            target.frame.ownDistance, target.frame.totalTime = nil, nil
+            target.frame.floorTexture, target.frame.ownNote = nil, nil
+        end
     end
     bearing = nil
     turnBearing, turnVelocity, turnAt = nil, nil, nil
@@ -371,6 +374,92 @@ local function legGlyph()
     if ok and type(name) == "string" and name:match("^[%w%-_]+$") then return POLESTAR_UI_MEDIA .. name end
 end
 
+-- Polestar's words in the player's language (Polestar.L gives the key itself when it has none).
+local function polestarText(key)
+    local L = type(_G.Polestar) == "table" and _G.Polestar.L
+    local text = type(L) == "table" and L[key]
+    return type(text) == "string" and text or key
+end
+
+-- Up or down to the target's floor, as Polestar's arrow shows it left of its distance
+-- (Nav.FloorHint, read after Sample, while on the way): the chevron's file, or nil.
+local function floorTexture(state)
+    if state ~= "travel" and state ~= "unmapped" then return end
+    local N = nav()
+    if not N or type(N.FloorHint) ~= "function" then return end
+    local ok, hint = pcall(N.FloorHint)
+    if not ok then return end
+    if hint == "up" then return POLESTAR_UI_MEDIA .. "chevron-up" end
+    if hint == "down" then return POLESTAR_UI_MEDIA .. "chevron-down" end
+end
+
+-- Resting inside a gathering area of the guide's step (Polestar's "roam": the target's roam, the
+-- state arrived): Polestar's two lines ("Roam Red Cloud Mesa for Copper Ore", "Veins show on your
+-- minimap") and the profession's glyph (Media\UI\prof-*). The lines are put together as Polestar's
+-- arrow does (Arrow.lua roamLines): the Engine's roam (Engine.AreaRoam), what the step gathers
+-- (KindCraft.GatherObject) and the open ground's place name (KindCraft.AreaParts), handed to
+-- Nav.arrow.RoamLines; on a copy, so Polestar's own table is left as it is. Nil when any is missing.
+local function roamNote(t)
+    local P = _G.Polestar
+    local N = nav()
+    local E, KC, A = type(P) == "table" and P.Engine, type(P) == "table" and P.KindCraft, N and N.arrow
+    if not (type(E) == "table" and type(E.AreaRoam) == "function" and type(A) == "table"
+        and type(A.RoamLines) == "function") then return end
+    local ok, first, second, verb = pcall(function()
+        local found = E.AreaRoam()
+        if type(found) ~= "table" then return end
+        local roam = {}
+        for k, v in pairs(found) do roam[k] = v end
+        local guide = t.stepIndex and type(E.GetGuide) == "function" and E.GetGuide()
+        local step = type(guide) == "table" and type(guide.steps) == "table" and guide.steps[t.stepIndex]
+        local goal = type(step) == "table" and type(step.goals) == "table" and step.goals[t.goalIndex]
+        if type(KC) == "table" and type(goal) == "table" then
+            if goal.t == "skill" and type(KC.GatherObject) == "function" then
+                roam.what = KC.GatherObject({ index = t.stepIndex, title = step.title }, goal, nil, 2)
+            end
+            local c = roam.i and type(goal.candidates) == "table" and goal.candidates[roam.i]
+            if type(c) == "table" and c.near and type(KC.AreaParts) == "function" then
+                local place, zone, near = KC.AreaParts(c)
+                if near then roam.place, roam.zone, roam.near = place, zone, true end
+            end
+        end
+        local one, two = A.RoamLines(roam)
+        return one, two, roam.verb
+    end)
+    if not ok then
+        Addon.DEBUG:Info("Polestar roam: " .. tostring(first))
+        return
+    end
+    if type(first) ~= "string" then return end
+    local glyph
+    if type(A.RoamGlyph) == "function" then
+        local gok, name = pcall(A.RoamGlyph, verb)
+        if gok and type(name) == "string" and name:match("^[%w%-_]+$") then glyph = POLESTAR_UI_MEDIA .. name end
+    end
+    return type(second) == "string" and (first .. "\n" .. second) or first, glyph
+end
+
+-- The escorted NPC in sight (the target's escort; Nav.escort, what Polestar's arrow asks): it
+-- stops pointing (the game tells no NPC's place), shows its follow glyph (Media\UI\icon-group) and
+-- says "Stay with her" (him, close). Nil otherwise.
+local ESCORT_STATES = { travel = true, routing = true, arrived = true, unmapped = true }
+local function escortNote(t, state)
+    if not (t.escort and ESCORT_STATES[state]) then return end
+    local N = nav()
+    local E = N and N.escort
+    if type(E) ~= "table" or type(E.InSight) ~= "function" then return end
+    local ok, inSight = pcall(E.InSight, t.escort)
+    if not (ok and inSight) then return end
+    local sex
+    if type(E.Sex) == "function" then
+        local sok, value = pcall(E.Sex)
+        sex = sok and value or nil
+    end
+    local stay = sex == 3 and polestarText("Stay with her") or sex == 2 and polestarText("Stay with him")
+        or polestarText("Stay close")
+    return stay, POLESTAR_UI_MEDIA .. "icon-group"
+end
+
 -- Polestar's own setter (Polestar.Set), for the one Polestar setting on our page, or nil.
 local function polestarSetter()
     local set = type(_G.Polestar) == "table" and _G.Polestar.Set
@@ -433,6 +522,34 @@ function polestarAngle()
     return bearingAngle(turnBearing)
 end
 
+-- Polestar's line and glyph for an escort (settings.escortHint) or a gathering area
+-- (settings.roamHint), as its arrow shows them: note, glyph, "escort" / "roam"; nil otherwise.
+-- Polestar's live target (Nav.GetTarget, its internals) has the escort and the roam. The roam's
+-- line is put together again only every NOTE_SECONDS (it reads the guide's step).
+local NOTE_SECONDS = 0.5
+local roamCache = {}
+local function notes(state, settings)
+    if not (settings.escortHint or settings.roamHint) or not state then return end
+    local N = nav()
+    if not N or type(N.GetTarget) ~= "function" then return end
+    local ok, t = pcall(N.GetTarget)
+    if not (ok and type(t) == "table") then return end
+    if settings.escortHint then
+        local note, glyph = escortNote(t, state)
+        if note then return note, glyph, "escort" end
+    end
+    if settings.roamHint and state == "arrived" and t.roam then
+        local now = GetTime()
+        if roamCache.target ~= t or now - (roamCache.at or 0) >= NOTE_SECONDS then
+            roamCache.target, roamCache.at = t, now
+            roamCache.note, roamCache.glyph = roamNote(t)
+        end
+        if roamCache.note then return roamCache.note, roamCache.glyph, "roam" end
+    else
+        roamCache.target = nil
+    end
+end
+
 -- Called on every update (setSupertrackerPointers): points the Polestar pointer where Polestar's
 -- arrow points, or turns it off while Polestar has no target or steps aside.
 function updatePolestarTarget()
@@ -493,10 +610,17 @@ function updatePolestarTarget()
     local hidden = state ~= nil and (NO_DIRECTION[state] or hiddenState(state)) or false
     target.polestarHidden = hidden
     target.polestarArrived = state ~= nil and ARRIVED_STATES[state] or nil
-    target.polestarGlyph = state == "instruction" and Options.Pointers[questPointerIdent .. polestar].legIcons
-        and legGlyph() or nil
+    target.polestarGlyph = state == "instruction" and settings.legIcons and legGlyph() or nil
+    -- an escort or a gathering area: Polestar's line in the arrival time's place, its glyph at rest
+    local note, restGlyph, kind = notes(state, settings)
+    target.polestarNote, target.polestarRest = note, restGlyph and true or nil
+    if restGlyph then target.polestarGlyph = restGlyph end
+    local escorting = kind == "escort"
     bearing = nil
-    if angle and player.angle and (state == "travel" or state == "routing" or state == "instruction") then
+    if escorting then
+        -- (no direction to the escorted NPC: the pointer stays where it was, as Polestar's arrow)
+        bearing = turnBearing
+    elseif angle and player.angle and (state == "travel" or state == "routing" or state == "instruction") then
         bearing = (player.angle + angle) % (2 * math.pi)
         if settings.steady then bearing = steadied(bearing, state, dn, dw, settings.lookAhead, walkWas) end
     end
@@ -504,6 +628,9 @@ function updatePolestarTarget()
         target.frame.ownDistance = (state and not hidden and distance) or nil
         -- (after the arrival time: Common.lua)
         target.frame.totalTime = tripSeconds(state, distance, measured)
+        -- (in front of the distance, and in the arrival time's place: Common.lua)
+        target.frame.floorTexture = settings.floorHint and floorTexture(state) or nil
+        target.frame.ownNote = note
     end
 end
 
@@ -816,6 +943,8 @@ local function paintDial(quest, angle, rotation)
     local now = GetTime()
     local d = holder.dial
     local arrived = quest.polestarArrived
+    -- an escort or a gathering area: the dial at rest, as on arrival, with the glyph on its ring
+    local rest = quest.polestarRest and quest.polestarGlyph
     local distance = frame.ownDistance or (player.x and pointerDistance(frame)) or 0
     local turn
     if Options.Pointers[frame.pointerType].freeRotate then
@@ -823,25 +952,40 @@ local function paintDial(quest, angle, rotation)
     else
         turn = (frame.flipped and math.pi or 0) + (rotation or 0)
     end
-    local ok = pcall(A.PaintDial, d, look, dialStyle(A), arrived and "arrived" or "travel", turn, distance)
+    local ok = pcall(A.PaintDial, d, look, dialStyle(A), (arrived or rest) and "arrived" or "travel", turn, distance)
     if not ok then return false end
     -- the arrival's animation
-    if arrived then
+    if arrived or rest then
         frame.polestarArrivedAt = frame.polestarArrivedAt or now
         if type(A.PulseDial) == "function" then pcall(A.PulseDial, d, now - frame.polestarArrivedAt) end
     else
         frame.polestarArrivedAt = nil
     end
-    -- at a stop: the leg's glyph in the dial, as Polestar's arrow shows it
-    if quest.polestarGlyph and not arrived and d.legIcon then
+    -- at rest the ring alone (Polestar's arrived-ring, its glyph in the core's place) and no skin's
+    -- check, as Polestar's arrow; the full ring again otherwise
+    local N = nav()
+    local media = N and type(N.MEDIA) == "string" and N.MEDIA
+    if d.ring and media then
+        if rest and not d.restRing then
+            d.ring:SetTexture(media .. "arrived-ring")
+            d.restRing = true
+        elseif not rest and d.restRing then
+            d.ring:SetTexture(media .. "arrived")
+            d.restRing = nil
+        end
+    end
+    if rest and d.skinCheck then d.skinCheck:Hide() end
+    -- at a stop (or at rest): the glyph in the dial, as Polestar's arrow shows it
+    if quest.polestarGlyph and (rest or not arrived) and d.legIcon then
         for _, key in ipairs(ARROW_PARTS) do
             if d[key] then d[key]:Hide() end
         end
-        local size = A.DIAL * (tonumber(A.LEG_ICON_SIZE) or 0.6)
+        local share = rest and (tonumber(A.ROAM_GLYPH) or 0.44) or (tonumber(A.LEG_ICON_SIZE) or 0.6)
+        local size = A.DIAL * share
         d.legIcon:SetSize(size, size)
         d.legIcon:SetTexture(quest.polestarGlyph)
         d.legIcon:SetTexCoord(0, 1, 0, 1)
-        local r, g, b = navColor("arrow")
+        local r, g, b = navColor(rest and "arrowNear" or "arrow")
         d.legIcon:SetVertexColor(r or 1, g or 1, b or 1, 1)
         d.legIcon:Show()
     end
@@ -873,7 +1017,7 @@ function polestarLook(quest, rotation, angle)
         frame.texture:SetTexture(quest.polestarGlyph)
         frame.texture:SetTexCoord(0, 1, 0, 1)
         frame.texture:SetRotation(0)
-        local r, g, b = navColor("arrow")
+        local r, g, b = navColor(quest.polestarRest and "arrowNear" or "arrow")
         frame.texture:SetVertexColor(r or 1, g or 1, b or 1, 1)
     elseif frame.polestarGlyphShown then
         -- on the way again: the pointer's own texture, flipped and cropped as before
@@ -1009,7 +1153,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
                 type = "toggle",
                 order = 25,
                 name = "Hide the map pin pointer of Polestar's pin |cnRED_FONT_COLOR:(experimental)|r",
-                desc = "When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. After a reload, the pin counts as Polestar's when it lies right at Polestar's destination or at the end of the leg under way.",
+                desc = "When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. After a reload, the pin counts as Polestar's when it lies right at Polestar's destination or at the end of the leg under way.\n\n|cnRED_FONT_COLOR:Not together with WaypointUI's \"Track Polestar Waypoints\" (WaypointUI settings → Extensions → Polestar):|r WaypointUI then sets its own map pin at Polestar's target, which this option doesn't recognize as Polestar's, so you may see two pointers to the same place.",
                 width = "full",
                 get = function() return Options.PolestarHidePin end,
                 set = function(_, value)
@@ -1033,6 +1177,29 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
                 min = 0, max = 100, step = 5,
                 width = "full",
                 disabled = function() return not Options.Pointers[pointerKey].steady end,
+            },
+            -- what Polestar's arrow shows besides the way (updatePolestarTarget)
+            headerHints = { type = "header", order = 40, name = "Polestar's hints" },
+            floorHint = {
+                type = "toggle",
+                order = 41,
+                name = "Floor hint",
+                desc = "When the target is on another floor (in a building, a cave, a city's levels), an arrow up or down in front of the distance, as on Polestar's arrow.",
+                width = "full",
+            },
+            roamHint = {
+                type = "toggle",
+                order = 42,
+                name = "Gathering areas",
+                desc = "Inside the area where the guide's step has you mine, gather herbs, skin or fish: the pointer shows the profession's icon, and what to do there (\"Roam Red Cloud Mesa for Copper Ore\") in place of the arrival time, as Polestar's arrow does.",
+                width = "full",
+            },
+            escortHint = {
+                type = "toggle",
+                order = 43,
+                name = "Escorts",
+                desc = "While the character you escort is in sight: the pointer shows Polestar's escort icon and \"Stay with her\" (or him) in place of the arrival time, and stops turning, as Polestar's arrow does (the game doesn't tell where that character is).",
+                width = "full",
             },
             -- the same setting as on the Speech tab
             SpeechPolestar = {

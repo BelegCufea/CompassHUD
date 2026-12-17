@@ -3310,6 +3310,9 @@ function Addon:ConstructDefaultsAndOptions()
             pointersDefaults[questPointerIdent .. k].legIcons = true -- the leg's icon at a stop (Markers/Polestar.lua)
             pointersDefaults[questPointerIdent .. k].steady = false -- experimental: steadier direction (steadied)
             pointersDefaults[questPointerIdent .. k].lookAhead = 40 -- yards, with steady (walkAngle)
+            pointersDefaults[questPointerIdent .. k].floorHint = true -- up or down to the target's floor
+            pointersDefaults[questPointerIdent .. k].roamHint = true -- a gathering area's line and glyph
+            pointersDefaults[questPointerIdent .. k].escortHint = true -- "Stay with her" while escorting
             pointersDefaults[questPointerIdent .. k].arrowStyle = "polestar" -- Polestar's arrow: as Polestar's own
             pointersDefaults[questPointerIdent .. k].freeRotate = true -- Polestar's arrow points at the target
             pointersDefaults[questPointerIdent .. k].textBacking = "veil" -- behind its texts: Polestar's soft veil
