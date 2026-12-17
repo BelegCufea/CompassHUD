@@ -3935,6 +3935,10 @@ function Addon:ConstructDefaultsAndOptions()
     self.Options.args.Profiles.order = 900
 
     AceConfig:RegisterOptionsTable(Const.METADATA.NAME, self.Options)
+    -- the window the minimap button, the addon compartment and Edit Mode open (Ace3's default is
+    -- 700x500): roomier for the many options, still well inside a 1920x1080 screen at UI scale 1
+    -- (about 1365x768 UI units)
+    AceConfigDialog:SetDefaultSize(Const.METADATA.NAME, 1000, 680)
     local _, categoryID = AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, nil, nil, "Tabs")
     Addon.categoryID = categoryID
     AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Supertracker", Const.METADATA.NAME, "Supertracker")
