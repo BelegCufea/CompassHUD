@@ -1,8 +1,9 @@
 -- Polestar icons: the icons Polestar places on the minimap (quest objectives, hand-ins, available
 -- quests, rares and treasures, flight masters, docks, inns, services, the guide's target and spawn
--- spots, ...) as markers of their own module, and the end of the travel leg under way (the flight
--- master, dock or portal Polestar's arrow leads to) as a source of its own, so it can be turned on
--- alone. Both pages are tabs of Tracking -> Polestar (polestarOptionsPage, Options.lua).
+-- spots, ...) as markers of their own module; the end of the travel leg under way (the flight
+-- master, dock or portal Polestar's arrow leads to, from its public Nav.API.Target) and Polestar's
+-- final target (its target pin) as sources of their own, so each can be turned on alone. The pages
+-- are tabs of Tracking -> Polestar (polestarOptionsPage, Options.lua).
 -- Which icons exist is left to Polestar's own settings: only its layers that it draws on the
 -- minimap (and has not hidden) are read. Polestar draws all its map icons through Polestar.Pins,
 -- whose layers say whether they show on the minimap only when they are set; so Pins.SetLayer and
@@ -16,11 +17,14 @@ local ADDON_NAME, Addon = ...
 setfenv(1, Addon.env)
 
 local pairs, type, pcall, tostring, setmetatable, hooksecurefunc = pairs, type, pcall, tostring, setmetatable, hooksecurefunc
+local concat = table.concat
 
 local IsAddOnLoaded = C_AddOns.IsAddOnLoaded
 
-local TARGET_LAYER = "nav.target" -- Polestar's target pin: the leg end
+local TARGET_LAYER = "nav.target" -- Polestar's target pin: its final target (the destination)
+local ROUTE_LAYER = "nav.route"   -- the trip's stops (world map only): set again when the route changes
 local EDGE = { edge = true }      -- marker data of pins Polestar keeps at the minimap's rim
+local LEG_END_KEY = "legEnd"      -- the leg end's marker (there is one)
 
 local function ns()
     local polestar = _G.Polestar
@@ -39,7 +43,19 @@ end
 
 -- Polestar's layers as they were last set: name -> { pins = { pin, ... }, minimap = bool, edge = bool }
 local layers = {}
-local source, legSource -- the registrations' handles (icons, leg end)
+local source, legSource, destinationSource -- the registrations' handles (icons, leg end, destination)
+
+-- A layer set or cleared: scan again what shows it (the target pin and the route: where the leg
+-- ends and the destination; any other layer: the icons, and the leg end, which may take one over)
+local function rescanFor(name)
+    if name == TARGET_LAYER or name == ROUTE_LAYER then
+        if legSource then legSource:Rescan() end
+        if destinationSource then destinationSource:Rescan() end
+    else
+        if source then source:Rescan() end
+        if legSource then legSource:Rescan() end
+    end
+end
 
 local function hookLayers()
     local Pins = pinsTable()
@@ -53,14 +69,12 @@ local function hookLayers()
             -- drawn at the minimap's rim when out of range: at any distance here too
             edge = opts.edge == true,
         }
-        local handle = name == TARGET_LAYER and legSource or source
-        if handle then handle:Rescan() end
+        rescanFor(name)
     end)
     hooksecurefunc(Pins, "ClearLayer", function(name)
         if layers[name] then
             layers[name] = nil
-            local handle = name == TARGET_LAYER and legSource or source
-            if handle then handle:Rescan() end
+            rescanFor(name)
         end
     end)
 end
@@ -160,14 +174,71 @@ local function scanContext()
     return Pins, C, pc, px, py
 end
 
--- Polestar's target pin (the leg end) and its place, when Polestar shows it on this continent.
-local function legEndPin(Pins, C, pc)
+-- Polestar's target pin (its final target, Nav.GetTarget: the destination) and its place, when
+-- Polestar shows it on this continent.
+local function targetPin(Pins, C, pc)
     local layer = layers[TARGET_LAYER]
     if not (layer and call(Pins.IsLayerVisible, TARGET_LAYER)) then return end
     for _, pin in pairs(layer.pins) do
         local place = type(pin) == "table" and pinPlace(C, pin)
         if place and place[1] == pc then return pin, place end
     end
+end
+
+local function navTable()
+    local P = ns()
+    local N = P and P.Nav
+    return type(N) == "table" and N or nil
+end
+
+local function validPlace(place)
+    return type(place) == "table" and type(place.map) == "number"
+        and type(place.x) == "number" and type(place.y) == "number"
+end
+
+-- Where Polestar's arrow leads (its public Nav.API.Target, what the Polestar pointer reads): the
+-- stop of the leg under way (its 'next': flight master, dock, portal) while more legs follow, else
+-- the target. Returns that place (map, x, y in 0-1), its place in Polestar's world coordinates and
+-- whether it is a stop; nil without a target, while Polestar steps aside (handedOff, as its arrow)
+-- or on another continent.
+local function legEnd(C, pc)
+    local N = navTable()
+    local API = N and N.API
+    if type(API) ~= "table" or type(API.Target) ~= "function" then return end
+    local t = call(API.Target)
+    if not validPlace(t) or t.handedOff then return end
+    local stop = validPlace(t.next) and t.next or nil
+    local aim = stop or t
+    local c, wx, wy = call(C.MapToWorld, aim.map, aim.x * 100, aim.y * 100)
+    if c ~= pc or type(wx) ~= "number" or type(wy) ~= "number" then return end
+    return aim, { c, wx, wy }, stop ~= nil
+end
+
+local POLESTAR_UI_MEDIA = "Interface\\AddOns\\Polestar\\Media\\UI\\"
+
+-- Polestar's glyph for the way the trip goes on from the stop ahead (the flight, the boat, the
+-- portal, ...: Media\UI\travel-*, its arrow's Nav.arrow.LegGlyph), the leg after the one under way
+-- (found as API.Target finds the stop: legs to a point on the way are skipped). Nil when any of it
+-- is missing; "icon-goto" for a walk.
+local function stopGlyph()
+    local N = navTable()
+    if not N then return end
+    local arrow = N.arrow
+    if type(N.GetRoute) ~= "function" or type(arrow) ~= "table" or type(arrow.LegGlyph) ~= "function" then return end
+    local legs, ci = call(N.GetRoute)
+    if type(legs) ~= "table" or type(ci) ~= "number" then return end
+    while ci < #legs and type(legs[ci]) == "table" and legs[ci].via do ci = ci + 1 end
+    local after = legs[ci + 1]
+    if type(after) ~= "table" then return end
+    local name = call(arrow.LegGlyph, after)
+    if type(name) == "string" and name:match("^[%w%-_]+$") then return POLESTAR_UI_MEDIA .. name end
+end
+
+-- Polestar's arrow color (Nav.RGB "arrow", what its target pin wears), or nil
+local function arrowColor()
+    local N = navTable()
+    local r, g, b = call(N and N.RGB, "arrow")
+    if type(r) == "number" then return { r = r, g = g or 1, b = b or 1, a = 1 } end
 end
 
 -- The icon Polestar shows on the minimap at the leg end (the flight master's, the dock's, ...):
@@ -194,16 +265,26 @@ local function legEndIcon(Pins, C, legPlace)
     return best
 end
 
--- The end of the travel leg: Polestar's target pin (its layer nav.target, where its arrow leads:
--- the flight master, dock or portal of the leg under way, else the goal). A source of its own, so
--- it can be on without the other icons; shown at any distance, also while Polestar's own minimap
--- pins are off. It uses the shared marker settings unless "Use shared marker settings" is off.
--- It takes over the icon Polestar shows at its place (legEndIcon: that icon's look, which the
--- icons source then leaves out), larger and on a ring in Polestar's arrow color (the target pin's).
+-- The leg end's look at a stop without an icon to take over: Polestar's glyph for the way on in
+-- its arrow color, else its target mark.
+local function stopLook(Pins)
+    local glyph = stopGlyph()
+    if glyph then return glyph, arrowColor() end
+    return call(Pins.IconPath, "map:target"), arrowColor()
+end
+
+-- The end of the travel leg: where Polestar's arrow leads (legEnd: the flight master, dock or
+-- portal of the leg under way, else the goal). (Polestar's target pin, layer nav.target, is always
+-- the goal: that is the destination source below.) A source of its own, so it can be on without
+-- the other icons; shown at any distance, also while Polestar's own minimap pins are off. It uses
+-- the shared marker settings unless "Use shared marker settings" is off. It takes over the icon
+-- Polestar shows at its place (legEndIcon: that icon's look, which the icons source then leaves
+-- out); at a stop without one it shows Polestar's glyph for the way on (stopGlyph), at the goal
+-- Polestar's target pin; larger and on a ring in Polestar's arrow color.
 legSource = CompassHUD.RegisterMarkerSource({
     id = "PolestarLegEnd",
     name = "Polestar leg end",
-    description = "A marker where Polestar's arrow leads: the flight master, dock or portal where the travel leg under way ends, else the guide's goal. It is Polestar's own target pin, shown at any distance. Turn off \"Use shared marker settings\" to give it a look of its own.",
+    description = "A marker where Polestar's arrow leads: the flight master, dock or portal where the travel leg under way ends, else the goal. It is shown at any distance. Turn off \"Use shared marker settings\" to give it a look of its own.",
     enabledDesc = "Polestar has no public interface for its map pins, so a Polestar update may turn this off until CompassHUD is updated.",
     what = "leg end",
     isAvailable = polestarIconsLoaded,
@@ -257,25 +338,34 @@ legSource = CompassHUD.RegisterMarkerSource({
     scan = function(scan)
         local Pins, C, pc = scanContext()
         if not Pins then return end
-        local pin, place = legEndPin(Pins, C, pc)
-        if not pin then return end
-        local icon = legEndIcon(Pins, C, place) or false
+        local aim, place, isStop = legEnd(C, pc)
+        if not aim then return end
+        local icon = legEndIcon(Pins, C, place)
+        local pin = not isStop and not icon and targetPin(Pins, C, pc) or nil
+        local texture, color
+        if icon or pin then
+            texture, color = pinLook(Pins, icon or pin)
+        else
+            texture, color = stopLook(Pins)
+        end
+        local name = type(aim.title) == "string" and aim.title ~= "" and aim.title
+            or (icon or pin) and pinName(icon or pin) or nil
         local size, showRing = legSource:GetSetting("Size") or 1, legSource:GetSetting("Ring") and true or false
-        local node = scan:Get(pin)
-        local data = node and node.data
-        if data and data.icon == icon and data.size == size and data.ring == showRing then return end
-        local x, y = call(C.WorldToMap, place[1], place[2], place[3], scan.uiMapID)
-        if type(x) ~= "number" or type(y) ~= "number" then return end
-        local texture, color = pinLook(Pins, icon or pin)
-        local _, ring = pinLook(Pins, pin)
-        scan:Add(pin, {
-            mapID = scan.uiMapID, mapX = x / 100, mapY = y / 100,
-            name = pinName(pin),
+        local ring = showRing and arrowColor() or nil
+        -- added again only when something of it changed
+        local look = concat({ aim.map, aim.x, aim.y, tostring(name), tostring(texture), size, tostring(showRing),
+            color and (color.r .. "," .. color.g .. "," .. color.b) or "-",
+            ring and (ring.r .. "," .. ring.g .. "," .. ring.b) or "-" }, ":")
+        local node = scan:Get(LEG_END_KEY)
+        if node and node.data and node.data.look == look then return end
+        scan:Add(LEG_END_KEY, {
+            mapID = aim.map, mapX = aim.x, mapY = aim.y,
+            name = name,
             texture = texture,
             color = color,
             scale = size,
-            ring = showRing and ring or nil,
-            data = { icon = icon, size = size, ring = showRing },
+            ring = ring,
+            data = { look = look },
         })
     end,
     bypassesRadius = function() return true end,
@@ -283,10 +373,80 @@ legSource = CompassHUD.RegisterMarkerSource({
     staysOnHUD = function() return legSource:GetSetting("StayOnHUD") end,
 })
 
+-- Polestar's final target: its target pin (layer nav.target), as Polestar draws it, larger and on a
+-- ring in its color. Not shown while the leg end is on and already there (on the last leg).
+destinationSource = CompassHUD.RegisterMarkerSource({
+    id = "PolestarDestination",
+    name = "Polestar destination",
+    description = "A marker at Polestar's final target, the goal of the whole trip, also while the trip goes on by flight master, boat or portal first. It is Polestar's own target pin, shown at any distance. On the last leg the leg end marker is the same place: then only the leg end is shown, while it is on. Turn off \"Use shared marker settings\" to give it a look of its own.",
+    enabledDesc = "Polestar has no public interface for its map pins, so a Polestar update may turn this off until CompassHUD is updated.",
+    what = "destination",
+    isAvailable = polestarIconsLoaded,
+    options = {
+        {
+            key = "Size",
+            type = "range",
+            name = "Size",
+            desc = "The destination's icon size, relative to the other icons.",
+            min = 0.5, max = 2.5, step = 0.05, isPercent = true,
+            default = 1.3,
+            look = true,
+        },
+        {
+            key = "Ring",
+            type = "toggle",
+            name = "Ring",
+            desc = "A ring in Polestar's arrow color behind the destination, so it stands out among the other icons.",
+            default = true,
+            look = true,
+        },
+        {
+            key = "StayOnHUD",
+            type = "toggle",
+            name = "Stay on HUD",
+            desc = "When the destination is outside the compass, it stays at the compass's edge on the side where it lies, like the pointers with \"Pointers stay on HUD\" (with the out-of-HUD indicator when Supertracker -> \"Pointer Out-of-HUD indicator\" is on).",
+            default = true,
+        },
+    },
+    speech = {
+        default = false,
+        name = "Polestar destination",
+        desc = "The destination marker of Tracking -> Polestar -> Destination (turn it on there).",
+    },
+    scan = function(scan)
+        local Pins, C, pc = scanContext()
+        if not Pins then return end
+        local pin, place = targetPin(Pins, C, pc)
+        if not pin then return end
+        if legSource:GetSetting("Enabled") then
+            local aim, _, isStop = legEnd(C, pc)
+            if aim and not isStop then return end -- (the leg end shows it)
+        end
+        local size, showRing = destinationSource:GetSetting("Size") or 1, destinationSource:GetSetting("Ring") and true or false
+        local node = scan:Get(pin)
+        local data = node and node.data
+        if data and data.size == size and data.ring == showRing then return end
+        local x, y = call(C.WorldToMap, place[1], place[2], place[3], scan.uiMapID)
+        if type(x) ~= "number" or type(y) ~= "number" then return end
+        local texture, color = pinLook(Pins, pin)
+        scan:Add(pin, {
+            mapID = scan.uiMapID, mapX = x / 100, mapY = y / 100,
+            name = pinName(pin),
+            texture = texture,
+            color = color,
+            scale = size,
+            ring = showRing and color or nil,
+            data = { size = size, ring = showRing },
+        })
+    end,
+    bypassesRadius = function() return true end,
+    staysOnHUD = function() return destinationSource:GetSetting("StayOnHUD") end,
+})
+
 source = CompassHUD.RegisterMarkerSource({
     id = "PolestarIcons",
     name = "Polestar icons",
-    description = "Shows the icons Polestar places on the minimap: those Polestar's own settings show there. Its target pin is the Leg end tab's.",
+    description = "Shows the icons Polestar places on the minimap: those Polestar's own settings show there. Its target pin is the Destination tab's.",
     enabledDesc = "Polestar has no public interface for its icons, so a Polestar update may turn this off until CompassHUD is updated.",
     what = "icon",
     isAvailable = polestarIconsLoaded,
@@ -304,11 +464,11 @@ source = CompassHUD.RegisterMarkerSource({
         -- the icon the leg end takes over, while the leg end is on
         local legIcon
         if legSource:GetSetting("Enabled") and legSource:GetSetting("TakeOver") then
-            local legPin, legPlace = legEndPin(Pins, C, pc)
-            legIcon = legPin and legEndIcon(Pins, C, legPlace)
+            local aim, legPlace = legEnd(C, pc)
+            legIcon = aim and legEndIcon(Pins, C, legPlace)
         end
         for name, layer in pairs(layers) do
-            -- (the target pin is the leg end source's)
+            -- (the target pin is the destination source's)
             if name ~= TARGET_LAYER and layer.minimap and call(Pins.IsLayerVisible, name) then
                 for _, pin in pairs(layer.pins) do
                     if type(pin) == "table" and not pin.areaOnly and pin ~= legIcon then

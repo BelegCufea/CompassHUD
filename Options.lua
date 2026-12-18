@@ -3913,14 +3913,14 @@ function Addon:ConstructDefaultsAndOptions()
     local polestarKey = questPointerIdent .. polestar
     local polestarOptions = pointersOptionsArgs[polestarKey]
     pointersOptionsArgs[polestarKey] = nil
-    -- with the pages of Polestar's leg end and minimap icons (Markers/PolestarIcons.lua) as tabs
-    local onPolestarPage = { PolestarLegEnd = true, PolestarIcons = true }
+    -- with the pages of Polestar's leg end, destination and minimap icons (Markers/PolestarIcons.lua) as tabs
+    local onPolestarPage = { PolestarLegEnd = true, PolestarDestination = true, PolestarIcons = true }
     local polestarPages = {}
     for _, source in ipairs(markerModules) do
         if onPolestarPage[source.prefix] then polestarPages[source.prefix] = source.optionsPage end
     end
     TrackingOption.args.Polestar = polestarOptionsPage(polestarKey, polestarOptions,
-        polestarPages.PolestarLegEnd, polestarPages.PolestarIcons)
+        polestarPages.PolestarLegEnd, polestarPages.PolestarDestination, polestarPages.PolestarIcons)
     TrackingOption.args.WaypointUI = WaypointUIOptions -- (Markers/WaypointUI.lua)
     TrackingOption.args.SharedMarkers = SharedMarkerOptions -- with the Supertrack keybind tab
     TrackingOption.args.POITrack = POITrackOptions

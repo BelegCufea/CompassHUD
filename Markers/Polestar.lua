@@ -1031,8 +1031,9 @@ end
 -- The Polestar page under Tracking: the Arrow tab (the pointer: General with on/off, and the
 -- pointer type's own Textures and Texts tabs, 'pointerOptions', built with the other pointer types
 -- in Options.lua; they read and write Options.Pointers[pointerKey] themselves), then the pages of
--- the marker sources of Markers/PolestarIcons.lua: Leg end ('legPage') and Minimap icons ('iconsPage').
-function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
+-- the marker sources of Markers/PolestarIcons.lua: Leg end ('legPage'), Destination
+-- ('destinationPage') and Minimap icons ('iconsPage').
+function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPage, iconsPage)
     local textures = pointerOptions.args.Textures
     local texts = pointerOptions.args.Texts
     -- (on the General tab here; the SuperTracker diamond is the game's target's, not this one's)
@@ -1216,12 +1217,18 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
     }
     -- the marker sources' pages (Markers/PolestarIcons.lua) as tabs of their own
     legPage.order, legPage.name = 20, "Leg end"
-    -- the leg end is shown at any distance: no scanning radius (it still fades with the distance)
-    local legGeneral = legPage.args.Settings.args
-    legGeneral.PolestarLegEndRadius = nil
-    if legGeneral.PolestarLegEndOpacityDescription then
-        legGeneral.PolestarLegEndOpacityDescription.name = "The leg end is shown at any distance; it fades from the maximum to the minimum opacity as it gets farther away."
+    destinationPage.order, destinationPage.name = 25, "Destination"
+    -- the leg end and the destination are shown at any distance: no scanning radius (they still
+    -- fade with the distance)
+    local function anyDistance(page, prefix, what)
+        local settings = page.args.Settings.args
+        settings[prefix .. "Radius"] = nil
+        if settings[prefix .. "OpacityDescription"] then
+            settings[prefix .. "OpacityDescription"].name = "The " .. what .. " is shown at any distance; it fades from the maximum to the minimum opacity as it gets farther away."
+        end
     end
+    anyDistance(legPage, "PolestarLegEnd", "leg end")
+    anyDistance(destinationPage, "PolestarDestination", "destination")
     iconsPage.order, iconsPage.name = 30, "Minimap icons"
     return {
         type = "group",
@@ -1248,6 +1255,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, iconsPage)
                 },
             },
             LegEnd = legPage,
+            Destination = destinationPage,
             Icons = iconsPage,
         },
     }

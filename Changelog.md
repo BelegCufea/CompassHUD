@@ -1,3 +1,13 @@
+# Unreleased
+
+## New
+
+- **Polestar destination** (`Tracking → Polestar → Destination`, off by default): a marker at the goal of Polestar's whole trip, also while the trip first goes by flight master, boat or portal.
+
+## Fixed
+
+- **Polestar leg end** (`Tracking → Polestar → Leg end`): it now really shows where the leg under way ends (the flight master, dock or portal), not the trip's goal, with Polestar's icon for how the trip goes on from there.
+
 # v2.6.1 (17.12.2026)
 
 ## New
