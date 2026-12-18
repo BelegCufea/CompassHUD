@@ -3315,6 +3315,11 @@ function Addon:ConstructDefaultsAndOptions()
         if k == polestar then
             pointersDefaults[questPointerIdent .. k].enabled = false
             pointersDefaults[questPointerIdent .. k].legIcons = true -- the leg's icon at a stop (Markers/Polestar.lua)
+            -- Polestar's map pin in Polestar's look (polestarPinLook)
+            pointersDefaults[questPointerIdent .. k].stRetexture = true
+            pointersDefaults[questPointerIdent .. k].stLegIcons = true
+            pointersDefaults[questPointerIdent .. k].stStopColor = true
+            pointersDefaults[questPointerIdent .. k].stTintWaypoint = true
             pointersDefaults[questPointerIdent .. k].steady = false -- experimental: steadier direction (steadied)
             pointersDefaults[questPointerIdent .. k].lookAhead = 40 -- yards, with steady (walkAngle)
             pointersDefaults[questPointerIdent .. k].floorHint = true -- up or down to the target's floor

@@ -3,6 +3,7 @@
 ## New
 
 - **Polestar destination** (`Tracking → Polestar → Destination`, off by default): a marker at the goal of Polestar's whole trip, also while the trip first goes by flight master, boat or portal.
+- **Polestar's map pin in Polestar's look** (`Tracking → Polestar → Arrow → Textures → Re-texture SuperTracker`, on by default): when Polestar sets the game's map pin, the SuperTracker diamond and WaypointUI's waypoint show Polestar's icons and colors, with a travel icon at each stop of the route.
 
 ## Fixed
 
