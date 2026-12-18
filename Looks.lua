@@ -78,6 +78,8 @@ local POINTER_FIELDS = {
     "pointToCompass",
     -- Polestar's arrow and the background behind its texts
     "arrowStyle", "freeRotate", "legIcons", "textBacking", "textBackingColor", "textBackingOverlap",
+    -- Polestar's map pin in Polestar's look (the diamond, WaypointUI)
+    "stLegIcons", "stStopColor", "stTintWaypoint",
 }
 for _, text in ipairs({ "distance", "tta", "quest" }) do
     for _, suffix in ipairs(FONT_SUFFIXES) do

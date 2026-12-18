@@ -282,8 +282,11 @@ function updateSuperTrackedTexture(activeID)
     local options = frame and Options.Pointers[frame.pointerType]
     local moreArgs = questPoint and questPoint.moreArgs
     local icon = SuperTrackedFrame.Icon
+    -- Polestar's map pin in Polestar's look (Markers/Polestar.lua): before the pointer's own
+    -- texture, also while the Map Pin pointer is hidden for it
+    local polestarTexture, polestarColor, polestarTint = polestarPinLook()
 
-    if not (options and (options.stRetexture or (moreArgs and moreArgs.stRetexture)) and IsSuperTrackingAnything()) then
+    if not polestarTexture and not (options and (options.stRetexture or (moreArgs and moreArgs.stRetexture)) and IsSuperTrackingAnything()) then
         if STtexture.applied then
             if STtexture.masked then
                 icon:RemoveMaskTexture(STtexture.mask)
@@ -296,6 +299,7 @@ function updateSuperTrackedTexture(activeID)
                 STtexture.border:Hide()
             end
             icon:SetScale(1)
+            icon:SetVertexColor(1, 1, 1, 1)
             if STtexture.iconSize then
                 icon:SetSize(STtexture.iconSize, STtexture.iconSize)
             end
@@ -339,8 +343,11 @@ function updateSuperTrackedTexture(activeID)
     end
 
     -- === Texture or atlas, same choice as applyPointerTexture ===
-    local texture, atlas, texCoords
-    if questPoint.texture and (options.worldmapTexture or (moreArgs and moreArgs.worldmapTexture)) then
+    local texture, atlas, texCoords, scale, circle
+    if polestarTexture then
+        -- (the diamond's own size: the pointer's scale is made for Polestar's arrow)
+        texture, scale, circle = polestarTexture, 1, false
+    elseif questPoint.texture and (options.worldmapTexture or (moreArgs and moreArgs.worldmapTexture)) then
         texture = questPoint.texture
         -- a part of a texture sheet (e.g. a HandyNotes icon)
         texCoords = questPoint.iconTexCoords
@@ -351,24 +358,31 @@ function updateSuperTrackedTexture(activeID)
         -- a texture file in the pointer texture list (Shortest Path's pin)
         if isTexturePath(atlas) then texture, atlas = atlas, nil end
     end
-    local scale =(questPoint.completed and options.textureAltScale or options.textureScale) * (frame.scaleMultiplier or 1)
-    local circle = questPoint.circle and true or false
+    if not polestarTexture then
+        scale = (questPoint.completed and options.textureAltScale or options.textureScale) * (frame.scaleMultiplier or 1)
+        circle = questPoint.circle and true or false
+    end
     -- the same texture on WaypointUI's icon, which hides the game's diamond (Markers/WaypointUI.lua)
-    updateWaypointUITexture(texture, atlas, texCoords, circle)
+    updateWaypointUITexture(texture, atlas, texCoords, circle, polestarColor, polestarTint)
 
     -- Runs on every HUD update: change the icon only when something differs from what was applied
     -- (or the game replaced it with its own atlas), so frames that watch it (Edit Mode, other
     -- addons) are not made to re-layout all the time.
     local last = STtexture.last
+    local r, g, b = 1, 1, 1
+    if polestarColor then r, g, b = polestarColor.r, polestarColor.g, polestarColor.b end
     if STtexture.applied and last.valid and last.texture == texture and last.atlas == atlas
-        and last.scale == scale and last.circle == circle and last.texCoords == texCoords then
+        and last.scale == scale and last.circle == circle and last.texCoords == texCoords
+        and last.r == r and last.g == g and last.b == b then
         -- with a texture applied the icon has no atlas; an atlas there means the game set its own
         if not icon.GetAtlas or icon:GetAtlas() == atlas then
             return
         end
     end
     last.valid, last.texture, last.atlas, last.scale, last.circle = true, texture, atlas, scale, circle
-    last.texCoords = texCoords
+    last.texCoords, last.r, last.g, last.b = texCoords, r, g, b
+    -- (Polestar's glyphs are white: its color tints them; every other texture keeps its own colors)
+    icon:SetVertexColor(r, g, b, 1)
 
     if texture then
         icon:SetTexture(texture)

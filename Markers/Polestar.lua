@@ -344,6 +344,15 @@ local function loginPinIsPolestars()
     return loginState == true
 end
 
+-- Whether the game's map pin is Polestar's (set by Polestar itself, or by WaypointUI for it)
+local function pinIsPolestars()
+    if polestarOwnsPin() then
+        loginState = false -- Polestar has it again: the login check is over
+        return true
+    end
+    return loginPinIsPolestars()
+end
+
 -- The veto (asked once per update while the game tracks a target): only the map pin's pointer,
 -- and only while the Polestar pointer is on (else Polestar's way would have no pointer at all)
 local USER_WAYPOINT = Enum.SuperTrackingType.UserWaypoint
@@ -351,11 +360,7 @@ pointerVetoes[OWNER .. ": Polestar's map pin"] = { fn = function(stType)
     if stType ~= USER_WAYPOINT or not Options.PolestarHidePin then return false end
     local settings = Options.Pointers[questPointerIdent .. polestar]
     if not (settings and settings.enabled and api()) then return false end
-    if polestarOwnsPin() then
-        loginState = false -- Polestar has it again: the login check is over
-        return true
-    end
-    return loginPinIsPolestars()
+    return pinIsPolestars()
 end }
 
 -- At a stop of the trip where the next leg starts (Polestar's "instruction": fly, take the boat,
@@ -1028,6 +1033,98 @@ function polestarLook(quest, rotation, angle)
     end
 end
 
+------------------------------------------------------------------------------------------------
+-- "Re-texture SuperTracker" for Polestar's map pin (the Polestar pointer's stRetexture, on by
+-- default; it only matters with Polestar's "Blizzard waypoint" on, off by default): while the game
+-- tracks the map pin and the pin is Polestar's (pinIsPolestars: set by Polestar itself or by
+-- WaypointUI for it), the game's diamond and, with the WaypointUI integration, WaypointUI's icon
+-- (updateSuperTrackedTexture, Common.lua) show Polestar's look, as its arrow shows it:
+--   * at Polestar's destination (API.Target) Polestar's target pin icon (Pins.IconPath
+--     "map:target") in its arrow color (Nav.RGB "arrow");
+--   * at a stop of the route (any other place: the leg's stop is where Polestar puts the pin)
+--     with stLegIcons the glyph of the way of travel that starts there (pinStopGlyph), with
+--     stStopColor in Polestar's arrival color (Nav.RGB "arrowNear", the color of the glyph on its
+--     arrow), else the target icon / the arrow color;
+--   * with stTintWaypoint the color also goes on WaypointUI's whole waypoint (Markers/WaypointUI.lua).
+-- Nav.GetRoute, Nav.arrow.LegGlyph, Nav.RGB and Pins.IconPath are Polestar's internals: presence-
+-- checked and in pcall. (Moved here from CufeaTweaks, which dressed the pins Polestar sends to
+-- WaypointUI; here the look also follows a pin already shown and the game's own diamond.)
+------------------------------------------------------------------------------------------------
+
+local IsSuperTrackingUserWaypoint = C_SuperTrack.IsSuperTrackingUserWaypoint
+local PIN_LOOK_SECONDS = 0.25 -- read the pin's look again this often
+local TARGET_ICON = "Interface\\AddOns\\Polestar\\Media\\Map\\icon-target"
+
+local pinLookAt
+local pinTexture
+local pinColor = { r = 1, g = 1, b = 1, a = 1 }
+local pinHasColor = false
+
+-- The glyph of the way of travel at the route's stop (as Polestar's Travel.Stop picks the stop from
+-- Nav.GetRoute: from the current leg, past legs to a point on the way; a walk's end wears the next
+-- leg's glyph, a ride's boarding point the ride's own), or nil.
+local function pinStopGlyph(N)
+    local legs, ci = call(N.GetRoute)
+    if type(legs) ~= "table" or type(ci) ~= "number" or #legs <= 1 or ci > #legs then return end
+    local k = ci
+    while k < #legs and type(legs[k]) == "table" and legs[k].via do k = k + 1 end
+    local leg = legs[k]
+    if type(leg) ~= "table" then return end
+    if leg.kind == "walk" then
+        if k == #legs then return end -- the last walk: the target itself
+        leg = legs[k + 1]
+    end
+    local A = arrowTable()
+    local name = A and call(A.LegGlyph, leg)
+    if type(name) == "string" and name:match("^[%w%-_]+$") then return POLESTAR_UI_MEDIA .. name end
+end
+
+local function targetIcon()
+    local P = _G.Polestar
+    local Pins = type(P) == "table" and P.Pins
+    local path = type(Pins) == "table" and call(Pins.IconPath, "map:target")
+    return type(path) == "string" and path or TARGET_ICON
+end
+
+local function readPinLook(settings)
+    pinTexture, pinHasColor = nil, false
+    local N = nav()
+    local API = api()
+    if not (N and API and IsSuperTrackingUserWaypoint and IsSuperTrackingUserWaypoint()) then return end
+    if not pinIsPolestars() then return end
+    local map, x, y = userPin()
+    if not map then return end
+    local target = call(API.Target)
+    local atStop = not (type(target) == "table" and samePlace(target, map, x, y))
+    local r, g, b
+    if atStop and settings.stStopColor then r, g, b = navColor("arrowNear") end
+    if not r then r, g, b = navColor("arrow") end
+    if r then
+        pinColor.r, pinColor.g, pinColor.b = r, g, b
+        pinHasColor = true
+    end
+    pinTexture = atStop and settings.stLegIcons and pinStopGlyph(N) or targetIcon()
+end
+
+-- Polestar's look for the game's tracked map pin while it is Polestar's and its "Re-texture
+-- SuperTracker" is on: texture (a file), color ({ r, g, b, a }, the same table each time; nil
+-- without Polestar's colors) and whether that color goes on WaypointUI's whole waypoint. Nil
+-- otherwise. Asked on every HUD update, read again every 0.25 s.
+function polestarPinLook()
+    local settings = Options.Pointers[questPointerIdent .. polestar]
+    if not (settings and settings.stRetexture) then
+        pinTexture, pinLookAt = nil, nil
+        return
+    end
+    local now = GetTime()
+    if not pinLookAt or now - pinLookAt >= PIN_LOOK_SECONDS then
+        pinLookAt = now
+        readPinLook(settings)
+    end
+    if not pinTexture then return end
+    return pinTexture, pinHasColor and pinColor or nil, settings.stTintWaypoint and pinHasColor
+end
+
 -- The Polestar page under Tracking: the Arrow tab (the pointer: General with on/off, and the
 -- pointer type's own Textures and Texts tabs, 'pointerOptions', built with the other pointer types
 -- in Options.lua; they read and write Options.Pointers[pointerKey] themselves), then the pages of
@@ -1036,9 +1133,38 @@ end
 function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPage, iconsPage)
     local textures = pointerOptions.args.Textures
     local texts = pointerOptions.args.Texts
-    -- (on the General tab here; the SuperTracker diamond is the game's target's, not this one's)
+    -- (on the General tab here)
     textures.args.enabled = nil
-    textures.args.stRetexture = nil
+    -- the game's diamond (and WaypointUI's icon) in Polestar's look while it marks Polestar's pin
+    -- (polestarPinLook); the other three only with it on
+    local function noRetexture() return not Options.Pointers[pointerKey].stRetexture end
+    textures.args.stRetexture.desc = "While the game tracks a map pin Polestar set (Polestar's setting \"Blizzard waypoint\", also when WaypointUI sets it for Polestar), the SuperTracker diamond shows Polestar's look: its target icon at the destination, in its arrow color. With WaypointUI (Tracking → WaypointUI), so does WaypointUI's icon. This pointer's own texture isn't used: Polestar's arrow can't be shown there."
+    textures.args.stLegIcons = {
+        type = "toggle",
+        order = 16,
+        name = "Travel icons at stops",
+        desc = "At a stop of Polestar's route (a flight master, a dock, a portal, ...), the icon of the way of travel that starts there, as Polestar's arrow shows it (flight, boat, zeppelin, portal, tram, lift, ...). Off: Polestar's target icon at every pin.",
+        width = "full",
+        disabled = noRetexture,
+    }
+    textures.args.stStopColor = {
+        type = "toggle",
+        order = 17,
+        name = "Arrival color at stops",
+        desc = "At a stop of Polestar's route, Polestar's arrival color (the one its arrow shows travel icons in); the destination keeps the arrow color. Both are set in Polestar's settings (arrow colors). Off: the arrow color at every pin.",
+        width = "full",
+        disabled = noRetexture,
+    }
+    textures.args.stTintWaypoint = {
+        type = "toggle",
+        order = 18,
+        name = "Color WaypointUI's whole waypoint",
+        desc = "The color goes on all of WaypointUI's waypoint, not only its icon: the beam, the distance and arrival texts, the label's arrow and the arrow at the screen edge. Off: only the icon.",
+        width = "full",
+        disabled = function()
+            return noRetexture() or not (waypointUILoaded() and Options.WaypointUIEnabled)
+        end,
+    }
     -- Polestar's target has no turn-in: only the progress pointer's texture
     for _, key in ipairs({ "headerTurnIn", "atlasAltIDPreview", "atlasAltID", "textureAltScale",
             "textureAltRotate", "atlasAltCustom" }) do
