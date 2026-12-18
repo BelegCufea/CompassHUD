@@ -9,6 +9,10 @@
 
 - **Polestar leg end** (`Tracking → Polestar → Leg end`): it now really shows where the leg under way ends (the flight master, dock or portal), not the trip's goal, with Polestar's icon for how the trip goes on from there.
 
+## Misc
+
+- Updated Ace3 library
+
 # v2.6.1 (17.12.2026)
 
 ## New
