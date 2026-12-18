@@ -1,0 +1,24 @@
+# Once a week: does Questie's master branch still have what CompassHUD's Questie markers read,
+# and does Questie.API have anything new? Opens an issue in this repo only when something changed.
+# See .github/questie-watch/check.sh. Can also be started by hand on the Actions tab.
+name: Questie watch
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+
+# The token GitHub gives this run works only on this repository: read the code, open issues.
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check Questie
+        run: bash .github/questie-watch/check.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
