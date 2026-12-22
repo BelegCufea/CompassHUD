@@ -1,3 +1,13 @@
+# Unreleased
+
+## Fixed
+
+- **Questie icons** (`Tracking → Questie`):
+  - A grey `!` turns yellow on the compass too when you reach the quest's level.
+  - Quests started by an item or object show the quest's `!` instead of a plain loot bag or cogwheel.
+  - Objectives only your party members still need are called "Party objective", and the supertrack keybind sets a map waypoint there when you don't have the quest.
+  - NPCs and objects shown on the map from Questie's Journey no longer have "(any)" after the name.
+
 # v2.6.2 (18.12.2026)
 
 ## New

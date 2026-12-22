@@ -13,6 +13,7 @@ local pairs, ipairs, type, pcall = pairs, ipairs, type, pcall
 
 local IsAddOnLoaded = C_AddOns.IsAddOnLoaded
 local GetTradeSkillDisplayName = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
+local GetLogIndexForQuestID = C_QuestLog.GetLogIndexForQuestID
 
 local function questieLoaded()
     return IsAddOnLoaded("Questie") and true or false
@@ -56,11 +57,38 @@ local function getQuestieMap()
     return questieMap
 end
 
+-- An objective only the party members still need (the player finished it, or doesn't have the quest)
+local function isPartyObjective(data)
+    local objective = data.ObjectiveData
+    return type(objective) == "table" and objective.IsPartyObjective or false
+end
+
+-- The quest the supertrack keybinding tracks; nil = it sets a map waypoint at the icon
+local function trackedQuestID(data)
+    local questType = questTypes[data.Type]
+    if not (questType and questType.inLog and data.Id) then return end
+    if isPartyObjective(data) and not GetLogIndexForQuestID(data.Id) then return end
+    return data.Id
+end
+
+-- The icon's picture. A quest started by an item or object is drawn by Questie as a loot bag or
+-- cogwheel with the quest's icon as a badge: the quest's icon is used for it.
+local function iconTexture(icon, data)
+    if data.StarterType and type(Questie.usedIcons) == "table" then
+        local questIcon = Questie.usedIcons[data.Icon]
+        if questIcon then return questIcon end
+    end
+    return icon.texture and icon.texture:GetTexture()
+end
+
 -- The kind of icon: quest icon type, or the townsfolk category of Questie's menu
 local function typeLabel(data, category)
     if data.Type ~= "manual" then
+        if isPartyObjective(data) then return "Party objective" end
         return questTypes[data.Type] and questTypes[data.Type].label
     end
+    -- shown from Questie's Journey: no category
+    if category == "any" then return end
     -- (pcall in its own statement: `f and pcall(f, x)` keeps only pcall's first value)
     if type(category) == "number" then
         if GetTradeSkillDisplayName then
@@ -93,22 +121,23 @@ local function addIcon(scan, frameName, category)
 
     local key = frameName
     local node = scan:Get(key)
-    -- Questie reuses its frames: another icon now, build the marker again
-    if node and node.data ~= data then
+    local texture, questID = iconTexture(icon, data), trackedQuestID(data)
+    -- Build the marker again when Questie reuses the frame for another icon, changes the icon's
+    -- picture (a gray ! turns yellow on level up), or a party member's quest enters or leaves the log
+    if node and (node.data ~= data or node.texture ~= texture or node.questID ~= questID) then
         node = nil
     end
     if not node then
         local quest = data.Type ~= "manual" and data.QuestData
-        local questType = questTypes[data.Type]
         scan:Add(key, {
             mapID = scan.uiMapID, mapX = xZone, mapY = yZone,
             data = data,
             -- quest title for quest icons, NPC/object name for townsfolk
             name = (quest and quest.name) or data.Name,
             typeLabel = typeLabel(data, category),
-            questID = questType and questType.inLog and data.Id or nil,
+            questID = questID,
             -- (a question mark icon if Questie's is unknown)
-            texture = icon.texture and icon.texture:GetTexture(),
+            texture = texture,
         })
     else
         scan:Move(key, xZone, yZone, scan.uiMapID)
