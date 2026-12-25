@@ -7,6 +7,7 @@
   - Quests started by an item or object show the quest's `!` instead of a plain loot bag or cogwheel.
   - Objectives only your party members still need are called "Party objective", and the supertrack keybind sets a map waypoint there when you don't have the quest.
   - NPCs and objects shown on the map from Questie's Journey no longer have "(any)" after the name.
+- **Polestar's map pin with WaypointUI** (`Tracking → Polestar → Arrow → General → Hide the map pin pointer of Polestar's pin`): the Map Pin pointer no longer sometimes stays next to the Polestar pointer.
 
 # v2.6.2 (18.12.2026)
 

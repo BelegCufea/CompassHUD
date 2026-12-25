@@ -264,8 +264,9 @@ end
 -- its target or the leg's stop and tracks it; the Map Pin pointer would then show the same way as
 -- the Polestar pointer. It is vetoed (pointerVetoes, as another addon's veto) while the pin is
 -- Polestar's: Polestar.Nav.bridges.OwnsPin (its internals, not its Nav API: looked up on every
--- call, in pcall), true only for its own pin at the point it set. OwnsPin knows only this
--- session: the pin found at login counts as Polestar's when it lies at Polestar's destination or
+-- call, in pcall), true only for its own pin at the point it set; or WaypointUI's destination is
+-- flagged as Polestar's (waypointUIPinIsPolestars). OwnsPin knows only this session: without
+-- the flag, the pin found at login counts as Polestar's when it lies at Polestar's destination or
 -- the leg's stop (API.Target: map, x, y and next), decided once Polestar has a target and given
 -- up as soon as Polestar owns the pin again, the pin moves or goes, or it does not match.
 ------------------------------------------------------------------------------------------------
@@ -344,13 +345,33 @@ local function loginPinIsPolestars()
     return loginState == true
 end
 
+-- With WaypointUI, Polestar sets the pin through it, flagged "Polestar" (its public API;
+-- WaypointUI saves the flag, so it can also be known right after a reload). WaypointUI leaves the
+-- pin where it is when the new place is within its tolerance, which is wider than the one OwnsPin
+-- compares with: OwnsPin then denies Polestar's own pin until it really moves. So: is WaypointUI's
+-- destination flagged as Polestar's, and the game's pin there by WaypointUI's own tolerance?
+local WUI_FLAG = "Polestar"
+local WUI_SAME_POINT = 0.0005 -- WaypointUI's USER_WAYPOINT_TOLERANCE (map fraction)
+
+local function waypointUIPinIsPolestars()
+    local wui = _G.WaypointUIAPI
+    local navigation = type(wui) == "table" and wui.Navigation
+    local get = type(navigation) == "table" and navigation.GetUserNavigation
+    if type(get) ~= "function" then return false end
+    local ok, info = pcall(get)
+    if not ok or type(info) ~= "table" or info.flags ~= WUI_FLAG then return false end
+    local map, x, y = userPin()
+    return map ~= nil and map == info.mapID and type(info.x) == "number" and type(info.y) == "number"
+        and math.abs(info.x - x) < WUI_SAME_POINT and math.abs(info.y - y) < WUI_SAME_POINT
+end
+
 -- Whether the game's map pin is Polestar's (set by Polestar itself, or by WaypointUI for it)
 local function pinIsPolestars()
     if polestarOwnsPin() then
         loginState = false -- Polestar has it again: the login check is over
         return true
     end
-    return loginPinIsPolestars()
+    return waypointUIPinIsPolestars() or loginPinIsPolestars()
 end
 
 -- The veto (asked once per update while the game tracks a target): only the map pin's pointer,
@@ -1280,7 +1301,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 type = "toggle",
                 order = 25,
                 name = "Hide the map pin pointer of Polestar's pin |cnRED_FONT_COLOR:(experimental)|r",
-                desc = "When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. After a reload, the pin counts as Polestar's when it lies right at Polestar's destination or at the end of the leg under way.\n\n|cnRED_FONT_COLOR:Not together with WaypointUI's \"Track Polestar Waypoints\" (WaypointUI settings → Extensions → Polestar):|r WaypointUI then sets its own map pin at Polestar's target, which this option doesn't recognize as Polestar's, so you may see two pointers to the same place.",
+                desc = "When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. With WaypointUI, the pin is also recognized by the Polestar mark WaypointUI keeps on it. Otherwise, after a reload, the pin counts as Polestar's when it lies right at Polestar's destination or at the end of the leg under way.\n\n|cnRED_FONT_COLOR:Not together with WaypointUI's \"Track Polestar Waypoints\" (WaypointUI settings → Extensions → Polestar):|r WaypointUI then sets its own map pin at Polestar's target, which this option doesn't recognize as Polestar's, so you may see two pointers to the same place.",
                 width = "full",
                 get = function() return Options.PolestarHidePin end,
                 set = function(_, value)
