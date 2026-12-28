@@ -11,7 +11,7 @@ local ADDON_NAME, Addon = ...
 setfenv(1, Addon.env)
 
 local type, pcall, tostring = type, pcall, tostring
-local math = math
+local math, table = math, table
 
 local HBD = LibStub("HereBeDragons-2.0")
 local GetTime = GetTime
@@ -89,15 +89,20 @@ local function readWalk(guidance)
     if count == 0 or not validPlace(places[1]) or not validPlace(places[count]) then
         places, count = { guidance.point }, 1
     end
-    local key = count .. "|" .. placeKey(places[1]) .. "|" .. placeKey(places[count])
+    -- every bend is part of the key: a new walk may differ from the old one only in between
+    local keys = {}
+    for i = 1, count do
+        if not validPlace(places[i]) then
+            walk = nil
+            return
+        end
+        keys[i] = placeKey(places[i])
+    end
+    local key = table.concat(keys, "|")
     if walk and walk.key == key then return end
     local world = {}
     for i = 1, count do
         local place = places[i]
-        if not validPlace(place) then
-            walk = nil
-            return
-        end
         local x, y, instance = HBD:GetWorldCoordinatesFromZone(place.x, place.y, place.map)
         if not x then
             walk = nil

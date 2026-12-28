@@ -9,6 +9,8 @@
   - NPCs and objects shown on the map from Questie's Journey no longer have "(any)" after the name.
 - **Polestar's map pin with WaypointUI** (`Tracking → Polestar → Arrow → General → Hide the map pin pointer of Polestar's pin`): the Map Pin pointer no longer sometimes stays next to the Polestar pointer.
 - **Arrival time catches up quickly**: after switching to another quest or turning round toward the target, it no longer stays far too long for up to 45 seconds.
+- **Shortest Path Forever without TomTom**: no more Lua error at login, and switching profiles updates the compass again.
+- **Shortest Path pointer** (`Tracking → Shortest Path`): it follows the new path when Shortest Path changes only the bends on the way.
 
 # v2.6.2 (18.12.2026)
 

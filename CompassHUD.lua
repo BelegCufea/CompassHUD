@@ -789,10 +789,13 @@ function Addon:OnEnable()
     end
 
 
-    if TomTom then
-        self:SecureHook(TomTom, "SetCrazyArrow", tomtomSetCrazyArrow)
-        self:SecureHook(TomTom, "ClearWaypoint", tomtomClearWaypoint)
-        self:SecureHook(TomTom, "HideWaypoint", tomtomClearWaypoint)
+    -- Shortest Path Forever's stand-in for a missing TomTom has no GetKey, HideWaypoint or crazy
+    -- arrow (hooking a missing function is an error): its waypoint is shown as a marker only.
+    if TomTom and TomTom.GetKey then
+        for method, handler in pairs({ SetCrazyArrow = tomtomSetCrazyArrow,
+                ClearWaypoint = tomtomClearWaypoint, HideWaypoint = tomtomClearWaypoint }) do
+            if TomTom[method] then self:SecureHook(TomTom, method, handler) end
+        end
     end
 
     LSM.RegisterCallback(self, "LibSharedMedia_Registered", onMediaRegistered)
