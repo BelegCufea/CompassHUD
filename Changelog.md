@@ -8,6 +8,7 @@
   - Objectives only your party members still need are called "Party objective", and the supertrack keybind sets a map waypoint there when you don't have the quest.
   - NPCs and objects shown on the map from Questie's Journey no longer have "(any)" after the name.
 - **Polestar's map pin with WaypointUI** (`Tracking → Polestar → Arrow → General → Hide the map pin pointer of Polestar's pin`): the Map Pin pointer no longer sometimes stays next to the Polestar pointer.
+- **Arrival time catches up quickly**: after switching to another quest or turning round toward the target, it no longer stays far too long for up to 45 seconds.
 
 # v2.6.2 (18.12.2026)
 

@@ -87,9 +87,16 @@ end
 -- Arrival time that counts in detours. Over the last DIRECT_WINDOW seconds, directness =
 -- distance closed / distance moved (1 = straight at the target); the time is the distance divided
 -- by speed * directness. While standing still the last moving speed is used.
+-- So that the time doesn't stay far too long for the whole window (above all after a switch to
+-- another target):
+--   - a distance that changed by more than the player can have moved (the game still gave the old
+--     target's distance, a quest area's edge, another path) starts the history again;
+--   - once back on the way, the directness is measured from the farthest point in the window:
+--     running the wrong way before turning round no longer counts.
 local DIRECT_WINDOW = 45     -- seconds of path looked back over
 local DIRECT_MIN_MOVED = 20  -- yards moved in the window before the directness is measured
 local DIRECT_MIN = 0.3       -- lowest directness (moving away would make it 0 or less)
+local DIRECT_JUMP = 20       -- yards the distance may change beyond twice the way moved
 
 local function updateDirectTime(frame, speed)
     local now = GetTime()
@@ -100,12 +107,18 @@ local function updateDirectTime(frame, speed)
         frame.ttaMoved, frame.ttaDirectness, frame.ttaMovingSpeed = 0, nil, nil
     end
     local last = history[#history]
+    local step, stepSpeed = 0, nil
     if last then
         if speed then
-            frame.ttaMoved = frame.ttaMoved + speed * (now - last.time)
+            step = speed * (now - last.time)
         elseif player.x and frame.ttaX then
             -- speed hidden by the game: how far the player moved on the map
-            frame.ttaMoved = frame.ttaMoved + (HBD:GetWorldDistance(player.instance, frame.ttaX, frame.ttaY, player.x, player.y) or 0)
+            step = HBD:GetWorldDistance(player.instance, frame.ttaX, frame.ttaY, player.x, player.y) or 0
+            stepSpeed = now > last.time and step / (now - last.time) or nil
+        end
+        frame.ttaMoved = frame.ttaMoved + step
+        if math.abs(frame.distance - last.distance) > 2 * step + DIRECT_JUMP then
+            wipe(history)
         end
     end
     frame.ttaX, frame.ttaY = player.x, player.y
@@ -113,16 +126,23 @@ local function updateDirectTime(frame, speed)
     while history[2] and history[2].time <= now - DIRECT_WINDOW do
         table.remove(history, 1)
     end
-    local oldest = history[1]
-    local moved = frame.ttaMoved - oldest.moved
+    local from = history[1]
+    for i = 2, #history do
+        local point = history[i]
+        if point.distance >= from.distance and frame.ttaMoved - point.moved >= DIRECT_MIN_MOVED then
+            from = point
+        end
+    end
+    local moved = frame.ttaMoved - from.moved
     if moved >= DIRECT_MIN_MOVED then
-        local directness = (oldest.distance - frame.distance) / moved
+        local directness = (from.distance - frame.distance) / moved
         frame.ttaDirectness = math.min(math.max(directness, DIRECT_MIN), 1)
     end
     if speed and speed > 0.5 then
         frame.ttaMovingSpeed = speed
-    elseif not speed and moved > 0 and now > oldest.time then
-        frame.ttaMovingSpeed = moved / (now - oldest.time)
+    elseif stepSpeed and stepSpeed > 0.5 then
+        -- measured on the map: evened out over the last few seconds
+        frame.ttaMovingSpeed = ((frame.ttaMovingSpeed or stepSpeed) + stepSpeed) / 2
     end
     local movingSpeed = frame.ttaMovingSpeed
     setTimeText(frame, formatTime(frame.distance, movingSpeed and movingSpeed * (frame.ttaDirectness or 1)))
