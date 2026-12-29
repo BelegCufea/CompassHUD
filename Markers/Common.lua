@@ -466,68 +466,74 @@ function setPointerFont(fontString, scale, custom, font, size, flags, color)
     end
 end
 
--- Limits a title (its text already set) to Options.PointerTitleMaxWidth (0 = no limit): cut off by
--- the game with "...", or with Options.PointerLongNames = "WRAP" wrapped to WRAP_LINES lines.
---   breaks  the text may have line breaks of its own (a pointer's stop, setSupertrackTarget): each
---           part is cut off by itself (cutLines: the game would leave out all after the first one),
---           or wraps to as many lines as it needs (a limit would leave out the last part). The text
---           is changed when it is cut: the caller sets the whole one again before the next call.
---   width, lines  optional limits to wrap in instead (Polestar's label: polestarTitleLimits)
--- fontString.multiline: textBlockHeight measures the lines; else the text is taken as one line.
+-- A text of more lines is one font string per line, like the distance and the time: the game cuts
+-- off ("...") or wraps each by itself, and each has a background of its own (Polestar.lua). The
+-- first one (frame.QuestText, ...) leads to the others through fontString.nextLine; they are made
+-- the first time a text needs them, in the first one's font and color, and hidden while unused.
 local WRAP_LINES = 2
 local TEXT_BOX = 16 -- the height the texts are created with
 
-local ruler -- a hidden text that measures a line in another one's font
-
-local function lineWidth(text)
-    ruler:SetText(text)
-    return ruler:GetStringWidth() or 0
+local function addTextLine(first, last)
+    local line = first:GetParent():CreateFontString(nil, "BACKGROUND", "GameFontNormal")
+    line:SetJustifyV("TOP")
+    line:SetSize(0, TEXT_BOX)
+    last.nextLine = line
+    return line
 end
 
--- The line as far as it fits into 'width', with "..." after it.
-local function cutLine(line, width)
-    -- (a line with the game's color or icon codes stays whole: a cut inside one would show the code)
-    if line:find("|", 1, true) or lineWidth(line) <= width then return line end
-    -- where each letter ends (a letter can have several bytes)
-    local ends = {}
-    for first, rest in line:gmatch("()[%z\1-\127\194-\244]([\128-\191]*)") do
-        ends[#ends + 1] = first + #rest
+-- Sets a text with line breaks, a font string per line (its font already set: setPointerFont).
+function setTextLines(first, text)
+    local line
+    for part in text:gmatch("[^\n]+") do
+        if line then
+            line = line.nextLine or addTextLine(first, line)
+            line:SetFont(first:GetFont())
+            line:SetTextColor(first:GetTextColor())
+        else
+            line = first
+        end
+        line.used = true
+        line:SetText(part)
     end
-    local low, high = 0, #ends -- the letters that fit, and the most that may
-    while low < high do
-        local middle = math.ceil((low + high) / 2)
-        if lineWidth(line:sub(1, ends[middle]) .. "...") <= width then low = middle else high = middle - 1 end
+    if not line then
+        line = first
+        first:SetText("")
     end
-    return (low > 0 and line:sub(1, ends[low]):gsub("%s+$", "") or "") .. "..."
+    line = line.nextLine
+    while line do
+        line.used = false
+        line:SetText("")
+        line:SetShown(false)
+        line = line.nextLine
+    end
 end
 
-local function cutLines(fontString, text, width)
-    if not ruler then
-        ruler = HUD:CreateFontString(nil, "BACKGROUND", "GameFontNormal")
-        ruler:SetWordWrap(false)
-        ruler:Hide()
+function showTextLines(first, shown)
+    first:SetShown(shown)
+    local line = first.nextLine
+    while line do
+        line:SetShown(shown and line.used)
+        line = line.nextLine
     end
-    ruler:SetFont(fontString:GetFont())
-    return (text:gsub("[^\n]+", function(line) return cutLine(line, width) end))
 end
 
-function setTitleWidth(fontString, breaks, width, lines)
+-- Limits each line of a title to Options.PointerTitleMaxWidth (0 = no limit): cut off by the game
+-- with "...", or with Options.PointerLongNames = "WRAP" wrapped to WRAP_LINES lines.
+--   width, lines  optional limits instead (Polestar's label: polestarTitleLimits; 0 = none)
+function setTitleWidth(first, width, lines)
     if not width then
         width = Options.PointerTitleMaxWidth or 0
         lines = Options.PointerLongNames == "WRAP" and WRAP_LINES or nil
     end
     local wraps = width > 0 and lines or nil
-    local text = breaks and fontString:GetText()
-    local parted = text and text:find("\n", 1, true) and true or false
-    if parted and width > 0 and not wraps then
-        fontString:SetText(cutLines(fontString, text, width))
-        width = 0
+    local line = first
+    while line do
+        line:SetWidth(width)
+        line:SetWordWrap(wraps and true or false)
+        line:SetMaxLines(wraps or 0)
+        line.wraps = wraps and true or false -- lineHeight measures it
+        line = line.nextLine
     end
-    fontString:SetWidth(width)
-    -- (without a width nothing wraps, only the breaks count)
-    fontString:SetWordWrap((wraps or parted) and true or false)
-    fontString:SetMaxLines(wraps and not parted and wraps or 0)
-    fontString.multiline = (wraps or parted) and true or false
 end
 
 -- Line height of a pointer text, from the font actually applied by setPointerFont (size already includes scale).
@@ -537,14 +543,14 @@ function textLineHeight(fontString)
     return (size or 12) * 1.2
 end
 
--- The height a text takes in the stack: a line's, plus what its further lines really add. A text of
--- one line keeps its fixed box; one of more lines gets a box as high as it is. Its last line then
--- lies at the bottom of the box, a single line at the top of the fixed one: fontString.lift is the
--- difference, for texts anchored at their bottom (stackTexts).
-local function textBlockHeight(fontString)
+-- The height a font string takes in the stack: a line's, plus what wrapping really adds. A text of
+-- one line keeps its fixed box; a wrapped one gets a box as high as it is. Its last line then lies
+-- at the bottom of the box, a single line at the top of the fixed one: fontString.lift is the
+-- difference, for texts anchored at their bottom (placeText).
+local function lineHeight(fontString)
     local line = textLineHeight(fontString)
-    fontString.lift = nil
-    if fontString.multiline then
+    fontString.lift = 0
+    if fontString.wraps then
         fontString:SetHeight(0)
         local lines, height = fontString:GetNumLines() or 1, fontString:GetStringHeight() or 0
         if lines > 1 and height > 0 then
@@ -556,12 +562,31 @@ local function textBlockHeight(fontString)
     return line
 end
 
-local function placeText(fontString, frame, above, y)
-    fontString:ClearAllPoints()
-    if above then
-        fontString:SetPoint("BOTTOM", frame, "TOP", 0, y + (fontString.lift or 0))
-    else
-        fontString:SetPoint("TOP", frame, "BOTTOM", 0, y)
+-- The height of all lines of a text.
+local function textBlockHeight(first)
+    local total, line = 0, first
+    while line and (line == first or line.used) do
+        line.stackHeight = lineHeight(line)
+        total = total + line.stackHeight
+        line = line.nextLine
+    end
+    return total
+end
+
+-- Places the lines of a text (height: textBlockHeight) from top to bottom: from y down below the
+-- icon, or with the last one at y above it.
+local function placeText(first, frame, above, y, height)
+    local line, offset = first, 0
+    while line and (line == first or line.used) do
+        local own = line.stackHeight or 0
+        line:ClearAllPoints()
+        if above then
+            line:SetPoint("BOTTOM", frame, "TOP", 0, y + math.max(height - offset - own, 0) + (line.lift or 0))
+        else
+            line:SetPoint("TOP", frame, "BOTTOM", 0, y - offset)
+        end
+        offset = offset + own
+        line = line.nextLine
     end
 end
 
@@ -583,13 +608,13 @@ function stackTexts(frame, title, above, gaps, showDistance, showTTA, showTitle,
         if showTitle and text and text:match("%S") then
             base = base + titleHeight + gaps.overTitle
         end
-        placeText(frame.DistanceText, frame, true, base + timeHeight + distanceOffset)
-        placeText(frame.TimeText, frame, true, base + ttaOffset)
-        placeText(title, frame, true, gaps.titleAbove + titleOffset)
+        placeText(frame.DistanceText, frame, true, base + timeHeight + distanceOffset, distanceHeight)
+        placeText(frame.TimeText, frame, true, base + ttaOffset, timeHeight)
+        placeText(title, frame, true, gaps.titleAbove + titleOffset, titleHeight)
     else
-        placeText(frame.DistanceText, frame, false, gaps.below - distanceOffset)
-        placeText(frame.TimeText, frame, false, gaps.below - distanceHeight - ttaOffset)
-        placeText(title, frame, false, gaps.titleBelow - distanceHeight - timeHeight - titleOffset)
+        placeText(frame.DistanceText, frame, false, gaps.below - distanceOffset, distanceHeight)
+        placeText(frame.TimeText, frame, false, gaps.below - distanceHeight - ttaOffset, timeHeight)
+        placeText(title, frame, false, gaps.titleBelow - distanceHeight - timeHeight - titleOffset, titleHeight)
     end
 end
 

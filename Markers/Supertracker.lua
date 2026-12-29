@@ -44,7 +44,7 @@ function layoutPointerTexts(questPointer)
     local options = Options.Pointers[questPointer.pointerType]
     local target = supertrackTargets[questPointer.questID]
     if target then
-        questPointer.QuestText:SetText(Options.PointerLongNames == "ONE" and target.text or target.shownTitle or "")
+        setTextLines(questPointer.QuestText, Options.PointerLongNames == "ONE" and target.text or target.shownTitle or "")
     end
     -- the name wraps in the width set for all, else Polestar's pointer as Polestar's own arrow
     local width, lines
@@ -52,17 +52,19 @@ function layoutPointerTexts(questPointer)
         and questPointer.pointerType == questPointerIdent .. polestar then
         width, lines = polestarTitleLimits()
     end
-    setTitleWidth(questPointer.QuestText, true, width, lines)
+    setTitleWidth(questPointer.QuestText, width, lines)
     -- a note in the arrival time's place has the same limits; the arrival time itself has none
+    setTextLines(questPointer.TimeText, questPointer.ownNote or questPointer.TimeText:GetText() or "")
     if questPointer.ownNote then
-        questPointer.TimeText:SetText(questPointer.ownNote)
-        setTitleWidth(questPointer.TimeText, true, width, lines)
+        setTitleWidth(questPointer.TimeText, width, lines)
     else
-        setTitleWidth(questPointer.TimeText, false, 0)
+        setTitleWidth(questPointer.TimeText, 0)
     end
     stackTexts(questPointer, questPointer.QuestText, questPointer.position > 0, POINTER_TEXT_GAPS,
         options.showDistance, options.showTTA, options.showQuest,
         options.distanceOffset, options.ttaOffset, options.questOffset)
+    showTextLines(questPointer.TimeText, options.showTTA)
+    showTextLines(questPointer.QuestText, options.showQuest)
 end
 
 function updatePointerFrame(questPointer)
@@ -107,11 +109,9 @@ function updatePointerFrame(questPointer)
     end
 
     questPointer.DistanceText:SetShown(options.showDistance)
-    questPointer.TimeText:SetShown(options.showTTA)
     -- lets questPointerSetTexts skip the speed/arrival work for a hidden time text. The distance is
     -- always computed for quest pointers (minDistance: arrival at a supertracked vignette).
     questPointer.timeHidden = not options.showTTA
-    questPointer.QuestText:SetShown(options.showQuest)
 
     -- "you're there" effect: new size and color, or switched to another effect / off
     styleHereEffect(questPointer)

@@ -825,7 +825,11 @@ end
 local function crossesFrameTexts(l, r, t, b, frame, keys)
     if not frame or not frame:IsVisible() then return false end
     for _, key in ipairs(keys) do
-        if crossesText(l, r, t, b, frame[key]) then return true end
+        local fs = frame[key]
+        while fs do -- (every line of the text: setTextLines, Common.lua)
+            if crossesText(l, r, t, b, fs) then return true end
+            fs = fs.nextLine
+        end
     end
     return false
 end
@@ -849,6 +853,17 @@ local function overlapsOtherText(frame, fs)
     return false
 end
 
+local function anyLineOverlaps(frame)
+    for _, key in ipairs(BACKED_TEXTS) do
+        local fs = frame[key]
+        while fs do
+            if overlapsOtherText(frame, fs) then return true end
+            fs = fs.nextLine
+        end
+    end
+    return false
+end
+
 local function hideLine(parts)
     if not parts or not parts.shown then return end
     for i = 1, #VEIL_CELLS do parts[i]:Hide() end
@@ -858,17 +873,18 @@ end
 local function hideBacking(frame)
     local lines = frame.polestarBacking
     if not lines then return end
-    for i = 1, #BACKED_TEXTS do hideLine(lines[i]) end
+    for _, parts in pairs(lines) do hideLine(parts) end
 end
 
--- The pieces of one text's background (one set per text: each line gets its own, as wide as it is).
-local function lineParts(frame, index)
+-- The pieces of one line's background (a set per font string 'fs': each line gets its own, as wide
+-- as it is).
+local function lineParts(frame, fs)
     local lines = frame.polestarBacking
     if not lines then
         lines = {}
         frame.polestarBacking = lines
     end
-    local parts = lines[index]
+    local parts = lines[fs]
     if parts then return parts end
     parts = {}
     for i = 1, #VEIL_CELLS do
@@ -876,7 +892,7 @@ local function lineParts(frame, index)
         parts[i] = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
         parts[i]:Hide()
     end
-    lines[index] = parts
+    lines[fs] = parts
     return parts
 end
 
@@ -927,11 +943,8 @@ local function updateTextBacking(frame)
     if options.textBackingOverlap then
         if now >= (frame.polestarOverlapAt or 0) then
             frame.polestarOverlapAt = now + OVERLAP_SECONDS
-            for _, key in ipairs(BACKED_TEXTS) do
-                if overlapsOtherText(frame, frame[key]) then
-                    frame.polestarOverlapUntil = now + OVERLAP_HOLD
-                    break
-                end
+            if anyLineOverlaps(frame) then
+                frame.polestarOverlapUntil = now + OVERLAP_HOLD
             end
         end
         wanted = (frame.polestarOverlapUntil or 0) > now
@@ -946,20 +959,24 @@ local function updateTextBacking(frame)
     frame.polestarBackingFade = fade
     if fade <= 0 then return hideBacking(frame) end
     alpha = alpha * fade * fade * (3 - 2 * fade) -- smoothstep
-    for index, key in ipairs(BACKED_TEXTS) do
-        local half, t, b = lineBounds(frame, frame[key])
-        if half then
-            local parts = lineParts(frame, index)
-            local sr, st, sb = math.floor(half + 0.5), math.floor(t + 0.5), math.floor(b + 0.5)
-            local layout = parts.layout
-            if not layout or layout.style ~= style or layout.r ~= sr or layout.t ~= st or layout.b ~= sb then
-                parts.layout = { style = style, r = sr, t = st, b = sb }
-                layoutBacking(frame, parts, style, -sr, sr, st, sb)
+    for _, key in ipairs(BACKED_TEXTS) do
+        local fs = frame[key]
+        while fs do
+            local half, t, b = lineBounds(frame, fs)
+            if half then
+                local parts = lineParts(frame, fs)
+                local sr, st, sb = math.floor(half + 0.5), math.floor(t + 0.5), math.floor(b + 0.5)
+                local layout = parts.layout
+                if not layout or layout.style ~= style or layout.r ~= sr or layout.t ~= st or layout.b ~= sb then
+                    parts.layout = { style = style, r = sr, t = st, b = sb }
+                    layoutBacking(frame, parts, style, -sr, sr, st, sb)
+                end
+                for i = 1, #VEIL_CELLS do parts[i]:SetVertexColor(cr, cg, cb, alpha) end
+                parts.shown = true
+            else
+                hideLine(frame.polestarBacking and frame.polestarBacking[fs])
             end
-            for i = 1, #VEIL_CELLS do parts[i]:SetVertexColor(cr, cg, cb, alpha) end
-            parts.shown = true
-        else
-            hideLine(frame.polestarBacking and frame.polestarBacking[index])
+            fs = fs.nextLine
         end
     end
 end
