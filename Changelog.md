@@ -1,5 +1,10 @@
 # Unreleased
 
+## New
+
+- **Long names on more lines**: a pointer's next stop or route step has its own line instead of brackets after the name, and the Polestar pointer shows quest, objective and stop on a line each.
+- **Wrap long titles** (`Appearance → Pointer font`, off by default): titles longer than `Max title width` continue on a second line instead of being cut off.
+
 ## Fixed
 
 - **Questie icons** (`Tracking → Questie`):

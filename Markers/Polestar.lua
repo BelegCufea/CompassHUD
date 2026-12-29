@@ -258,6 +258,35 @@ local function polestarSetting(path)
     if ok then return value end
 end
 
+-- "Quest: what to do" of a target's name on two lines, when it starts with the name of its quest or
+-- of one in the quest log (a colon alone is no sign: quest names have them too); else unchanged.
+local function splitAfter(text, questTitle)
+    if type(questTitle) ~= "string" or questTitle == "" or text:sub(1, #questTitle) ~= questTitle then return end
+    local rest = text:sub(#questTitle + 1)
+    -- (the colon as the languages write it: ":", " :", the wide one)
+    local objective = rest:match("^%s*:%s*(%S.*)$") or rest:match("^%s*\239\188\154%s*(%S.*)$")
+    return objective and (questTitle .. "\n" .. objective)
+end
+
+local function splitQuestTitle(text, questID)
+    local split = questID and splitAfter(text, C_QuestLog.GetTitleForQuestID(questID))
+    if split then return split end
+    if not (text:find(":", 1, true) or text:find("\239\188\154", 1, true)) then return text end
+    for i = 1, C_QuestLog.GetNumQuestLogEntries() or 0 do
+        local info = C_QuestLog.GetInfo(i)
+        split = info and not info.isHeader and splitAfter(text, info.title)
+        if split then return split end
+    end
+    return text
+end
+
+-- How wide and in how many lines the pointer's name may run: as the label of Polestar's own arrow
+-- (its settings; 0 lines hides its label, the pointer has its own switch for that).
+function polestarTitleLimits()
+    local width, lines = tonumber(polestarSetting("nav.arrowLabelWidth")), tonumber(polestarSetting("nav.arrowLabelLines"))
+    return math.max(width or 300, 120), math.max(math.floor((lines or 2) + 0.5), 1)
+end
+
 ------------------------------------------------------------------------------------------------
 -- Experimental, off by default (Options.PolestarHidePin; moved here from CufeaTweaks): with
 -- Polestar's "Blizzard waypoint" (or its ground trail's pin) Polestar sets the game's map pin at
@@ -612,16 +641,17 @@ function updatePolestarTarget()
     end
 
     -- where the pointer aims: the stop of the leg under way (flight master, dock, portal) while more
-    -- legs follow, else the target; the name as Polestar's arrow says it
+    -- legs follow, else the target; the target's name, and the stop's on a line of its own
     local aim = validPlace(current.next) and current.next or current
     local title = type(current.title) == "string" and current.title ~= "" and current.title or "Polestar"
-    if aim == current.next and type(aim.title) == "string" and aim.title ~= "" then
-        title = title .. " (" .. aim.title .. ")"
-    end
-    local key = aim.map .. ":" .. aim.x .. ":" .. aim.y .. ":" .. title
+    local stop = aim == current.next and type(aim.title) == "string" and aim.title ~= "" and aim.title or nil
+    -- (once per answer of API.Target)
+    current.shownTitle = current.shownTitle or splitQuestTitle(title, current.quest)
+    local shownTitle = current.shownTitle
+    local key = aim.map .. ":" .. aim.x .. ":" .. aim.y .. ":" .. shownTitle .. ":" .. (stop or "")
     if not (target and target.frame and target.track and last.key == key) then
         last.key = key
-        setSupertrackTarget(polestar, aim.x, aim.y, aim.map, polestar, title, false, nil, nil, { exactPlace = true })
+        setSupertrackTarget(polestar, aim.x, aim.y, aim.map, polestar, title, false, nil, nil, { exactPlace = true, step = stop, shownTitle = shownTitle })
         target = supertrackTargets[polestar]
         target.track = true
     end

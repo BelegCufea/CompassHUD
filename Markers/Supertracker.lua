@@ -39,6 +39,25 @@ function gameSuperTrackingType()
     return stType
 end
 
+-- Stacks a pointer's texts: after its settings, its name or its note (frame.ownNote) changed.
+function layoutPointerTexts(questPointer)
+    local options = Options.Pointers[questPointer.pointerType]
+    -- the name wraps in the width set for all, else Polestar's pointer as Polestar's own arrow
+    local width, lines
+    if questPointer.pointerType == questPointerIdent .. polestar and (Options.PointerTitleMaxWidth or 0) == 0 then
+        width, lines = polestarTitleLimits()
+    end
+    setTitleWidth(questPointer.QuestText, true, width, lines)
+    -- a note in the arrival time's place wraps in the same width; the arrival time is one line
+    local note = questPointer.ownNote and true or false
+    questPointer.TimeText:SetWidth(note and (width or Options.PointerTitleMaxWidth) or 0)
+    questPointer.TimeText:SetWordWrap(note)
+    questPointer.TimeText.multiline = note
+    stackTexts(questPointer, questPointer.QuestText, questPointer.position > 0, POINTER_TEXT_GAPS,
+        options.showDistance, options.showTTA, options.showQuest,
+        options.distanceOffset, options.ttaOffset, options.questOffset)
+end
+
 function updatePointerFrame(questPointer)
     local scale = Options.Scale * Options.IconScale
     local options = Options.Pointers[questPointer.pointerType]
@@ -51,13 +70,8 @@ function updatePointerFrame(questPointer)
     setPointerFont(questPointer.DistanceText, scale, options.distanceCustomFont, options.distanceFont, options.distanceFontSize, options.distanceFontFlags, options.distanceFontColor)
     setPointerFont(questPointer.TimeText, scale, options.ttaCustomFont, options.ttaFont, options.ttaFontSize, options.ttaFontFlags, options.ttaFontColor)
     setPointerFont(questPointer.QuestText, scale, options.questCustomFont, options.questFont, options.questFontSize, options.questFontFlags, options.questFontColor)
-    setTitleWidth(questPointer.QuestText)
+    layoutPointerTexts(questPointer)
 
-    local point = "TOP"
-    local relativePoint = "BOTTOM"
-    local distanceTextPosition = -options.distanceOffset + 2
-    local timeTextPosition = - ((options.showDistance and (textLineHeight(questPointer.DistanceText))) or 0) - options.ttaOffset + 2
-    local questTextPosition = - ((options.showDistance and (textLineHeight(questPointer.DistanceText))) or 0) - ((options.showTTA and (textLineHeight(questPointer.TimeText))) or 0) - options.questOffset + 4
     local cropX, cropY = pointer.crop / iconSize, pointer.crop / iconSize
     -- an icon that is a part of a texture sheet (applyPointerTexture) keeps its part, unflipped
     local iconCoords = pointer.iconTexCoords
@@ -83,24 +97,7 @@ function updatePointerFrame(questPointer)
         if not iconCoords and not pointer.pinIcon and (pointer.rotateIcon or (completed and (options.textureAltRotate == 1)) or (not completed and (options.textureRotate == 1))) then
             questPointer.texture:SetTexCoord(cropX, 1 - cropX, 1 - cropY, cropY)
         end
-        point = "BOTTOM"
-        relativePoint = "TOP"
-        distanceTextPosition = ((options.showTTA and (textLineHeight(questPointer.TimeText))) or 0) + options.distanceOffset - 12
-        timeTextPosition = options.ttaOffset - 12
-        local questText = pointer.text
-        if questText and questText:match("%S") and options.showQuest then
-            questTextPosition = options.questOffset - 6
-            timeTextPosition = timeTextPosition + (textLineHeight(questPointer.QuestText))
-            distanceTextPosition = distanceTextPosition + (textLineHeight(questPointer.QuestText))
-        end
     end
-
-    questPointer.DistanceText:ClearAllPoints()
-    questPointer.DistanceText:SetPoint(point, questPointer, relativePoint, 0, distanceTextPosition)
-    questPointer.TimeText:ClearAllPoints()
-    questPointer.TimeText:SetPoint(point, questPointer, relativePoint, 0, timeTextPosition)
-    questPointer.QuestText:ClearAllPoints()
-    questPointer.QuestText:SetPoint(point, questPointer, relativePoint, 0, questTextPosition)
 
     questPointer.DistanceText:SetShown(options.showDistance)
     questPointer.TimeText:SetShown(options.showTTA)
@@ -149,6 +146,7 @@ function createPointerFrame(questID, questType)
         -- no arrival time (or "Arrived") left from the frame's last target: a new one at the next text update
         questPointer.TimeText:SetText("")
         questPointer.elapsed = 1
+        questPointer.ownNote, questPointer.laidNote = nil, nil
         questPointer.ttaHistory = nil
         questPointer.here = nil
         showHereEffect(questPointer)
@@ -661,6 +659,9 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
         supertrackTargets[questID] = {}
     end
     title = title or GetTitleForQuestID(questID) or ""
+    -- what the pointer aims at on the way to the target (a route's step, the game's exit, the stop
+    -- of Polestar's leg: moreArgs.step)
+    local step = moreArgs and moreArgs.step
     local HBDuiMapID = uiMapID
 
     -- The game leads to a target on another map through a waypoint (an exit, a portal) and measures
@@ -688,9 +689,7 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
                 -- the distance (and arrival time, "you're there") is measured to where the pointer aims
                 gameRoutesElsewhere = true
             end
-            if stepText then
-                title = title .. " (" .. stepText .. ")"
-            end
+            step = stepText
         end
     end
     if routeName and not routed then clearRouteStep(routeName) end
@@ -698,7 +697,7 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     -- instead of the game's exit hint below
     local planning = routeName and not routed and routePlanningText(routeName)
     if planning then
-        title = title .. " (" .. planning .. ")"
+        step = planning
     end
     -- The game's next waypoint is on the way to the game's own target: not for TomTom's arrow, which
     -- aims at its waypoint itself (or follows its route)
@@ -710,11 +709,18 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
                 x, y, HBDuiMapID = mx, my, playerUiMapId
             end
             if waypointDescription and not planning then
-                title = title .. " (" .. waypointDescription .. ")"
+                step = waypointDescription
             end
         else
             gameRoutesElsewhere = mx ~= nil and my ~= nil
         end
+    end
+    -- the step on a line of its own on the compass, in brackets where the name is read out (Speech.lua)
+    -- (moreArgs.shownTitle: the name with line breaks of its own, Polestar's quest and objective)
+    local shownTitle = moreArgs and moreArgs.shownTitle or title
+    if step and step ~= "" then
+        shownTitle = shownTitle:match("%S") and (shownTitle .. "\n" .. step) or step
+        title = title .. " (" .. step .. ")"
     end
 
     local lx, ly, instance = HBD:GetWorldCoordinatesFromZone(x, y, HBDuiMapID)
@@ -765,7 +771,7 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     supertrackTargets[questID].frame.scaleMultiplier = 1.5
     supertrackTargets[questID].frame.minDistance = nil
     supertrackTargets[questID].frame.ttaLastDistance = nil -- new target: no "moving away" from the old one
-    supertrackTargets[questID].frame.QuestText:SetText(title)
+    supertrackTargets[questID].frame.QuestText:SetText(shownTitle)
     supertrackTargets[questID].frame.type = "Quest"
     supertrackTargets[questID].frame.instance = supertrackTargets[questID].instance
     supertrackTargets[questID].frame.x = supertrackTargets[questID].x
