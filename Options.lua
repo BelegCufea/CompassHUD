@@ -790,12 +790,14 @@ Addon.Options = {
                                     end,
                                     disabled = function() return not Options.PointerFontCustom end,
                                 },
+                                -- the names' row below the font's, however wide the window is
+                                PointerNamesBreak = { type = "description", order = 55, name = "", width = "full" },
                                 PointerTitleMaxWidth = {
                                     type = "range",
-                                    order = 60,
+                                    order = 70,
                                     name = "Max title width",
                                     desc = "How wide a line of a pointer's or marker's name may be. What happens to a longer one is set with \"Long names\". 0 = no limit.",
-                                    width = "full",
+                                    width = 1.5,
                                     min = 0,
                                     max = 1000,
                                     softMax = 600,
@@ -803,7 +805,7 @@ Addon.Options = {
                                 },
                                 PointerLongNames = {
                                     type = "select",
-                                    order = 70,
+                                    order = 60,
                                     name = "Long names",
                                     desc = "|cnNORMAL_FONT_COLOR:One line:|r the whole name on one line, the next stop or route step in brackets after it. Cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines:|r the quest, what to do and the next stop on a line each. Each line is cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines, wrap long ones:|r a line longer than the max title width continues on the next one. Without a max title width, only the Polestar pointer wraps, like the label of Polestar's own arrow.",
                                     width = 1.5,
