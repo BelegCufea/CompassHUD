@@ -55,6 +55,7 @@ function layoutPointerTexts(questPointer)
     setTitleWidth(questPointer.QuestText, true, width, lines)
     -- a note in the arrival time's place has the same limits; the arrival time itself has none
     if questPointer.ownNote then
+        questPointer.TimeText:SetText(questPointer.ownNote)
         setTitleWidth(questPointer.TimeText, true, width, lines)
     else
         setTitleWidth(questPointer.TimeText, false, 0)

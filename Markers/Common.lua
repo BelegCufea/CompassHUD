@@ -3,7 +3,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, select, tonumber = pairs, ipairs, select, tonumber
+local pairs, ipairs, tonumber = pairs, ipairs, tonumber
 local math, string, table, wipe = math, string, table, wipe
 
 local LSM               = LibStub("LibSharedMedia-3.0")
@@ -199,8 +199,7 @@ function questPointerSetTexts(frame, dt)
     if frame.ownNote then
         if frame.laidNote ~= frame.ownNote then
             frame.laidNote = frame.ownNote
-            frame.TimeText:SetText(frame.ownNote)
-            layoutPointerTexts(frame)
+            layoutPointerTexts(frame) -- (sets the note)
         end
         return
     elseif frame.laidNote then
@@ -470,11 +469,47 @@ end
 -- Limits a title (its text already set) to Options.PointerTitleMaxWidth (0 = no limit): cut off by
 -- the game with "...", or with Options.PointerLongNames = "WRAP" wrapped to WRAP_LINES lines.
 --   breaks  the text may have line breaks of its own (a pointer's stop, setSupertrackTarget): each
---           part gets the lines
+--           part is cut off by itself (cutLines: the game would leave out all after the first one),
+--           or wraps to as many lines as it needs (a limit would leave out the last part). The text
+--           is changed when it is cut: the caller sets the whole one again before the next call.
 --   width, lines  optional limits to wrap in instead (Polestar's label: polestarTitleLimits)
 -- fontString.multiline: textBlockHeight measures the lines; else the text is taken as one line.
 local WRAP_LINES = 2
 local TEXT_BOX = 16 -- the height the texts are created with
+
+local ruler -- a hidden text that measures a line in another one's font
+
+local function lineWidth(text)
+    ruler:SetText(text)
+    return ruler:GetStringWidth() or 0
+end
+
+-- The line as far as it fits into 'width', with "..." after it.
+local function cutLine(line, width)
+    -- (a line with the game's color or icon codes stays whole: a cut inside one would show the code)
+    if line:find("|", 1, true) or lineWidth(line) <= width then return line end
+    -- where each letter ends (a letter can have several bytes)
+    local ends = {}
+    for first, rest in line:gmatch("()[%z\1-\127\194-\244]([\128-\191]*)") do
+        ends[#ends + 1] = first + #rest
+    end
+    local low, high = 0, #ends -- the letters that fit, and the most that may
+    while low < high do
+        local middle = math.ceil((low + high) / 2)
+        if lineWidth(line:sub(1, ends[middle]) .. "...") <= width then low = middle else high = middle - 1 end
+    end
+    return (low > 0 and line:sub(1, ends[low]):gsub("%s+$", "") or "") .. "..."
+end
+
+local function cutLines(fontString, text, width)
+    if not ruler then
+        ruler = HUD:CreateFontString(nil, "BACKGROUND", "GameFontNormal")
+        ruler:SetWordWrap(false)
+        ruler:Hide()
+    end
+    ruler:SetFont(fontString:GetFont())
+    return (text:gsub("[^\n]+", function(line) return cutLine(line, width) end))
+end
 
 function setTitleWidth(fontString, breaks, width, lines)
     if not width then
@@ -483,13 +518,16 @@ function setTitleWidth(fontString, breaks, width, lines)
     end
     local wraps = width > 0 and lines or nil
     local text = breaks and fontString:GetText()
-    local parts = text and select(2, text:gsub("\n", "\n")) + 1 or 1
-    fontString.parts = parts
+    local parted = text and text:find("\n", 1, true) and true or false
+    if parted and width > 0 and not wraps then
+        fontString:SetText(cutLines(fontString, text, width))
+        width = 0
+    end
     fontString:SetWidth(width)
     -- (without a width nothing wraps, only the breaks count)
-    fontString:SetWordWrap((wraps or (breaks and width == 0)) and true or false)
-    fontString:SetMaxLines(wraps and wraps * parts or 0)
-    fontString.multiline = (wraps or parts > 1) and true or false
+    fontString:SetWordWrap((wraps or parted) and true or false)
+    fontString:SetMaxLines(wraps and not parted and wraps or 0)
+    fontString.multiline = (wraps or parted) and true or false
 end
 
 -- Line height of a pointer text, from the font actually applied by setPointerFont (size already includes scale).
@@ -509,13 +547,6 @@ local function textBlockHeight(fontString)
     if fontString.multiline then
         fontString:SetHeight(0)
         local lines, height = fontString:GetNumLines() or 1, fontString:GetStringHeight() or 0
-        local parts = fontString.parts or 1
-        if lines < parts and not fontString:CanWordWrap() then
-            -- in case the game leaves out a break without word wrap: the other parts must show
-            fontString:SetWordWrap(true)
-            fontString:SetMaxLines(parts)
-            lines, height = fontString:GetNumLines() or 1, fontString:GetStringHeight() or 0
-        end
         if lines > 1 and height > 0 then
             fontString.lift = TEXT_BOX - height / lines
             return line + height - height / lines
