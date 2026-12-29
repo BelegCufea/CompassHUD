@@ -268,14 +268,42 @@ local function splitAfter(text, questTitle)
     return objective and (questTitle .. "\n" .. objective)
 end
 
+-- What to do for a quest, for a target that has only the quest's name (another addon's, sent with
+-- Nav.API.Navigate): who takes it once it is ready (Polestar's quest data and words), else its
+-- first open objective. Nil when neither is known.
+local enderNames = {} -- by quest ID, once found
+local function questObjective(questID)
+    local P = _G.Polestar
+    local ready = type(P.Compat) == "table" and P.Compat.IsQuestReadyForTurnIn
+    local ok, isReady = pcall(ready, questID)
+    if ok and isReady then
+        local name = enderNames[questID]
+        if not name and type(P.RoutePlan) == "table" then
+            local found, ender = pcall(P.RoutePlan.Ender, questID)
+            name = found and type(ender) == "table" and type(ender.name) == "string" and ender.name ~= "" and ender.name or nil
+            enderNames[questID] = name
+        end
+        local L = type(P.L) == "table" and P.L or {}
+        return name and (L["Hand in to %s"] or "Hand in to %s"):format(name) or L["Hand in"] or "Hand in"
+    end
+    for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+        if not objective.finished and objective.text and objective.text:match("%S") then return objective.text end
+    end
+end
+
+local function questLines(text, questID, questTitle)
+    if text ~= questTitle then return splitAfter(text, questTitle) end
+    local objective = questObjective(questID)
+    return objective and (text .. "\n" .. objective) or text
+end
+
 local function splitQuestTitle(text, questID)
-    local split = questID and splitAfter(text, C_QuestLog.GetTitleForQuestID(questID))
-    if split then return split end
-    if not (text:find(":", 1, true) or text:find("\239\188\154", 1, true)) then return text end
+    local lines = questID and questLines(text, questID, C_QuestLog.GetTitleForQuestID(questID))
+    if lines then return lines end
     for i = 1, C_QuestLog.GetNumQuestLogEntries() or 0 do
         local info = C_QuestLog.GetInfo(i)
-        split = info and not info.isHeader and splitAfter(text, info.title)
-        if split then return split end
+        lines = info and not info.isHeader and info.questID and questLines(text, info.questID, info.title)
+        if lines then return lines end
     end
     return text
 end
