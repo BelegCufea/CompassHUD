@@ -2,8 +2,7 @@
 
 ## New
 
-- **Long names on more lines**: a pointer's next stop or route step has its own line instead of brackets after the name, and the Polestar pointer shows quest, objective and stop on a line each.
-- **Wrap long titles** (`Appearance → Pointer font`, off by default): titles longer than `Max title width` continue on a second line instead of being cut off.
+- **Long names on separate lines** (`Appearance → Pointer font → Long names`): the quest, what to do and the next stop or route step have a line each. `One line` brings back the old look, and `Separate lines, wrap long ones` continues lines longer than `Max title width` on the next one instead of cutting them off.
 
 ## Fixed
 

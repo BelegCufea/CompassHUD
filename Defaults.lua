@@ -129,7 +129,7 @@ Addon.Defaults = {
         PointerFontFlags       = "",
         PointerFontColor       = {r = 255/255, g = 215/255, b = 0/255, a = 1},
         PointerTitleMaxWidth   = 0,
-        PointerTitleWrap       = false, -- longer titles wrap instead of being cut off
+        PointerLongNames       = "LINES", -- ONE line, separate LINES, or lines that WRAP (setTitleWidth)
         SpeechEnabled          = false,
         SpeechSupertracked     = true, -- the marker sources' Speech<prefix>: see registerMarkerSource
         SpeechTomTomArrow      = true,

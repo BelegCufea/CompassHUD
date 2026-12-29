@@ -468,7 +468,7 @@ function setPointerFont(fontString, scale, custom, font, size, flags, color)
 end
 
 -- Limits a title (its text already set) to Options.PointerTitleMaxWidth (0 = no limit): cut off by
--- the game with "...", or with Options.PointerTitleWrap wrapped to WRAP_LINES lines.
+-- the game with "...", or with Options.PointerLongNames = "WRAP" wrapped to WRAP_LINES lines.
 --   breaks  the text may have line breaks of its own (a pointer's stop, setSupertrackTarget): each
 --           part gets the lines
 --   width, lines  optional limits to wrap in instead (Polestar's label: polestarTitleLimits)
@@ -479,7 +479,7 @@ local TEXT_BOX = 16 -- the height the texts are created with
 function setTitleWidth(fontString, breaks, width, lines)
     if not width then
         width = Options.PointerTitleMaxWidth or 0
-        lines = Options.PointerTitleWrap and WRAP_LINES or nil
+        lines = Options.PointerLongNames == "WRAP" and WRAP_LINES or nil
     end
     local wraps = width > 0 and lines or nil
     local text = breaks and fontString:GetText()

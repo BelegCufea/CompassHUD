@@ -42,17 +42,23 @@ end
 -- Stacks a pointer's texts: after its settings, its name or its note (frame.ownNote) changed.
 function layoutPointerTexts(questPointer)
     local options = Options.Pointers[questPointer.pointerType]
+    local target = supertrackTargets[questPointer.questID]
+    if target then
+        questPointer.QuestText:SetText(Options.PointerLongNames == "ONE" and target.text or target.shownTitle or "")
+    end
     -- the name wraps in the width set for all, else Polestar's pointer as Polestar's own arrow
     local width, lines
-    if questPointer.pointerType == questPointerIdent .. polestar and (Options.PointerTitleMaxWidth or 0) == 0 then
+    if Options.PointerLongNames == "WRAP" and (Options.PointerTitleMaxWidth or 0) == 0
+        and questPointer.pointerType == questPointerIdent .. polestar then
         width, lines = polestarTitleLimits()
     end
     setTitleWidth(questPointer.QuestText, true, width, lines)
-    -- a note in the arrival time's place wraps in the same width; the arrival time is one line
-    local note = questPointer.ownNote and true or false
-    questPointer.TimeText:SetWidth(note and (width or Options.PointerTitleMaxWidth) or 0)
-    questPointer.TimeText:SetWordWrap(note)
-    questPointer.TimeText.multiline = note
+    -- a note in the arrival time's place has the same limits; the arrival time itself has none
+    if questPointer.ownNote then
+        setTitleWidth(questPointer.TimeText, true, width, lines)
+    else
+        setTitleWidth(questPointer.TimeText, false, 0)
+    end
     stackTexts(questPointer, questPointer.QuestText, questPointer.position > 0, POINTER_TEXT_GAPS,
         options.showDistance, options.showTTA, options.showQuest,
         options.distanceOffset, options.ttaOffset, options.questOffset)
@@ -740,6 +746,7 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     supertrackTargets[questID].uiMapID = uiMapID
     supertrackTargets[questID].instance = instance
     supertrackTargets[questID].text = title
+    supertrackTargets[questID].shownTitle = shownTitle -- the same with a line per part (layoutPointerTexts)
     supertrackTargets[questID].completed = completed
     supertrackTargets[questID].atlasName = atlasName
     supertrackTargets[questID].texture = texture
@@ -771,7 +778,6 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     supertrackTargets[questID].frame.scaleMultiplier = 1.5
     supertrackTargets[questID].frame.minDistance = nil
     supertrackTargets[questID].frame.ttaLastDistance = nil -- new target: no "moving away" from the old one
-    supertrackTargets[questID].frame.QuestText:SetText(shownTitle)
     supertrackTargets[questID].frame.type = "Quest"
     supertrackTargets[questID].frame.instance = supertrackTargets[questID].instance
     supertrackTargets[questID].frame.x = supertrackTargets[questID].x
