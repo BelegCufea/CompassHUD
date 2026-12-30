@@ -95,7 +95,8 @@ local OTHER_SETTINGS = {
     "Height", "SizeVersion", "Strata", "Visibility", "HideAtNPC", "HideFar", "PointerStay",
     "HereShow", "HereYards", "HereText", "HereAreaText",
     "HideTomTomAtTarget", "HidePOIAtTarget", "OtherZonePointer", "TomTomRoute", "RouteProvider",
-    "WaypointUIEnabled", "PolestarHidePin", "UseMeters", "RoundDistance", "StraightArrivalTime", "PointerTitleMaxWidth", "PointerLongNames",
+    "WaypointUIEnabled", "PolestarHidePin", "UseMeters", "RoundDistance", "StraightArrivalTime", "PointerTitleMaxWidth",
+    "PointerLongNames", "PointerLongNamesAbove",
     "HeadingEnabled", "HeadingDecimals", "HeadingTrueNorth", "HeadingScale", "HeadingWidth",
     "HeadingPosition", "HeadingStrataLevel",
     "SpeechEnabled", "SpeechTomTomArrow", "SpeechPolestar", "SpeechDistance", "SpeechOnlyShownNames",
@@ -1264,7 +1265,7 @@ function drawLookSamples()
         frame.TimeText:SetText(sample.time)
         frame.DistanceText:SetShown(markerSetting(sampleModule, "ShowDistance"))
         frame.TimeText:SetShown(markerSetting(sampleModule, "ShowTTA"))
-        frame.Title:SetShown(markerSetting(sampleModule, "ShowTitle"))
+        showTextLines(frame.Title, markerSetting(sampleModule, "ShowTitle"))
         frame:SetAlpha(edgeFade("EdgeFadeMarkers", sample.angle))
         frame:ClearAllPoints()
         frame:SetPoint("CENTER", HUD, "CENTER", texturePosition() * sample.angle, offset)

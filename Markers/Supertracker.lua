@@ -43,24 +43,26 @@ end
 function layoutPointerTexts(questPointer)
     local options = Options.Pointers[questPointer.pointerType]
     local target = supertrackTargets[questPointer.questID]
+    local above = questPointer.position > 0
+    local names = longNames(above)
     if target then
-        setTextLines(questPointer.QuestText, Options.PointerLongNames == "ONE" and target.text or target.shownTitle or "")
+        setTextLines(questPointer.QuestText, names == "ONE" and target.text and oneLineName(target.text) or target.shownTitle or "")
     end
     -- the name wraps in the width set for all, else Polestar's pointer as Polestar's own arrow
     local width, lines
-    if Options.PointerLongNames == "WRAP" and (Options.PointerTitleMaxWidth or 0) == 0
+    if names == "WRAP" and (Options.PointerTitleMaxWidth or 0) == 0
         and questPointer.pointerType == questPointerIdent .. polestar then
         width, lines = polestarTitleLimits()
     end
-    setTitleWidth(questPointer.QuestText, width, lines)
+    setTitleWidth(questPointer.QuestText, above, width, lines)
     -- a note in the arrival time's place has the same limits; the arrival time itself has none
     setTextLines(questPointer.TimeText, questPointer.ownNote or questPointer.TimeText:GetText() or "")
     if questPointer.ownNote then
-        setTitleWidth(questPointer.TimeText, width, lines)
+        setTitleWidth(questPointer.TimeText, above, width, lines)
     else
-        setTitleWidth(questPointer.TimeText, 0)
+        setTitleWidth(questPointer.TimeText, above, 0)
     end
-    stackTexts(questPointer, questPointer.QuestText, questPointer.position > 0, POINTER_TEXT_GAPS,
+    stackTexts(questPointer, questPointer.QuestText, above, POINTER_TEXT_GAPS,
         options.showDistance, options.showTTA, options.showQuest,
         options.distanceOffset, options.ttaOffset, options.questOffset)
     showTextLines(questPointer.TimeText, options.showTTA)

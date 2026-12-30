@@ -102,7 +102,7 @@ function updateSpeech()
         if node and node.name and node.frame:IsShown() and math.abs(node.angle) < limit
             and nameShown(node.frame, node.frame.Title) then
             limit = math.abs(node.angle)
-            candidate, name, distance = node, module.title and module.title(node) or node.name, node.distance
+            candidate, name, distance = node, oneLineName(markerTitle(module, node)), node.distance
         end
     end
 

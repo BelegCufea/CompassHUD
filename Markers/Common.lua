@@ -517,13 +517,26 @@ function showTextLines(first, shown)
     end
 end
 
+-- How names are shown on this side of the compass (above it, or below): "ONE" line, separate "LINES",
+-- or lines that "WRAP" too.
+function longNames(above)
+    if above then return Options.PointerLongNamesAbove end
+    return Options.PointerLongNames
+end
+
+-- A name with line breaks as one line ("Quest: what to do"), for "ONE" and for speech.
+function oneLineName(name)
+    if not name:find("\n", 1, true) then return name end
+    return (name:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s*\n%s*", ": "))
+end
+
 -- Limits each line of a title to Options.PointerTitleMaxWidth (0 = no limit): cut off by the game
--- with "...", or with Options.PointerLongNames = "WRAP" wrapped to WRAP_LINES lines.
+-- with "...", or with longNames(above) = "WRAP" wrapped to WRAP_LINES lines.
 --   width, lines  optional limits instead (Polestar's label: polestarTitleLimits; 0 = none)
-function setTitleWidth(first, width, lines)
+function setTitleWidth(first, above, width, lines)
     if not width then
         width = Options.PointerTitleMaxWidth or 0
-        lines = Options.PointerLongNames == "WRAP" and WRAP_LINES or nil
+        lines = longNames(above) == "WRAP" and WRAP_LINES or nil
     end
     local wraps = width > 0 and lines or nil
     local line = first
@@ -626,7 +639,7 @@ function layoutNodeTexts(frame, flipped, showDistance, showTTA, showTitle, dista
 
     frame.DistanceText:SetShown(showDistance)
     frame.TimeText:SetShown(showTTA)
-    frame.Title:SetShown(showTitle)
+    showTextLines(frame.Title, showTitle)
 end
 
 ------------------------------------------------------------------------------------------------
@@ -640,7 +653,8 @@ end
 --             optional: scale (size factor), visible (false: filtered out, not drawn) }
 --   framePool frames given back by released nodes (WoW never frees frames)
 --   heading   node closest to the facing direction, set by drawMarkerNodes
---   title     optional function(node) -> text of the name line (default node.name)
+--   title     optional function(node) -> the name text (default node.name); a line break in it
+--             starts a new line, where names are not shown on one (longNames)
 --   bypassesRadius  optional function(node) -> whether a node is drawn beyond the scanning radius
 ------------------------------------------------------------------------------------------------
 
@@ -681,8 +695,9 @@ local function markerHideAtTarget(module)
     return Options[(module.settingsPrefix or module.prefix) .. "HideAtTarget"]
 end
 
-local function markerTitle(module, node)
-    return module.title and module.title(node) or node.name or ""
+function markerTitle(module, node)
+    -- (another addon's name may be a number)
+    return tostring(module.title and module.title(node) or node.name or "")
 end
 
 -- A frame for a new node: from the module's pool, or a new one.
@@ -826,10 +841,11 @@ function styleMarkerNode(module, node)
         setPointerFont(text[1], scale, markerSetting(module, key .. "CustomFont"), markerSetting(module, key .. "Font"),
             markerSetting(module, key .. "FontSize"), markerSetting(module, key .. "FontFlags"), markerSetting(module, key .. "FontColor"))
     end
-    frame.Title:SetText(markerTitle(module, node))
-    setTitleWidth(frame.Title)
-
     node.flipped = markerSetting(module, "Offset") > 0
+    local title = markerTitle(module, node)
+    setTextLines(frame.Title, longNames(node.flipped) == "ONE" and oneLineName(title) or title)
+    setTitleWidth(frame.Title, node.flipped)
+
     -- which texts are shown is decided on every update (texts visibility angle)
     layoutNodeTexts(frame, node.flipped, markerSetting(module, "ShowDistance"), markerSetting(module, "ShowTTA"),
         markerSetting(module, "ShowTitle"), markerSetting(module, "DistanceOffset"), markerSetting(module, "TtaOffset"),
@@ -850,7 +866,7 @@ local function showMarkerTexts(module, frame, shown)
     frame.distanceHidden = not distance
     frame.TimeText:SetShown(tta)
     frame.timeHidden = not tta
-    frame.Title:SetShown(shown and markerSetting(module, "ShowTitle"))
+    showTextLines(frame.Title, shown and markerSetting(module, "ShowTitle"))
 end
 
 -- Places the module's nodes on the HUD (every update): position by angle, opacity by distance,

@@ -46,6 +46,15 @@ speechSourceArgs = {
     },
 }
 
+-- The choices of "Long names", below and above the compass (longNames, Markers/Common.lua)
+local LONG_NAMES = {
+    ONE = "One line",
+    LINES = "Separate lines",
+    WRAP = "Separate lines, wrap long ones",
+}
+local LONG_NAMES_SORTING = { "ONE", "LINES", "WRAP" }
+local LONG_NAMES_DESC = "|cnNORMAL_FONT_COLOR:One line:|r the whole name on one line, the next stop or route step in brackets after it. Cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines:|r the quest, what to do and the next stop on a line each. Each line is cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines, wrap long ones:|r a line longer than the max title width continues on the next one. Without a max title width, only the Polestar pointer wraps, like the label of Polestar's own arrow."
+
 Addon.Options = {
     type = "group",
     name = Const.METADATA.NAME,
@@ -796,7 +805,7 @@ Addon.Options = {
                                     type = "range",
                                     order = 70,
                                     name = "Max title width",
-                                    desc = "How wide a line of a pointer's or marker's name may be. What happens to a longer one is set with \"Long names\". 0 = no limit.",
+                                    desc = "How wide a line of a pointer's or marker's name may be, below and above the compass. What happens to a longer one is set with \"Long names\". 0 = no limit.",
                                     width = 1.5,
                                     min = 0,
                                     max = 1000,
@@ -806,15 +815,20 @@ Addon.Options = {
                                 PointerLongNames = {
                                     type = "select",
                                     order = 60,
-                                    name = "Long names",
-                                    desc = "|cnNORMAL_FONT_COLOR:One line:|r the whole name on one line, the next stop or route step in brackets after it. Cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines:|r the quest, what to do and the next stop on a line each. Each line is cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines, wrap long ones:|r a line longer than the max title width continues on the next one. Without a max title width, only the Polestar pointer wraps, like the label of Polestar's own arrow.",
+                                    name = "Long names below the compass",
+                                    desc = "For pointers and markers whose texts are below the compass.\n\n" .. LONG_NAMES_DESC,
                                     width = 1.5,
-                                    values = {
-                                        ONE = "One line",
-                                        LINES = "Separate lines",
-                                        WRAP = "Separate lines, wrap long ones",
-                                    },
-                                    sorting = { "ONE", "LINES", "WRAP" },
+                                    values = LONG_NAMES,
+                                    sorting = LONG_NAMES_SORTING,
+                                },
+                                PointerLongNamesAbove = {
+                                    type = "select",
+                                    order = 65,
+                                    name = "Long names above the compass",
+                                    desc = "For pointers and markers whose texts are above the compass. One line fits best when the compass is at the top of the screen.\n\n" .. LONG_NAMES_DESC,
+                                    width = 1.5,
+                                    values = LONG_NAMES,
+                                    sorting = LONG_NAMES_SORTING,
                                 },
                             },
                         },

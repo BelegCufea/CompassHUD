@@ -268,7 +268,8 @@ local function splitAfter(text, questTitle)
     return objective and (questTitle .. "\n" .. objective)
 end
 
-local function splitQuestTitle(text, questID)
+-- (also for the names of Polestar's markers, PolestarIcons.lua)
+function splitQuestTitle(text, questID)
     local split = questID and splitAfter(text, C_QuestLog.GetTitleForQuestID(questID))
     if split then return split end
     if not (text:find(":", 1, true) or text:find("\239\188\154", 1, true)) then return text end
