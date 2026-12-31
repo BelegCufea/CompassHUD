@@ -16,12 +16,11 @@ local WIDTH, HEIGHT = 1060, 700
 local SIDEBAR_WIDTH = 210
 local HEADER_HEIGHT = 46
 local ROW_HEIGHT = 26
-local RESULT_HEIGHT = 36
+local HIDDEN_NOTE_WIDTH = 90
 local RESULT_ROWS = 12  -- in view (fewer in a low window)
 local RESULT_COUNT = 40 -- found at most
 local RESULTS_WIDTH = 520
 local FLASH_SECONDS = 2.4
-local FINDING_HEIGHT = 42
 local VISITED_COUNT = 50 -- how far Back goes
 
 -- (OptionsControls.lua)
@@ -132,9 +131,18 @@ local visited = {} -- the tabs opened before this one (their paths), for Back
 local finding      -- { entry = the setting looked for, step = the switch in the way now }
 
 local function layoutTop()
-    local top = -HEADER_HEIGHT - (finding and FINDING_HEIGHT + 8 or 0)
+    local top = -HEADER_HEIGHT
     local canGoBack = #visited > 0
-    window.finding:SetShown(finding ~= nil)
+    local line = window.finding
+    line:SetShown(finding ~= nil)
+    if finding then
+        -- (its texts wrap in a narrow window)
+        local width = window:GetWidth() - SIDEBAR_WIDTH - 28 - 44
+        line.name:SetWidth(width)
+        line.step:SetWidth(width)
+        line:SetHeight(math.ceil(line.name:GetStringHeight() + line.step:GetStringHeight()) + 15)
+        top = top - line:GetHeight() - 8
+    end
     window.back:SetShown(canGoBack)
     window.back:ClearAllPoints()
     window.back:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 12, top - 11)
@@ -287,14 +295,13 @@ local function createTop()
     flatBackdrop(line, COLORS.card)
     line:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 16, -HEADER_HEIGHT - 10)
     line:SetPoint("TOPRIGHT", -12, -HEADER_HEIGHT - 10)
-    line:SetHeight(FINDING_HEIGHT)
     fill(line, "HIGHLIGHT", COLORS.text, 0.06):SetAllPoints()
     line.name = newText(line, 13, COLORS.gold)
+    line.name:SetWordWrap(true)
     line.name:SetPoint("TOPLEFT", 10, -6)
-    line.name:SetPoint("TOPRIGHT", -34, -6)
     line.step = newText(line, 12, COLORS.text)
-    line.step:SetPoint("BOTTOMLEFT", 10, 6)
-    line.step:SetPoint("BOTTOMRIGHT", -34, 6)
+    line.step:SetWordWrap(true)
+    line.step:SetPoint("TOPLEFT", line.name, "BOTTOMLEFT", 0, -3)
     -- back to the switch, after looking at another tab
     line:SetScript("OnClick", function() openEntry(finding.step) end)
     local stop = lineButton(line, 24, { { -4, -4, 4, 4 }, { -4, 4, 4, -4 } })
@@ -328,40 +335,55 @@ local function entryOnThisPage(result)
     end
 end
 
+-- Fills a row with a result; its height follows from the texts, which wrap
+local function fillResultRow(row, result)
+    local onThisPage = entryOnThisPage(result)
+    local entry = onThisPage or result.entry
+    local where = entry.where
+    if #result.entries > 1 then
+        -- "Supertracker > Pointers > <type> > Texts": the type is left out
+        local tab = groupAt(entry.path, 4)
+        tab = tab and tab.type == "group" and " > " .. tab.name or ""
+        where = onThisPage and "This page" .. tab
+            or #result.entries .. " pointer types" .. tab .. "  (choose one next)"
+    end
+    local hidden = result.hidden
+    if onThisPage then hidden = visibleOptionDepth(entry.path) < #entry.path end
+    local width = RESULTS_WIDTH - 24
+    row.hidden:SetShown(hidden)
+    row.name:SetWidth(hidden and width - HIDDEN_NOTE_WIDTH or width)
+    row.name:SetText(entryName(entry))
+    row.where:SetWidth(width)
+    row.where:SetText(where)
+    row:SetAlpha(hidden and 0.65 or 1)
+    row:SetHeight(math.ceil(row.name:GetStringHeight() + row.where:GetStringHeight()) + 11)
+end
+
 -- Draws the results from the number firstResult on, as many as fit in the window
 local function drawResults()
     local frame = window.results
     local room = window:GetHeight() - HEADER_HEIGHT - 50 - 28 -- (the note)
-    local count = math.max(3, math.min(RESULT_ROWS, math.floor(room / RESULT_HEIGHT)))
-    -- the selected one is always in view
     selectedResult = math.max(1, math.min(selectedResult, #results))
-    firstResult = math.max(selectedResult - count + 1, math.min(firstResult, selectedResult))
-    firstResult = math.max(1, math.min(firstResult, #results - count + 1))
-    count = math.min(count, #results)
-    for i, row in ipairs(frame.rows) do
-        local result = i <= count and results[firstResult + i - 1] or nil
-        row:SetShown(result ~= nil)
-        if result then
-            local onThisPage = entryOnThisPage(result)
-            local entry = onThisPage or result.entry
-            local name, where = entry.name, entry.where
-            if entry.section ~= "" then name = entry.section .. ": " .. name end
-            if #result.entries > 1 then
-                -- "Supertracker > Pointers > <type> > Texts": the type is left out
-                local tab = groupAt(entry.path, 4)
-                tab = tab and tab.type == "group" and " > " .. tab.name or ""
-                where = onThisPage and "This page" .. tab
-                    or #result.entries .. " pointer types" .. tab .. "  (choose one next)"
-            end
-            local hidden = result.hidden
-            if onThisPage then hidden = visibleOptionDepth(entry.path) < #entry.path end
-            if hidden then where = where .. "  (hidden now: opens the setting that shows it)" end
-            row.name:SetText(name)
-            row.where:SetText(where)
-            row:SetAlpha(hidden and 0.65 or 1)
+    firstResult = math.max(1, math.min(firstResult, selectedResult))
+    local count, height
+    while true do
+        count, height = 0, 0
+        for i, row in ipairs(frame.rows) do
+            local result = results[firstResult + i - 1]
+            if not result then break end
+            fillResultRow(row, result)
+            if count > 0 and height + row:GetHeight() > room then break end
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 4, -4 - height)
+            row:SetPoint("TOPRIGHT", -4, -4 - height)
             row.selected:SetShown(firstResult + i - 1 == selectedResult)
+            count, height = i, height + row:GetHeight()
         end
+        -- the selected one is always in view
+        if selectedResult < firstResult + count or count == 0 then break end
+        firstResult = firstResult + 1
     end
+    for i, row in ipairs(frame.rows) do row:SetShown(i <= count) end
     local note = resultsNote
     if #results == 0 then
         note = "Nothing found."
@@ -370,8 +392,8 @@ local function drawResults()
     end
     frame.note:SetText(note or "")
     frame.note:ClearAllPoints()
-    frame.note:SetPoint("TOPLEFT", 10, -8 - count * RESULT_HEIGHT)
-    frame:SetHeight(count * RESULT_HEIGHT + (note and 28 or 8))
+    frame.note:SetPoint("TOPLEFT", 10, -8 - height)
+    frame:SetHeight(height + (note and 28 or 8))
     frame:Show()
 end
 
@@ -520,16 +542,16 @@ local function createResults(parent, search)
     end)
     for i = 1, RESULT_ROWS do
         local row = CreateFrame("Button", nil, frame)
-        row:SetHeight(RESULT_HEIGHT)
-        row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * RESULT_HEIGHT)
-        row:SetPoint("TOPRIGHT", -4, -4 - (i - 1) * RESULT_HEIGHT)
         addHighlight(row)
         row.name = newText(row, 13, COLORS.text)
+        row.name:SetWordWrap(true)
         row.name:SetPoint("TOPLEFT", 8, -4)
-        row.name:SetPoint("TOPRIGHT", -6, -4)
         row.where = newText(row, 11, COLORS.dim)
-        row.where:SetPoint("BOTTOMLEFT", 8, 4)
-        row.where:SetPoint("BOTTOMRIGHT", -6, 4)
+        row.where:SetWordWrap(true)
+        row.where:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
+        row.hidden = newText(row, 11, COLORS.dim)
+        row.hidden:SetPoint("TOPRIGHT", -8, -5)
+        row.hidden:SetText("hidden now")
         row:SetScript("OnClick", function() pickResult(firstResult + i - 1) end)
         frame.rows[i] = row
     end
