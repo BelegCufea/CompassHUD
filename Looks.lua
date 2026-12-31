@@ -254,6 +254,7 @@ local function takeSnapshot()
 end
 
 local function restoreSnapshot(snapshot)
+    FlatUI.closeColorPicker() -- (its Cancel would put an old color back)
     for key, value in pairs(snapshot.keys) do
         Options[key] = copy(value)
     end
@@ -767,6 +768,7 @@ looks = {
 
 -- Puts a look into the current profile: every look setting to its default, then the look's own.
 function applyLook(look)
+    FlatUI.closeColorPicker() -- (its Cancel would put an old color back)
     local defaults = Addon.Defaults.profile
     for _, key in ipairs(lookKeys()) do
         Options[key] = copy(defaults[key])
@@ -984,6 +986,9 @@ local function importLook(text)
     version = tonumber(version)
     if not version then
         return nil, "That is not a CompassHUD look: it should start with " .. SHARE_PREFIX
+    end
+    if version < 1 then
+        return nil, "The look is incomplete or damaged. Copy the entire text and try again."
     end
     if version > LOOK_FORMAT then
         return nil, "That look was made with a newer CompassHUD: update CompassHUD to import it."
@@ -1285,6 +1290,15 @@ local function setLookSamples(on)
     updateHUD(true)
 end
 
+-- The addon is turned off (OnDisable): nothing of it stays on the screen
+function dropLookPreview()
+    setPreviewBackground("Off")
+    if lookSamples then setLookSamples(false) end
+end
+
+-- (both controls need the compass on the screen)
+local function noPreview() return not Addon:IsEnabled() end
+
 ------------------------------------------------------------------------------------------------
 -- The Looks tab: a row per look with Try; while it is being tried, Keep and Revert in its row.
 ------------------------------------------------------------------------------------------------
@@ -1311,6 +1325,7 @@ local looksArgs = {
             return values
         end,
         sorting = PREVIEW_ORDER,
+        hidden = noPreview,
         get = function() return previewChoice end,
         set = function(_, key) setPreviewBackground(key) end,
     },
@@ -1320,7 +1335,7 @@ local looksArgs = {
         order = 3,
         name = "Sample markers",
         desc = "(Debug) The compass faces north and shows a fixed sample pointer and markers instead of the real ones, styled with the current look. For pictures of the looks; not saved, Off or /reload brings the real ones back.",
-        hidden = function() return not Options.Debug end,
+        hidden = function() return not Options.Debug or noPreview() end,
         get = function() return lookSamples end,
         set = function(_, value) setLookSamples(value) end,
     },

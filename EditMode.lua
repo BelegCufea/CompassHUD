@@ -89,12 +89,19 @@ local function onEditModeExit()
     Addon:SetVisibility(shouldShowHUD())
 end
 
+-- The addon is turned off (OnDisable)
+leaveEditMode = onEditModeExit
+
 local registered = false
 
 -- Called from OnEnable; clients without Edit Mode keep the addon's own unlock/drag only.
 function registerEditMode()
-    if registered or not (EventRegistry and EditModeManagerFrame) then return end
-    EventRegistry:RegisterCallback("EditMode.Enter", onEditModeEnter, Addon)
-    EventRegistry:RegisterCallback("EditMode.Exit", onEditModeExit, Addon)
-    registered = true
+    if not (EventRegistry and EditModeManagerFrame) then return end
+    if not registered then
+        EventRegistry:RegisterCallback("EditMode.Enter", onEditModeEnter, Addon)
+        EventRegistry:RegisterCallback("EditMode.Exit", onEditModeExit, Addon)
+        registered = true
+    end
+    -- turned on while Edit Mode is open
+    if EditModeManagerFrame:IsShown() then onEditModeEnter() end
 end

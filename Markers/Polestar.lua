@@ -1181,7 +1181,7 @@ end
 -- otherwise. Asked on every HUD update, read again every 0.25 s.
 function polestarPinLook()
     local settings = Options.Pointers[questPointerIdent .. polestar]
-    if not (settings and settings.stRetexture) then
+    if not (settings and settings.stRetexture and Addon:IsEnabled()) then
         pinTexture, pinLookAt = nil, nil
         return
     end

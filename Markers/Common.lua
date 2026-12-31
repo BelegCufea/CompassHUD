@@ -270,14 +270,19 @@ function getPointerCategory(questID, questType)
         local questIndex = GetLogIndexForQuestID(questID)
         if not questIndex then return questUnknown end
         local questInfo = GetQuestInfo(questIndex)
-        category = (questInfo and questInfo.frequency + 100) or category
+        category = (questInfo and questInfo.frequency and questInfo.frequency + 100) or category
+        -- (repeatable without a fixed time: no pointer type of its own, shown as a quest)
+        if not questPointers[category] then category = Enum.QuestClassification.Normal end
     end
     return category
 end
 
+function pointerTypeOfCategory(category)
+    return questPointerIdent .. (questPointers[category] and category or questUnknown)
+end
+
 function getPointerType(questID, questType)
-    local questClassification = getPointerCategory(questID, questType)
-    return questPointerIdent .. (questPointers[questClassification] and questClassification or questUnknown)
+    return pointerTypeOfCategory(getPointerCategory(questID, questType))
 end
 
 function isTask(questID)

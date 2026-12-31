@@ -216,6 +216,8 @@ SAME_POINT_YARDS = 10
 shownGameTarget = nil
 -- The pointer type (key in Options.Pointers) of what the game tracks, nil while it tracks nothing
 gameTargetPointerType = nil
+-- Its key in supertrackTargets (a quest ID, mapPin or selectedPin), nil without one
+activeGameTarget = nil
 
 -- Other addons' vetoes on the game's target's pointer (CompassHUD.SetPointerVeto, API.lua):
 -- owner -> { fn = function(superTrackingType, id, pinType) }, a true result hides that pointer.
@@ -472,8 +474,11 @@ function setSupertrackerPointers()
     shownGameTarget = target and target.x and target.y and target.frame and target.instance == playerInstance
         and Options.Pointers[target.frame.pointerType].enabled and target or nil
     -- (for the options' "Edit current target": also while that pointer type is off or vetoed)
+    -- (a type that is off has no frame: from the target's category)
+    activeGameTarget = activeID
     local tracked = activeID and supertrackTargets[activeID]
-    local trackedType = tracked and tracked.frame and tracked.frame.pointerType or nil
+    local trackedType = tracked and (tracked.frame and tracked.frame.pointerType
+        or tracked.category and pointerTypeOfCategory(tracked.category)) or nil
     if trackedType ~= gameTargetPointerType then
         gameTargetPointerType = trackedType
         refreshOptionsWindow()
