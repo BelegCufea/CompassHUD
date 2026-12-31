@@ -235,6 +235,7 @@ WaypointUIOptions = {
     type = "group",
     order = 1100, -- with the marker sources (alphabetically)
     name = "WaypointUI",
+    arg = { switch = "WaypointUIEnabled" },
     hidden = function() return not waypointUILoaded() end,
     args = {
         ModuleDescription = {

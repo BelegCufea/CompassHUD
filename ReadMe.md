@@ -139,8 +139,7 @@ The `Shared settings` section (first under `Tracking`) holds what all icon secti
 
 #### Minimap icons
 
-The `Minimap icons` section covers standard WoW minimap icons (off by default). It has three tabs:
-- `General`: on/off.
+The `Minimap icons` section covers standard WoW minimap icons (off by default). Turned on, it has two tabs:
 - `Filter`: which icon types are shown, in sub-tabs. Each type has `Any distance` next to it (shown regardless of the scanning radius: everything the game lists for the current map, for flight points this can be the whole continent). `Places`: one row per type. `Quests`: quests from your quest log that have a place on the current map (objective area, or the turn-in when complete), with `Progress` (all, in progress or ready to turn in), optionally only those of the zone you are in, with the supertracker's icons or the game's quest marks. `Flight points` hides the other faction's ones and can show only the closest one. In WoW: Forever it also hides flight points the game still lists but that are not in its world (the Eastern Plaguelands towers, old Riverglades ones). `World quests` can be filtered to none, all, tracked ones or those tracked by World Quest Tracker.
 - `Markers and texts`: `Use shared marker settings` (on by default). Turned off, the icons get their own settings on two tabs below it, starting from the shared ones. `Markers`: scanning radius, update throttle, `Hide icon at the tracked target`, position, scale and opacity. `Texts`: name, distance and time to arrival, shown for all icons or only for the one you're facing (`Texts visibility angle`). With an angle set in any icon section (gathering nodes, Questie, TomTom, HandyNotes, ...), only one icon of them all shows its texts: the one closest to the direction you are facing.
 

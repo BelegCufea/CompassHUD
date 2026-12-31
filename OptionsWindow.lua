@@ -122,7 +122,7 @@ local function drawPage()
     end
     window.title:SetText(title)
     refreshSidebar()
-    drawOptionsPage(window.pageArea, currentPath)
+    drawOptionsPage(window.pageArea, currentPath, window.title)
 end
 
 -- Opens the page the path leads to, on the path's tab

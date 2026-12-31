@@ -395,7 +395,8 @@ function FlatUI.button(parent)
 end
 
 -- Asks before something that can't be undone; without 'confirmed' it only says the text
-function FlatUI.ask(text, confirmed)
+--   choices  instead of 'confirmed': { { label, function }, ... }, a button for each next to Cancel
+function FlatUI.ask(text, confirmed, choices)
     if not question then
         question = CreateFrame("Frame", nil, FlatUI.root)
         question:SetAllPoints()
@@ -415,14 +416,32 @@ function FlatUI.ask(text, confirmed)
         question.no = FlatUI.button(box)
         question.no:SetScript("OnClick", function() question:Hide() end)
         question:SetScript("OnHide", function() question:Hide() end)
+        question.choices = {}
     end
     question:SetFrameLevel(FlatUI.root:GetFrameLevel() + 400)
     question.text:SetText(text)
     question.yes:SetShown(confirmed ~= nil)
     question.yes:SetLabel("Yes")
-    question.no:SetLabel(confirmed and "Cancel" or "OK")
+    question.no:SetLabel((confirmed or choices) and "Cancel" or "OK")
     question.no:ClearAllPoints()
-    if confirmed then
+    for _, button in ipairs(question.choices) do button:Hide() end
+    if choices then
+        question.no:SetPoint("BOTTOMRIGHT", -20, 14)
+        local left = 20
+        for i, choice in ipairs(choices) do
+            local button = question.choices[i] or FlatUI.button(question.box)
+            question.choices[i] = button
+            button:SetLabel(choice[1])
+            button:ClearAllPoints()
+            button:SetPoint("BOTTOMLEFT", left, 14)
+            left = left + button:GetWidth() + 10
+            button:SetScript("OnClick", function()
+                question:Hide()
+                choice[2]()
+            end)
+            button:Show()
+        end
+    elseif confirmed then
         question.no:SetPoint("BOTTOMLEFT", question.box, "BOTTOM", 5, 14)
     else
         question.no:SetPoint("BOTTOM", 0, 14)

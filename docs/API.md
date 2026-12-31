@@ -170,8 +170,8 @@ facing direction among all sources:
 
 ## Your own settings
 
-`options` is a list of settings shown on the source's page (General tab, after
-`Enabled`, in list order; those before the first `section` are hidden while the source is off). Each is stored in CompassHUD's profile as `<id><key>`.
+`options` is a list of settings shown on the source's page (General tab, in list
+order; while the source is off, its page shows only `Enabled`). Each is stored in CompassHUD's profile as `<id><key>`.
 
 | Field | |
 |---|---|

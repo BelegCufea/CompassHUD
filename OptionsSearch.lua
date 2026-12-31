@@ -115,7 +115,7 @@ end
 
 local index       -- list of entries
 local sharedSwitch -- [path of a source's page or tab] = its "Use shared marker settings" entry
-local pageSwitch  -- [path of a page] = its "Enabled" entry
+local pageSwitch  -- [path of a page or tab] = the entry of its on/off (arg.switch)
 local speechSwitch -- the Speech tab's on/off
 
 local PATH_KEY = "\001"
@@ -208,8 +208,8 @@ local function indexGroup(group, path, where, section, outer)
                 switch = entry
                 if not hasHeader then outer = entry end
             end
-            if type(key) == "string" and key:find("Enabled$") then
-                pageSwitch[table.concat(path, PATH_KEY, 1, math.min(optionsPageDepth(path), #path - 1))] = entry
+            if type(group.arg) == "table" and group.arg.switch == key and not isInlineGroup(group) then
+                pageSwitch[table.concat(path, PATH_KEY, 1, #path - 1)] = entry
             end
             if key == "SpeechEnabled" then
                 speechSwitch = entry
@@ -394,7 +394,7 @@ local function switchValue(entry)
     local group = Addon.Options
     for i = 1, #path - 1 do
         group = group.args[path[i]]
-        local pointer = pointers[path[i]] or group.arg and pointers[group.arg]
+        local pointer = pointers[path[i]] or type(group.arg) == "table" and pointers[group.arg.pointer or ""]
         if pointer then values = pointer end
     end
     -- (a setting of the profile itself, shown among a pointer's)
@@ -469,6 +469,19 @@ function shownOptionFor(entry, depth)
     depth = depth or 1 -- how many switches deep: one can be hidden by another
     if depth > 3 then return nil end
     local path = entry.path
+    -- its page or tab is off: that on/off comes first, if the setting can be reached with it on
+    for count = 1, #path - 1 do
+        local page = pageSwitch[table.concat(path, PATH_KEY, 1, count)]
+        if page and page ~= entry then
+            local values, key = switchValue(page)
+            if values and values[key] == false and isShown(page) then
+                values[key] = true
+                local found = shownOptionFor(entry, depth)
+                values[key] = false
+                return found and page or nil
+            end
+        end
+    end
     -- the switches that could: the ones above it in its section, "Use shared marker settings" of its
     -- source, text to speech
     local switches = {}
@@ -487,7 +500,6 @@ function shownOptionFor(entry, depth)
             break
         end
     end
-    add(pageSwitch[table.concat(path, PATH_KEY, 1, math.min(optionsPageDepth(path), #path - 1))])
     add(speechSwitch)
     for _, candidate in ipairs(switches) do
         if shownWithSwitched(entry, candidate) then return shownOptionFor(candidate, depth + 1) end

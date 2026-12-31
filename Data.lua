@@ -64,8 +64,13 @@ facingMarkerShapeOrder = { "TICK", "ARROW", "TRIANGLE", "CHEVRON", "DIAMOND", "N
 copyPointersDialogName = ADDON_NAME .. "_copyPointers"
 StaticPopupDialogs[copyPointersDialogName] = {
     text = "%s", -- (Addon:CopyPointerSettings)
-    button1 = "Yes",
-    button2 = "No",
+    -- (what each does: OnButton1 to 3, set there; the game closes the popup afterwards)
+    selectCallbackByIndex = true,
+    button1 = "Both",
+    button2 = "Textures",
+    button3 = "Texts",
+    button4 = "Cancel",
+    OnButton4 = function() end,
     timeout = 0,
     whileDead = true,
     hideOnEscape = true,

@@ -15,6 +15,7 @@ local ROW_HEIGHT = FlatUI.rowHeight
 local PATH_KEY = "\001"
 
 local TAB_HEIGHT = 30
+local TITLE_ABOVE_PAGE = 21 -- from the page's top up to the middle of its title (OptionsWindow.lua)
 local CARD_PADDING = 14
 local CARD_GAP = 12
 local COLUMN_GAP = 32
@@ -81,6 +82,28 @@ local function titleSwitch(option, args, path, name)
     return { kind = "setting", control = "toggle", option = switch, path = switchPath, name = name }
 end
 
+-- The title line of a page or tab with an on/off of its own (addPageSwitch in Options.lua):
+-- { switch, beside }, beside = the setting on the right of it, if any; nil for a group without one
+local function readTitleLine(group, path)
+    local name = readOption("name", group, path)
+    local switch = titleSwitch(group, group.args, path, type(name) == "string" and name or "")
+    if not switch then return nil end
+    local line = { switch = switch }
+    local key = group.arg.beside
+    local option = key and group.args[key]
+    if option then
+        local optionPath = { unpack(path) }
+        optionPath[#optionPath + 1] = key
+        if not isOptionLeftOut(option, optionPath) then
+            line.beside = {
+                kind = "setting", control = option.type, option = option, path = optionPath,
+                name = readOption("name", option, optionPath),
+            }
+        end
+    end
+    return line
+end
+
 -- A hidden setting, or all of a hidden box's
 local function addLeft(items, option, path)
     if CONTROL_TYPES[option.type] then
@@ -98,7 +121,10 @@ end
 local function addItems(items, group, path, boxes, inBox)
     local keys = sortedOptionKeys(group.args, path)
     local inTitle = {} -- the toggles that stand in a title's line
-    if type(group.arg) == "table" and group.arg.switch then inTitle[group.arg.switch] = true end
+    if type(group.arg) == "table" and group.arg.switch then
+        inTitle[group.arg.switch] = true
+        if group.arg.beside then inTitle[group.arg.beside] = true end
+    end
     for _, option in pairs(group.args) do
         if option.type == "header" and type(option.arg) == "table" and option.arg.switch then
             inTitle[option.arg.switch] = true
@@ -280,14 +306,19 @@ function selectOptionTabs(path)
     end
 end
 
--- What the page shows now: its rows of tabs ({ path, tabs, selected }), its items, and the path of
--- the tab that is open
+-- What the page shows now: its rows of tabs ({ path, tabs, selected }, or { line } = the title line of the
+-- tab above it), its items, the path of the tab that is open, and the page's own title line
 function readOptionsPage(path)
     local group = Addon.Options
     for _, key in ipairs(path) do group = group.args[key] end
     path = { unpack(path) }
     local strips, items = {}, {}
+    local titleLine = readTitleLine(group, path)
+    local onPage = true
     while true do
+        local line = not onPage and readTitleLine(group, path)
+        if line then strips[#strips + 1] = { line = line } end
+        onPage = false
         addItems(items, group, path, 0, false)
         local tabs = readTabs(group, path)
         if not tabs then break end
@@ -311,7 +342,7 @@ function readOptionsPage(path)
         path[#path + 1] = selected
         group = group.args[selected]
     end
-    return strips, nestItems(items), path
+    return strips, nestItems(items), path, titleLine
 end
 
 ------------------------------------------------------------------------------------------------
@@ -370,7 +401,9 @@ local function newSetting(item)
         set = function(...) changeOption(item, ...) end,
         done = function() redraw() end,
     }
-    if item.more then
+    if item.unnamed then
+        setting.title, setting.name = item.name, ""
+    elseif item.more then
         setting.title = item.name -- (the tooltip's, without the count)
         setting.name = ("%s   |cff8e9caf+%d %s|r"):format(item.name, item.more, item.more == 1 and "setting" or "settings")
     end
@@ -479,11 +512,57 @@ local function releaseAll()
     end
 end
 
--- Draws rows of tabs in the frame from 'top' down; returns where the next thing goes
+-- An item's row of controls, in the scrolled content or the 'parent'. The label of a setting under a
+-- switch is a little dimmer.
+local function newRow(item, isChild, parent)
+    parent = parent or content
+    local row = acquire(item.kind == "link" and "link" or item.control, parent)
+    row:SetFrameLevel(parent:GetFrameLevel() + 2)
+    row.item = item
+    row:Fill(newSetting(item))
+    if item.control ~= "execute" then
+        row.label:SetTextColor(unpack(isChild and CHILD_TEXT or COLORS.text))
+        row.label:SetFont((row.label:GetFont()), 13, "")
+    end
+    return row
+end
+
+-- The on/off and what is beside it, in the page's own title line
+local function placePageLine(line, title)
+    line.switch.unnamed = true -- the title is its name
+    local row = newRow(line.switch, false, title:GetParent())
+    row:SetPoint("LEFT", title, "RIGHT")
+    row:SetWidth(row:NeededWidth())
+    if line.beside then
+        row = newRow(line.beside, false, title:GetParent())
+        row:SetPoint("RIGHT", area, "TOPRIGHT", -SCROLL_ROOM, TITLE_ABOVE_PAGE)
+        row:SetWidth(row:NeededWidth())
+    end
+end
+
+-- The same for a tab: its name with the on/off, and what is beside it on the right
+local function placeTabLine(line, parent, top, width)
+    local row = newRow(line.switch, false, parent)
+    row.label:SetTextColor(unpack(COLORS.gold))
+    row.label:SetFont((row.label:GetFont()), 14, "")
+    row:SetPoint("TOPLEFT", 0, -top)
+    row:SetWidth(row:NeededWidth() + 12) -- (for the bigger letters)
+    if line.beside then
+        row = newRow(line.beside, false, parent)
+        row:SetWidth(row:NeededWidth())
+        row:SetPoint("TOPRIGHT", parent, "TOPLEFT", width, -top)
+    end
+end
+
+-- Draws rows of tabs and title lines in the frame from 'top' down; returns where the next thing goes
 local function placeTabs(strips, parent, top, width)
     for _, strip in ipairs(strips) do
         local left = 0
-        for _, tab in ipairs(strip.tabs) do
+        if strip.line then
+            placeTabLine(strip.line, parent, top + 2, width)
+            top = top + ROW_HEIGHT + 4
+        end
+        for _, tab in ipairs(strip.tabs or {}) do
             local button = acquire("tab", parent)
             button:SetFrameLevel(parent:GetFrameLevel() + 2)
             button.isSelected = tab.key == strip.selected
@@ -502,10 +581,12 @@ local function placeTabs(strips, parent, top, width)
             end)
             left = left + button:GetWidth() + 24
         end
-        local line = acquire("line", parent)
-        line:SetPoint("TOPLEFT", 0, -top - TAB_HEIGHT)
-        line:SetWidth(width)
-        top = top + TAB_HEIGHT + 4
+        if strip.tabs then
+            local line = acquire("line", parent)
+            line:SetPoint("TOPLEFT", 0, -top - TAB_HEIGHT)
+            line:SetWidth(width)
+            top = top + TAB_HEIGHT + 4
+        end
     end
     return #strips > 0 and top + 8 or top
 end
@@ -547,19 +628,6 @@ local function readBlocks(items)
     end
     finish()
     return blocks
-end
-
--- An item's row of controls. The label of a setting under a switch is a little dimmer.
-local function newRow(item, isChild)
-    local row = acquire(item.kind == "link" and "link" or item.control, content)
-    row:SetFrameLevel(content:GetFrameLevel() + 2)
-    row.item = item
-    row:Fill(newSetting(item))
-    if item.control ~= "execute" then
-        row.label:SetTextColor(unpack(isChild and CHILD_TEXT or COLORS.text))
-        row.label:SetFont((row.label:GetFont()), 13, "")
-    end
-    return row
 end
 
 -- Makes the rows of an item and of what is under it (item.row). Returns the width they need.
@@ -783,7 +851,8 @@ local function createPage()
 end
 
 -- Draws the page the path leads to in the frame, on its open tab, scrolled to where it was
-function drawOptionsPage(frame, path)
+--   title  the font string with the page's name, above the frame: the page's on/off goes next to it
+function drawOptionsPage(frame, path, title)
     -- not under the mouse: the slider's end draws the page
     if FlatUI.dragging then return end
     area = frame
@@ -791,8 +860,9 @@ function drawOptionsPage(frame, path)
     FlatUI.closeList()
     releaseAll()
     shownPath = path
-    local strips, items, tabPath = readOptionsPage(path)
+    local strips, items, tabPath, titleLine = readOptionsPage(path)
     local width = area:GetWidth() - SCROLL_ROOM
+    if titleLine then placePageLine(titleLine, title) end
     local top = placeTabs(strips, area, 0, width)
     openTab = pathKey(tabPath)
     scroll:ClearAllPoints()
@@ -820,7 +890,8 @@ function showOptionRow(option)
     for _, row in ipairs(used) do
         if row.item and row.item.option == option then
             local rowTop, contentTop = row:GetTop(), content:GetTop()
-            if rowTop and contentTop then scroll:ScrollTo(contentTop - rowTop - 60) end
+            -- (one in a title line is always in view)
+            if rowTop and contentTop and row:GetParent() == content then scroll:ScrollTo(contentTop - rowTop - 60) end
             return row
         end
     end

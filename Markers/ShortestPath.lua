@@ -319,14 +319,13 @@ function updateShortestPathTarget()
     if target.frame then target.frame.pathRest = walk.rest[aim] end
 end
 
--- The Shortest Path page under Tracking, laid out like the other addons' pages: General
--- (on/off), and the pointer type's own Textures and Texts tabs ('pointerOptions', built with the
+-- The Shortest Path page under Tracking, laid out like the other addons' pages: its on/off,
+-- the General tab, and the pointer type's own Textures and Texts tabs ('pointerOptions', built with the
 -- other pointer types in Options.lua; they read and write Options.Pointers[pointerKey] themselves).
 function shortestPathOptionsPage(pointerKey, pointerOptions)
     local textures = pointerOptions.args.Textures
     local texts = pointerOptions.args.Texts
-    -- (on the General tab here; the SuperTracker diamond is the game's target's, not this one's)
-    textures.args.enabled = nil
+    -- (the SuperTracker diamond is the game's target's, not this one's)
     textures.args.stRetexture = nil
     -- a journey has no turn-in: only the progress pointer's texture
     for _, key in ipairs({ "headerTurnIn", "atlasAltIDPreview", "atlasAltID", "textureAltScale",
@@ -347,13 +346,12 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
         end,
     }
     textures.order, texts.order = 20, 30
-    return {
+    local page = {
         type = "group",
         order = 1100, -- with the marker sources (alphabetically)
         name = "Shortest Path",
         childGroups = "tab",
         hidden = function() return not shortestPathLoaded() end,
-        arg = pointerKey, -- where the settings are kept (switchValue, OptionsSearch.lua)
         get =function(info) return Options.Pointers[pointerKey][info[#info]] end,
         set = function(info, value)
             Options.Pointers[pointerKey][info[#info]] = value
@@ -371,8 +369,6 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
                         name = "|cnACCOUNT_WIDE_FONT_COLOR:Shortest Path Forever's journey as a pointer that follows the walking path bend by bend, like its direction arrow.|r\n",
                         fontSize = "medium",
                     },
-                    headerPointer = { type = "header", order = 5, name = "Shortest Path", arg = { switch = "enabled" } },
-                    enabled = { type = "toggle", order = 10, name = "Enabled", width = "full" },
                     lookAhead = {
                         type = "range",
                         order = 20,
@@ -385,6 +381,9 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
             },
             Textures = textures,
             Texts = texts,
+            copyFrom = pointerOptions.args.copyFrom,
         },
     }
+    addPageSwitch(page, "enabled", nil, pointerKey)
+    return page
 end

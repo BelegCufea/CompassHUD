@@ -823,6 +823,7 @@ Addon.Options = {
                 },
                 CompassHUD = {
                     type = "group",
+                    arg = { switch = "UseCustomCompass" },
                     order = 30,
                     name = "Custom HUD",
                     args = {
@@ -1077,6 +1078,7 @@ Addon.Options = {
                 },
                 Heading ={
                     type = "group",
+                    arg = { switch = "HeadingEnabled" },
                     order = 40,
                     name = "Heading",
                     args = {
@@ -1287,6 +1289,7 @@ Addon.Options = {
                 },
                 Speech = {
                     type = "group",
+                    arg = { switch = "SpeechEnabled" },
                     order = 50,
                     name = "Speech",
                     args = {
@@ -1402,6 +1405,7 @@ Addon.Options = {
                 },
                 Glow = {
                     type = "group",
+                    arg = { switch = "GlowEnabled" },
                     order = 55,
                     name = "Glow",
                     args = {
@@ -2847,6 +2851,27 @@ local function ownMarkerSettingsTab(order, switchKey, desc, set, markers, texts)
     }
 end
 
+-- Gives a page with tabs (or a tab with tabs) its on/off, above the tabs: while it is off, there are no
+-- tabs, only what the page is about (its General tab's explanation). See hideSwitchedOff.
+--   key      the toggle's setting
+--   pointer  for a pointer type's page: its key in Options.Pointers (switchValue, OptionsSearch.lua)
+function addPageSwitch(page, key, desc, pointer)
+    page.args[key] = { type = "toggle", order = 5, name = "Enabled", desc = desc, width = "full" }
+    -- (beside: the setting next to it in our own window's title line)
+    page.arg = { switch = key, pointer = pointer, beside = page.args.copyFrom and "copyFrom" or nil }
+    for name, option in pairs(page.args.Settings and page.args.Settings.args or {}) do
+        if option.type == "description" and option.order == 0 then
+            page.args["Off" .. name] = {
+                type = "description",
+                order = 0,
+                name = option.name,
+                fontSize = option.fontSize,
+                arg = { whileOff = true },
+            }
+        end
+    end
+end
+
 -- Settings of an integration marker module (Markers/Common.lua): the same layout for each, with
 -- option names <prefix><setting> mirroring the shared marker settings' POITrack<setting>.
 --   prefix  option name prefix ("Questie", "GatherMate")
@@ -2862,8 +2887,6 @@ function markerModuleOptions(prefix, info)
             name = "|cnACCOUNT_WIDE_FONT_COLOR:" .. info.description .. "|r\n",
             fontSize = "medium",
         },
-        HeaderModule = { type = "header", order = 5, name = info.name, arg = { switch = prefix .. "Enabled" } },
-        [prefix .. "Enabled"] = { type = "toggle", order = 10, name = "Enabled", desc = info.enabledDesc, width = "full" },
         -- (the source's own options, 'extraArgs', come here: order 14 to 15)
         HeaderKeybindSpeech = { type = "header", order = 20, name = "Keybind and speech" },
         [prefix .. "Supertrack"] = {
@@ -2886,7 +2909,7 @@ function markerModuleOptions(prefix, info)
         general[key] = option
     end
 
-    return {
+    local page = {
         type = "group",
         order = info.order,
         name = info.name,
@@ -2897,6 +2920,8 @@ function markerModuleOptions(prefix, info)
             Markers = ownMarkerSettingsTab(20, prefix .. "UseMinimapSettings", USE_SHARED_DESC, nil, markers, texts),
         },
     }
+    addPageSwitch(page, prefix .. "Enabled", info.enabledDesc)
+    return page
 end
 
 -- Tracking -> Shared settings: what every marker section shares. Its Markers and Texts tabs are
@@ -2953,10 +2978,12 @@ end
 local function minimapIconsOptionsPage()
     local own = "MinimapIcon" -- poiNodes.settingsPrefix (Markers/POI.lua, loaded later)
     local markers, texts = markerSettingsArgs(own, "icon", nil, "Icon name")
-    local general = {
+    -- (shown while the icons are off: before they are turned on)
+    local descriptions = {
         ModuleDescription = {
             type = "description",
             order = 0,
+            arg = { whileOff = true },
             name = "|cnACCOUNT_WIDE_FONT_COLOR:Shows some minimap icons of the current zone with their name, distance and time to arrive.|r",
             fontSize = "medium",
         },
@@ -2966,35 +2993,36 @@ local function minimapIconsOptionsPage()
             fontSize = "medium",
             image = "Interface/EncounterJournal/UI-EJ-WarningTextIcon",
             order = 1,
+            arg = { whileOff = true },
         },
-        HeaderModule = { type = "header", order = 5, name = "Minimap icons", arg = { switch = "POITrackEnabled" } },
-        POITrackEnabled = { type = "toggle", order = 10, name = "Enabled", width = "full" },
     }
     local function setUseShared(_, value)
         Addon.db.profile.POITrackUseMinimapSettings = value
         if not value then copySharedToMinimapIcons() end
         Addon:UpdateHUDSettings()
     end
-    return {
+    local page = {
         type = "group",
         order = 10,
         name = "Minimap icons",
         childGroups = "tab",
         args = {
-            Settings = { type = "group", order = 10, name = "General", args = general },
+            ModuleDescription = descriptions.ModuleDescription,
+            POITrackAlert = descriptions.POITrackAlert,
             Filter = {
                 type = "group",
                 order = 20,
                 name = "Filter",
                 -- one sub-tab per kind of icon, so each fits without scrolling
                 childGroups = "tab",
-                hidden = function() return not Options.POITrackEnabled end,
                 args = poiTrackFilterArgs,
             },
             Markers = ownMarkerSettingsTab(30, "POITrackUseMinimapSettings",
                 USE_SHARED_DESC .. "\nTurned off, the icons start from the shared settings.", setUseShared, markers, texts),
         },
     }
+    addPageSwitch(page, "POITrackEnabled")
+    return page
 end
 POITrackOptions = minimapIconsOptionsPage()
 
@@ -3023,14 +3051,13 @@ for _, text in ipairs({ "distance", "tta", "quest" }) do
     end
 end
 
---   what  "Textures" or "Texts"
-function Addon:CopyPointerSettings(from, to, what)
+-- Asks what to copy (textures, texts or both), then copies it
+function Addon:CopyPointerSettings(from, to)
     local source, target = Addon.db.profile.Pointers[from], Addon.db.profile.Pointers[to]
     if not source or not target or source == target then return end
-    local question = ("Copy the %s settings of \"%s\" to \"%s\"?\n\nThis replaces what \"%s\" has now%s."):format(
-        what == "Texts" and "text" or "texture", source.name, target.name, target.name,
-        what == "Texts" and ", also which of its texts are shown" or ", also whether it re-textures the SuperTracker")
-    local function copy()
+    local question = ("What do you want to copy from \"%s\" to \"%s\"?\n\nIt replaces what \"%s\" has now. Textures: also whether it re-textures the SuperTracker. Texts: also which of them are shown."):format(
+        source.name, target.name, target.name)
+    local function copy(what)
         for _, field in ipairs(COPIED_POINTER_FIELDS[what]) do
             local value = source[field]
             if value ~= nil then
@@ -3038,14 +3065,22 @@ function Addon:CopyPointerSettings(from, to, what)
                 target[field] = type(value) == "table" and CopyTable(value) or value
             end
         end
-        AceConfigRegistry:NotifyChange(Const.METADATA.NAME)
-        Addon:UpdateHUDSettings()
     end
+    local function copier(...)
+        local parts = { ... }
+        return function()
+            for _, what in ipairs(parts) do copy(what) end
+            AceConfigRegistry:NotifyChange(Const.METADATA.NAME)
+            Addon:UpdateHUDSettings()
+        end
+    end
+    local both, textures, texts = copier("Textures", "Texts"), copier("Textures"), copier("Texts")
     -- (the game's popup would open behind our own window)
     if isOptionsWindowShown() then
-        FlatUI.ask(question, copy)
+        FlatUI.ask(question, nil, { { "Both", both }, { "Textures", textures }, { "Texts", texts } })
     else
-        StaticPopupDialogs[copyPointersDialogName].OnAccept = copy
+        local dialog = StaticPopupDialogs[copyPointersDialogName]
+        dialog.OnButton1, dialog.OnButton2, dialog.OnButton3 = both, textures, texts
         StaticPopup_Show(copyPointersDialogName, question)
     end
 end
@@ -3090,17 +3125,25 @@ local function optionHidden(option, info)
     return hidden
 end
 
--- A header or titled box with arg = { switch = "<key>" } has an on/off of its own: that toggle, next to
--- the header (or in the box). While it is off, everything else under the header is hidden. Our
--- own window draws the toggle in the title's line (OptionsPage.lua).
+-- A header, titled box, page or tab with arg = { switch = "<key>" } has an on/off of its own: that toggle,
+-- next to the header (or in the box, page or tab). While it is off, everything else there is hidden,
+-- except a page's texts above the toggle; those with arg = { whileOff = true } show only while it is
+-- off. Our own window draws the toggle in the title's line (OptionsPage.lua).
 local function hideSwitchedOff(group)
     local args = group.args
-    local function hideWith(key, option)
+    local function hideWith(key, option, whileOn)
         local switch, hidden = args[key], option.hidden
         option.hidden = function(info)
-            local path = { unpack(info, 1, #info) }
-            path[#path] = key
-            return not readOption("get", switch, path) or optionHidden({ hidden = hidden }, info)
+            -- (a tab's 'hidden' is also asked for the settings in it, AceConfig's inheritance: the
+            -- switch is in this group, wherever that is on the way to the setting)
+            local path, parent = {}, Addon.Options
+            while parent and parent ~= group and #path < #info do
+                path[#path + 1] = info[#path + 1]
+                parent = parent.args and parent.args[path[#path]]
+            end
+            path[#path + 1] = key
+            local on = readOption("get", switch, path) and true or false
+            return on == (whileOn or false) or optionHidden({ hidden = hidden }, info)
         end
     end
     local headers = {}
@@ -3123,8 +3166,14 @@ local function hideSwitchedOff(group)
         end
     end
     if type(group.arg) == "table" and group.arg.switch then
-        for key, option in pairs(args) do
-            if key ~= group.arg.switch then hideWith(group.arg.switch, option) end
+        local key = group.arg.switch
+        local onPage = not isInlineGroup(group)
+        for otherKey, option in pairs(args) do
+            if onPage and option.type == "description" and option.order < args[key].order then
+                if type(option.arg) == "table" and option.arg.whileOff then hideWith(key, option, true) end
+            elseif otherKey ~= key then
+                hideWith(key, option)
+            end
         end
     end
 end
@@ -3422,23 +3471,31 @@ function Addon:ConstructDefaultsAndOptions()
             name = "Texts",
             args = {}
         }
-        pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.enabled = {
-            type = "toggle",
-            order = 0,
-            name = "Enable pointer",
-        }
-        pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.copyFrom = {
+        pointersOptionsArgs[questPointerIdent .. k].args.copyFrom = {
             type = "select",
-            order = 5,
-            name = "Copy texture setting from",
-            values = function() return Addon:GetPointerTypes() end,
+            order = 6,
+            name = "Copy settings from",
+            desc = "Copies the settings of another pointer type. You choose whether to copy its textures, its texts or both.",
+            values = function()
+                local types = Addon:GetPointerTypes()
+                types[pointerKey] = nil
+                return types
+            end,
             get = function()
                 return ""
             end,
             set = function(_, value)
-                Addon:CopyPointerSettings(value, pointerKey, "Textures")
+                Addon:CopyPointerSettings(value, pointerKey)
             end
         }
+        pointersOptionsArgs[questPointerIdent .. k].args.OffNote = {
+            type = "description",
+            order = 0,
+            name = "While this is off, the compass shows no pointer for this kind of target.",
+            fontSize = "medium",
+            arg = { whileOff = true },
+        }
+        addPageSwitch(pointersOptionsArgs[questPointerIdent .. k], "enabled", nil, pointerKey)
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.headerCombined = {
             type = "header",
             order = 10,
@@ -3625,18 +3682,6 @@ function Addon:ConstructDefaultsAndOptions()
                 Addon.db.profile.Pointers[pointerKey].atlasAltID = value
                 Addon:UpdateHUDSettings()
             end,
-        }
-        pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.copyFrom = {
-            type = "select",
-            order = 5,
-            name = "Copy text setting from",
-            values = function() return Addon:GetPointerTypes() end,
-            get = function()
-                return ""
-            end,
-            set = function(_, value)
-                Addon:CopyPointerSettings(value, pointerKey, "Texts")
-            end
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.headerDistance = {
             type = "header",
@@ -3873,18 +3918,17 @@ function Addon:ConstructDefaultsAndOptions()
     local arrowKey = questPointerIdent .. tomTom
     local arrowOptions = pointersOptionsArgs[arrowKey]
     pointersOptionsArgs[arrowKey] = nil
-    arrowOptions.inline = true
-    arrowOptions.name = ""
-    arrowOptions.order = 10
     -- the TomTom waypoints' page, built by their registration (Markers/TomTom.lua, API.lua)
     local tomTomPage
     for _, source in ipairs(markerModules) do
         if source.prefix == "TomTom" then tomTomPage = source.optionsPage end
     end
-    tomTomPage.args.Pointers = {
+    arrowOptions.name, arrowOptions.order = "Crazy arrow", 20
+    arrowOptions.args.Textures.order, arrowOptions.args.Texts.order = 20, 30
+    arrowOptions.args.Settings = {
         type = "group",
-        order = 30,
-        name = "Crazy arrow",
+        order = 10,
+        name = "General",
         args = {
             ArrowDescription = {
                 type = "description",
@@ -3929,22 +3973,33 @@ function Addon:ConstructDefaultsAndOptions()
                 get = function() return Options.SpeechTomTomArrow end,
                 set = function(_, value) Options.SpeechTomTomArrow = value end,
             },
-            -- the pointer type's worldmapTexture: the texture given with the target (setSupertrackTarget)
-            ArrowTomTomIcon = {
-                type = "toggle",
-                order = 3,
-                name = "Use TomTom's arrow",
-                desc = "Show the arrow of TomTom's minimap theme (the one at the minimap edge) for the pointer, both in progress and for a turn-in, instead of the textures below. It points at the compass, and sideways toward the waypoint when the pointer stays at the compass edge.",
-                width = "full",
-                get = function() return Options.Pointers[arrowKey].worldmapTexture end,
-                set = function(_, value)
-                    Options.Pointers[arrowKey].worldmapTexture = value
-                    Addon:UpdateHUDSettings()
-                end,
-            },
-            [arrowKey] = arrowOptions,
         },
     }
+    -- the pointer type's worldmapTexture: the texture given with the target (setSupertrackTarget)
+    arrowOptions.args.Textures.args.ArrowTomTomIcon = {
+        type = "toggle",
+        order = 5,
+        name = "Use TomTom's arrow",
+        desc = "Show the arrow of TomTom's minimap theme (the one at the minimap edge) for the pointer, both in progress and for a turn-in, instead of the textures below. It points at the compass, and sideways toward the waypoint when the pointer stays at the compass edge.",
+        width = "full",
+        get = function() return Options.Pointers[arrowKey].worldmapTexture end,
+        set = function(_, value)
+            Options.Pointers[arrowKey].worldmapTexture = value
+            Addon:UpdateHUDSettings()
+        end,
+    }
+    arrowOptions.args.OffNote = nil -- (its General tab's explanation instead)
+    addPageSwitch(arrowOptions, "enabled", nil, arrowKey)
+    -- the waypoints and the arrow are turned on and off each on its own: two tabs
+    TrackingOption.args.TomTom = {
+        type = "group",
+        order = tomTomPage.order,
+        name = "TomTom",
+        childGroups = "tab",
+        hidden = tomTomPage.hidden,
+        args = { Waypoints = tomTomPage, Pointers = arrowOptions },
+    }
+    tomTomPage.name, tomTomPage.order = "Waypoints", 10
     -- the Shortest Path pointer's settings: on its own page under Tracking, like TomTom's
     local spfKey = questPointerIdent .. shortestPath
     local spfOptions = pointersOptionsArgs[spfKey]
@@ -3983,7 +4038,7 @@ function Addon:ConstructDefaultsAndOptions()
                 end,
             }
         end
-        if source.optionsPage and not onPolestarPage[source.prefix] then
+        if source.optionsPage and not onPolestarPage[source.prefix] and source.optionsPage ~= tomTomPage then
             TrackingOption.args[source.prefix] = source.optionsPage
         end
     end

@@ -1194,7 +1194,7 @@ function polestarPinLook()
     return pinTexture, pinHasColor and pinColor or nil, settings.stTintWaypoint and pinHasColor
 end
 
--- The Polestar page under Tracking: the Arrow tab (the pointer: General with on/off, and the
+-- The Polestar page under Tracking: the Arrow tab (the pointer: its on/off, General, and the
 -- pointer type's own Textures and Texts tabs, 'pointerOptions', built with the other pointer types
 -- in Options.lua; they read and write Options.Pointers[pointerKey] themselves), then the pages of
 -- the marker sources of Markers/PolestarIcons.lua: Leg end ('legPage'), Destination
@@ -1202,8 +1202,6 @@ end
 function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPage, iconsPage)
     local textures = pointerOptions.args.Textures
     local texts = pointerOptions.args.Texts
-    -- (on the General tab here)
-    textures.args.enabled = nil
     -- the game's diamond (and WaypointUI's icon) in Polestar's look while it marks Polestar's pin
     -- (polestarPinLook); the other three only with it on
     local function noRetexture() return not Options.Pointers[pointerKey].stRetexture end
@@ -1336,8 +1334,6 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, " .. (withShortestPath and "while Polestar lets Shortest Path Forever guide, " or "") .. "while Polestar is hidden from its minimap button or the addon compartment). While a trip has more legs, the arrival time is followed by the whole trip's time, when Polestar's own arrival time is on.|r\n",
                 fontSize = "medium",
             },
-            headerArrow = { type = "header", order = 5, name = "Arrow", arg = { switch = "enabled" } },
-            enabled = { type = "toggle", order = 10, name = "Enabled", width = "full" },
             -- Polestar's own setting, read and written through Polestar (not a CompassHUD setting)
             hidePolestarArrow = {
                 type = "toggle",
@@ -1429,7 +1425,6 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
     -- the marker sources' pages (Markers/PolestarIcons.lua) as tabs of their own
     local function asTab(page, order, name)
         page.order, page.name = order, name
-        page.args.Settings.args.HeaderModule.name = name
     end
     asTab(legPage, 20, "Leg end")
     asTab(destinationPage, 25, "Destination")
@@ -1445,6 +1440,24 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
     anyDistance(legPage, "PolestarLegEnd", "leg end")
     anyDistance(destinationPage, "PolestarDestination", "destination")
     asTab(iconsPage, 30, "Minimap icons")
+    local arrowPage = {
+        type = "group",
+        order = 10,
+        name = "Arrow",
+        childGroups = "tab",
+        get = function(info) return Options.Pointers[pointerKey][info[#info]] end,
+        set = function(info, value)
+            Options.Pointers[pointerKey][info[#info]] = value
+            Addon:UpdateHUDSettings()
+        end,
+        args = {
+            Settings = general,
+            Textures = textures,
+            Texts = texts,
+            copyFrom = pointerOptions.args.copyFrom,
+        },
+    }
+    addPageSwitch(arrowPage, "enabled", nil, pointerKey)
     return {
         type = "group",
         order = 1100, -- with the marker sources (alphabetically)
@@ -1453,23 +1466,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
         hidden = function() return not polestarLoaded() end,
         -- (the sources' tabs keep the Tracking page's get and set)
         args = {
-            Arrow = {
-                type = "group",
-                order = 10,
-                name = "Arrow",
-                childGroups = "tab",
-                arg = pointerKey, -- where the settings are kept (switchValue, OptionsSearch.lua)
-                get = function(info) return Options.Pointers[pointerKey][info[#info]] end,
-                set = function(info, value)
-                    Options.Pointers[pointerKey][info[#info]] = value
-                    Addon:UpdateHUDSettings()
-                end,
-                args = {
-                    Settings = general,
-                    Textures = textures,
-                    Texts = texts,
-                },
-            },
+            Arrow = arrowPage,
             LegEnd = legPage,
             Destination = destinationPage,
             Icons = iconsPage,
