@@ -129,7 +129,7 @@ local function showTooltip(row)
     local setting = row.setting
     if not setting or not setting.desc or setting.desc == "" then return end
     GameTooltip:SetOwner(row, "ANCHOR_TOPLEFT")
-    GameTooltip:SetText(setting.name, COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 1, true)
+    GameTooltip:SetText(setting.title or setting.name,COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 1, true)
     GameTooltip:AddLine(setting.desc, 1, 1, 1, true)
     GameTooltip:Show()
 end

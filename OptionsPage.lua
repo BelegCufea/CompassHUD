@@ -21,6 +21,9 @@ local COLUMN_GAP = 32
 local TWO_COLUMNS_FROM = 620 -- a narrower page has one column
 local SCROLL_ROOM = 12       -- kept free on the right for the scroll bar
 local SMALL_PICTURE = 48     -- a bigger picture gets a line of its own
+local HALF_CARD_SETTINGS = 10 -- a card with more settings always has the page's whole width
+local CHILD_INDENT = 18      -- settings under their switch
+local CHILD_TEXT = { 0.663, 0.714, 0.780, 1 } -- #A9B6C7: their names
 
 -- (readOption, isOptionLeftOut, isInlineGroup, sortedOptionKeys: OptionsSearch.lua)
 
@@ -38,14 +41,17 @@ end
 
 ------------------------------------------------------------------------------------------------
 -- The page's list of items. Only data, no frames: what drawPage places from top to bottom.
---   { kind = "title", text }          starts a card
---   { kind = "subtitle", text }       a heading inside a card
+--   { kind = "title", text, switch }  starts a card; switch = the on/off in its line (a setting item)
+--   { kind = "subtitle", text, switch }  a heading inside a card
 --   { kind = "text", text }           an explanation
 --   { kind = "image", texture, coords, width, height }
 --   { kind = "break" }                the next setting starts a new line
 --   { kind = "endCard" }
 --   { kind = "setting", control, option, path, name, item (one choice of a multiselect) }
 --   { kind = "link", path, name }     another page
+--   { kind = "left", option, path }   a setting that is hidden now (nestItems takes it out)
+-- A setting or text that a switch before it in its card shows or hides is in that switch's 'children'
+-- instead of the list; 'more' = how many the switch hides now.
 ------------------------------------------------------------------------------------------------
 
 local CONTROL_TYPES = {
@@ -63,9 +69,41 @@ local function readPicture(option, path)
     }
 end
 
+-- The on/off a header or titled box has in its line (arg = { switch = key }, hideSwitchedOff in
+-- Options.lua), as a setting item named like the title; nil without one
+local function titleSwitch(option, args, path, name)
+    local key = type(option.arg) == "table" and option.arg.switch
+    local switch = key and args[key]
+    if not switch then return nil end
+    local switchPath = { unpack(path) }
+    switchPath[#switchPath + 1] = key
+    if isOptionLeftOut(switch, switchPath) then return nil end
+    return { kind = "setting", control = "toggle", option = switch, path = switchPath, name = name }
+end
+
+-- A hidden setting, or all of a hidden box's
+local function addLeft(items, option, path)
+    if CONTROL_TYPES[option.type] then
+        items[#items + 1] = { kind = "left", option = option, path = path }
+    elseif option.type == "group" and isInlineGroup(option) then
+        for key, inner in pairs(option.args) do
+            local innerPath = { unpack(path) }
+            innerPath[#innerPath + 1] = key
+            addLeft(items, inner, innerPath)
+        end
+    end
+end
+
 -- boxes = how many titled boxes the group is in already; everything in a box is inline, as in Ace3
 local function addItems(items, group, path, boxes, inBox)
     local keys = sortedOptionKeys(group.args, path)
+    local inTitle = {} -- the toggles that stand in a title's line
+    if type(group.arg) == "table" and group.arg.switch then inTitle[group.arg.switch] = true end
+    for _, option in pairs(group.args) do
+        if option.type == "header" and type(option.arg) == "table" and option.arg.switch then
+            inTitle[option.arg.switch] = true
+        end
+    end
     local picture -- a small picture without a text: goes with the setting after it
     local function placePicture()
         if picture then items[#items + 1] = { kind = "setting", control = "picture", name = "", picture = picture } end
@@ -75,7 +113,11 @@ local function addItems(items, group, path, boxes, inBox)
         local option = group.args[key]
         local optionPath = { unpack(path) }
         optionPath[#optionPath + 1] = key
-        if not isOptionLeftOut(option, optionPath) then
+        if inTitle[key] then
+            placePicture()
+        elseif isOptionLeftOut(option, optionPath) then
+            addLeft(items, option, optionPath)
+        else
             local name = readOption("name", option, optionPath)
             name = type(name) == "string" and name or ""
             local kind = option.type
@@ -84,7 +126,10 @@ local function addItems(items, group, path, boxes, inBox)
                 if inBox or isInlineGroup(option) then
                     local titled = name ~= ""
                     if titled then
-                        items[#items + 1] = { kind = boxes > 0 and "subtitle" or "title", text = name }
+                        items[#items + 1] = {
+                            kind = boxes > 0 and "subtitle" or "title", text = name,
+                            switch = titleSwitch(option, option.args, optionPath, name),
+                        }
                     end
                     addItems(items, option, optionPath, boxes + (titled and 1 or 0), true)
                     if titled and boxes == 0 then items[#items + 1] = { kind = "endCard" } end
@@ -93,7 +138,10 @@ local function addItems(items, group, path, boxes, inBox)
                 end
             elseif kind == "header" then
                 placePicture()
-                items[#items + 1] = { kind = boxes > 0 and "subtitle" or "title", text = name }
+                items[#items + 1] = {
+                    kind = boxes > 0 and "subtitle" or "title", text = name,
+                    switch = titleSwitch(option, group.args, path, name),
+                }
             elseif kind == "description" then
                 local shown = readPicture(option, optionPath)
                 local text = explanation(name)
@@ -110,7 +158,7 @@ local function addItems(items, group, path, boxes, inBox)
                     end
                 elseif text ~= "" then
                     placePicture()
-                    items[#items + 1] = { kind = "text", text = text }
+                    items[#items + 1] = { kind = "text", text = text, option = option, path = optionPath }
                 else
                     items[#items + 1] = { kind = "break" }
                 end
@@ -134,6 +182,66 @@ local function addItems(items, group, path, boxes, inBox)
         end
     end
     placePicture()
+end
+
+-- Puts every setting that depends on a switch before it (an on/off or a list, in the same card) under
+-- that switch, the nearest one if there are several. Returns the new list.
+local function nestItems(items)
+    local result = {}
+    local switches = {} -- the ones in this card so far
+    local pageSwitches = {} -- the ones in cards without a title
+    local title         -- the card's title: counts its settings, shown or not ('size')
+    local pendingBreak = false
+    local function parentOf(item, effect)
+        -- (only a function can depend on a switch)
+        if not item.option or item.choice ~= nil then return nil end
+        if type(item.option.hidden) ~= "function" and item.kind ~= "left" then return nil end
+        for i = #switches, 1, -1 do
+            if switchEffect(item, switches[i]) == effect then return switches[i] end
+        end
+        -- hidden with its whole card: by a switch in a card without a title, e.g. at the page's top
+        if item.kind == "left" then
+            for _, switch in ipairs(pageSwitches) do
+                if switchEffect(item, switch) == effect then return switch end
+            end
+        end
+    end
+    for _, item in ipairs(items) do
+        local kind = item.kind
+        if kind == "title" or kind == "subtitle" or kind == "endCard" then
+            switches, pendingBreak = {}, false
+            if kind == "title" then
+                title = item
+                title.size = 0
+            elseif kind == "endCard" then
+                title = nil
+            end
+            result[#result + 1] = item
+        elseif kind == "break" then
+            pendingBreak = true
+        elseif kind == "left" then
+            if title then title.size = title.size + 1 end
+            local parent = parentOf(item, "shows")
+            if parent and parent.control == "toggle" then parent.more = (parent.more or 0) + 1 end
+        else
+            if title then title.size = title.size + 1 end
+            local parent = (kind == "text" or kind == "setting" and item.control ~= "execute") and parentOf(item, "hides")
+            if parent then
+                parent.children = parent.children or {}
+                table.insert(parent.children, item)
+            else
+                if pendingBreak then result[#result + 1] = { kind = "break" } end
+                result[#result + 1] = item
+            end
+            pendingBreak = false
+            if item.option and item.choice == nil and (item.control == "toggle"
+                or item.control == "select" and not item.option.dialogControl) then
+                switches[#switches + 1] = item
+                if not title then pageSwitches[#pageSwitches + 1] = item end
+            end
+        end
+    end
+    return result
 end
 
 -- The visible tabs of a group: { { key, name } }, or nil if it has none
@@ -188,11 +296,22 @@ function readOptionsPage(path)
         for _, tab in ipairs(tabs) do
             if tab.key == key then selected = key end
         end
-        strips[#strips + 1] = { path = { unpack(path) }, tabs = tabs, selected = selected }
+        local strip = { path = { unpack(path) }, tabs = tabs, selected = selected }
+        -- tabs below settings (e.g. the switch that shows them) scroll with the page
+        local below = false
+        for _, item in ipairs(items) do
+            if item.kind ~= "left" and item.kind ~= "break" then below = true end
+        end
+        if below then
+            items[#items + 1] = { kind = "endCard" }
+            items[#items + 1] = { kind = "tabs", strip = strip }
+        else
+            strips[#strips + 1] = strip
+        end
         path[#path + 1] = selected
         group = group.args[selected]
     end
-    return strips, items, path
+    return strips, nestItems(items), path
 end
 
 ------------------------------------------------------------------------------------------------
@@ -251,6 +370,10 @@ local function newSetting(item)
         set = function(...) changeOption(item, ...) end,
         done = function() redraw() end,
     }
+    if item.more then
+        setting.title = item.name -- (the tooltip's, without the count)
+        setting.name = ("%s   |cff8e9caf+%d %s|r"):format(item.name, item.more, item.more == 1 and "setting" or "settings")
+    end
     if type(setting.desc) ~= "string" then setting.desc = nil end
     if option.type == "select" then
         local values = readOption("values", option, path)
@@ -309,6 +432,12 @@ local creators = {
         FlatUI.fill(frame, "ARTWORK", COLORS.line, 0.6):SetAllPoints()
         return frame
     end,
+    childLine = function(parent)
+        local frame = CreateFrame("Frame", nil, parent)
+        frame:SetWidth(2)
+        FlatUI.fill(frame, "ARTWORK", COLORS.cyan, 0.7):SetAllPoints()
+        return frame
+    end,
     tab = function(parent)
         local tab = CreateFrame("Button", nil, parent)
         tab.text = FlatUI.text(tab, 13, COLORS.dim)
@@ -350,13 +479,13 @@ local function releaseAll()
     end
 end
 
-local function placeTabs(strips)
-    local top = 0
-    local width = area:GetWidth() - SCROLL_ROOM
+-- Draws rows of tabs in the frame from 'top' down; returns where the next thing goes
+local function placeTabs(strips, parent, top, width)
     for _, strip in ipairs(strips) do
         local left = 0
         for _, tab in ipairs(strip.tabs) do
-            local button = acquire("tab", area)
+            local button = acquire("tab", parent)
+            button:SetFrameLevel(parent:GetFrameLevel() + 2)
             button.isSelected = tab.key == strip.selected
             button.text:SetText(tab.name)
             button.text:SetTextColor(unpack(button.isSelected and COLORS.text or COLORS.dim))
@@ -373,170 +502,273 @@ local function placeTabs(strips)
             end)
             left = left + button:GetWidth() + 24
         end
-        local line = acquire("line", area)
+        local line = acquire("line", parent)
         line:SetPoint("TOPLEFT", 0, -top - TAB_HEIGHT)
         line:SetWidth(width)
         top = top + TAB_HEIGHT + 4
     end
-    return top > 0 and top + 8 or 0
+    return #strips > 0 and top + 8 or top
 end
 
--- Places the items from top to bottom; returns the height they take
-local function placeItems(items, width)
-    local top = 0
-    local card, cardTop, pendingTitle
-    local columns = width >= TWO_COLUMNS_FROM and 2 or 1
-    local innerWidth = width - 2 * CARD_PADDING
-    local columnWidth = (innerWidth - (columns - 1) * COLUMN_GAP) / columns
-    local column = 0        -- the next free one in the current line
-    local buttonLeft        -- where the next button in a line of buttons goes
-    local lineAbove = false -- the last thing in the card is a line of settings
-
-    local function endLine()
-        if column > 0 or buttonLeft then
-            top = top + (buttonLeft and ROW_HEIGHT + 4 or ROW_HEIGHT)
-            column, buttonLeft = 0, nil
-        end
-    end
-    local function endCard()
-        endLine()
+-- The items as the page's blocks, from top to bottom:
+--   { text }                              an explanation on the page itself (before the first card)
+--   { strip }                             a row of tabs
+--   { title, switch, size, items = {} }   a card
+-- A card with nothing in it is left out, but a title with an on/off is a card of its own.
+local function readBlocks(items)
+    local blocks = {}
+    local card
+    local function finish()
         if card then
-            top = top + CARD_PADDING - 4
-            card:SetHeight(top - cardTop)
-            top = top + CARD_GAP
-            card = nil
+            local filled = card.switch
+            for _, item in ipairs(card.items) do
+                if item.kind ~= "subtitle" and item.kind ~= "break" or item.switch then filled = true end
+            end
+            if filled then blocks[#blocks + 1] = card end
         end
-        lineAbove = false
+        card = nil
     end
-    -- a card is only made when something goes in it, so a title whose settings are all hidden leaves none
-    local function needCard()
-        if card then return end
-        cardTop = top
-        card = acquire("card", content)
-        card:SetPoint("TOPLEFT", 0, -top)
-        card:SetWidth(width)
-        card:SetFrameLevel(content:GetFrameLevel() + 1)
-        top = top + CARD_PADDING - 4
-        if pendingTitle then
-            local title = acquire("title", content)
-            title.text:SetText(pendingTitle)
-            title:SetPoint("TOPLEFT", CARD_PADDING, -top)
-            title:SetSize(innerWidth, 26)
-            title:SetFrameLevel(content:GetFrameLevel() + 2)
-            top = top + 28
-            pendingTitle = nil
-        end
-    end
-    local pendingSubtitle
-    local function needPlace()
-        needCard()
-        if pendingSubtitle then
-            local subtitle = acquire("subtitle", content)
-            subtitle.text:SetText(pendingSubtitle)
-            subtitle:SetPoint("TOPLEFT", CARD_PADDING, -top)
-            subtitle:SetSize(innerWidth, 34)
-            subtitle:SetFrameLevel(content:GetFrameLevel() + 2)
-            top = top + 34
-            pendingSubtitle = nil
-            lineAbove = false
-        end
-    end
-
-    local function placeText(text)
-        endLine()
-        -- before the first card it stands on the page itself
-        local inCard = card or pendingTitle or pendingSubtitle
-        if inCard then needPlace() end
-        local left = inCard and CARD_PADDING or 0
-        local frame = acquire("text", content)
-        frame:SetFrameLevel(content:GetFrameLevel() + 2)
-        frame.text:SetWidth(width - 2 * left)
-        frame.text:SetText(text)
-        local height = frame.text:GetStringHeight()
-        frame:SetSize(width - 2 * left, height)
-        frame:SetPoint("TOPLEFT", left, -top - (inCard and 4 or 0))
-        top = top + height + (inCard and 12 or CARD_GAP)
-        lineAbove = false
-    end
-
-    local function placeImage(picture)
-        endLine()
-        needPlace()
-        local frame = acquire("image", content)
-        frame:SetFrameLevel(content:GetFrameLevel() + 2)
-        frame.texture:SetTexture(picture.texture)
-        if type(picture.coords) == "table" then
-            frame.texture:SetTexCoord(unpack(picture.coords))
-        else
-            frame.texture:SetTexCoord(0, 1, 0, 1)
-        end
-        frame:SetSize(picture.width, picture.height)
-        frame:SetPoint("TOPLEFT", CARD_PADDING, -top - 2)
-        top = top + picture.height + 10
-        lineAbove = false
-    end
-
-    local function placeSetting(item)
-        local kind = item.kind == "link" and "link" or item.control
-        if kind == "execute" then
-            if column > 0 then endLine() end
-        elseif buttonLeft then
-            endLine()
-        end
-        needPlace()
-        local row = acquire(kind, content)
-        row:SetFrameLevel(content:GetFrameLevel() + 2)
-        row.item = item
-        row:Fill(newSetting(item))
-        if kind == "execute" then
-            local buttonWidth = row:GetWidth()
-            if buttonLeft and buttonLeft + buttonWidth > innerWidth then endLine() end
-            row:SetPoint("TOPLEFT", CARD_PADDING + (buttonLeft or 0), -top - 4)
-            buttonLeft = (buttonLeft or 0) + buttonWidth + 8
-            lineAbove = false
-            return
-        end
-        -- a setting whose name doesn't fit in one column gets the whole line
-        local wide = columns == 1 or row:NeededWidth() > columnWidth
-        if wide and column > 0 then endLine() end
-        if column == 0 and lineAbove then
-            local line = acquire("line", content)
-            line:SetFrameLevel(content:GetFrameLevel() + 2)
-            line:SetPoint("TOPLEFT", CARD_PADDING, -top)
-            line:SetWidth(innerWidth)
-        end
-        row:SetPoint("TOPLEFT", CARD_PADDING + column * (columnWidth + COLUMN_GAP), -top)
-        row:SetWidth(wide and innerWidth or columnWidth)
-        lineAbove = true
-        column = column + 1
-        if wide or column == columns then
-            column = 1
-            endLine()
-        end
-    end
-
     for _, item in ipairs(items) do
         local kind = item.kind
         if kind == "title" then
-            endCard()
-            pendingTitle, pendingSubtitle = item.text ~= "" and item.text or nil, nil
+            finish()
+            card = { title = item.text ~= "" and item.text or nil, switch = item.switch, size = item.size, items = {} }
         elseif kind == "endCard" then
-            endCard()
-            pendingTitle, pendingSubtitle = nil, nil
-        elseif kind == "subtitle" then
-            endLine()
-            pendingSubtitle = item.text ~= "" and item.text or nil
-        elseif kind == "text" then
-            placeText(item.text)
-        elseif kind == "image" then
-            placeImage(item.picture)
-        elseif kind == "break" then
-            endLine()
+            finish()
+        elseif kind == "tabs" then
+            finish()
+            blocks[#blocks + 1] = { strip = item.strip }
+        elseif kind == "text" and not card then
+            blocks[#blocks + 1] = { text = item }
         else
-            placeSetting(item)
+            card = card or { items = {} }
+            table.insert(card.items, item)
         end
     end
-    endCard()
+    finish()
+    return blocks
+end
+
+-- An item's row of controls. The label of a setting under a switch is a little dimmer.
+local function newRow(item, isChild)
+    local row = acquire(item.kind == "link" and "link" or item.control, content)
+    row:SetFrameLevel(content:GetFrameLevel() + 2)
+    row.item = item
+    row:Fill(newSetting(item))
+    if item.control ~= "execute" then
+        row.label:SetTextColor(unpack(isChild and CHILD_TEXT or COLORS.text))
+        row.label:SetFont((row.label:GetFont()), 13, "")
+    end
+    return row
+end
+
+-- Makes the rows of an item and of what is under it (item.row). Returns the width they need.
+local function makeRows(item, isChild)
+    if item.kind == "text" then return 0 end
+    item.row = newRow(item, isChild)
+    local needed = item.row:NeededWidth()
+    for _, child in ipairs(item.children or {}) do
+        needed = math.max(needed, makeRows(child, true) + CHILD_INDENT)
+    end
+    return needed
+end
+
+local function placeText(text, left, top, width)
+    local frame = acquire("text", content)
+    frame:SetFrameLevel(content:GetFrameLevel() + 2)
+    frame.text:SetWidth(width)
+    frame.text:SetText(text)
+    local height = frame.text:GetStringHeight()
+    frame:SetSize(width, height)
+    frame:SetPoint("TOPLEFT", left, -top)
+    return height
+end
+
+-- A setting with the ones under it, on a cyan line from its name down. Returns the height.
+local function placeRows(item, left, top, width)
+    if item.kind == "text" then return placeText(item.text, left, top + 4, width) + 12 end
+    item.row:SetPoint("TOPLEFT", left, -top)
+    item.row:SetWidth(width)
+    if not item.children then return ROW_HEIGHT end
+    local height = ROW_HEIGHT
+    for _, child in ipairs(item.children) do
+        height = height + placeRows(child, left + CHILD_INDENT, top + height, width - CHILD_INDENT)
+    end
+    local line = acquire("childLine", content)
+    line:SetFrameLevel(content:GetFrameLevel() + 2)
+    line:SetPoint("TOPLEFT", left + 4, -top - ROW_HEIGHT + 2)
+    line:SetHeight(height - ROW_HEIGHT - 4)
+    return height + 6
+end
+
+-- A title or subtitle with its on/off: the whole line is the switch
+local function placeTitleSwitch(switch, size, left, top, width)
+    local row = newRow(switch)
+    row.label:SetTextColor(unpack(COLORS.gold))
+    row.label:SetFont((row.label:GetFont()), size, "")
+    row:SetPoint("TOPLEFT", left, -top)
+    row:SetWidth(width)
+end
+
+-- Makes a card's rows, and decides whether it can stand beside another one: it has a title, not too
+-- many settings (the hidden ones count, so a switch doesn't move the cards), and each fits.
+local function makeCard(card, halfWidth)
+    local fits = card.title ~= nil and (card.size or 0) <= HALF_CARD_SETTINGS
+    for _, item in ipairs(card.items) do
+        if item.kind == "setting" or item.kind == "link" then
+            item.needed = makeRows(item)
+            if item.needed > halfWidth - 2 * CARD_PADDING then fits = false end
+        elseif item.kind == "image" and item.picture.width > halfWidth - 2 * CARD_PADDING then
+            fits = false
+        end
+    end
+    card.fitsHalf = fits
+end
+
+-- Draws a card; returns its height
+local function placeCard(card, cardLeft, cardTop, width, columns)
+    local top = cardTop + CARD_PADDING - 4
+    local left = cardLeft + CARD_PADDING
+    local innerWidth = width - 2 * CARD_PADDING
+    local columnWidth = (innerWidth - (columns - 1) * COLUMN_GAP) / columns
+    local column, lineHeight = 0, 0 -- the next free one in the current line, and the line's height
+    local buttonLeft                -- where the next button in a line of buttons goes
+    local lineAbove = false         -- the last thing in the card is a line of settings
+    local pendingSubtitle           -- a subtitle whose settings are all hidden isn't shown
+
+    local function endLine()
+        if column > 0 or buttonLeft then
+            top = top + (buttonLeft and ROW_HEIGHT + 4 or lineHeight)
+            column, lineHeight, buttonLeft = 0, 0, nil
+        end
+    end
+    local function placeSubtitle()
+        if not pendingSubtitle then return end
+        local subtitle = acquire("subtitle", content)
+        subtitle.text:SetText(pendingSubtitle)
+        subtitle:SetPoint("TOPLEFT", left, -top)
+        subtitle:SetSize(innerWidth, 34)
+        subtitle:SetFrameLevel(content:GetFrameLevel() + 2)
+        top = top + 34
+        pendingSubtitle, lineAbove = nil, false
+    end
+
+    if card.switch then
+        placeTitleSwitch(card.switch, 14, left, top - 3, innerWidth)
+        top = top + 28
+    elseif card.title then
+        local title = acquire("title", content)
+        title.text:SetText(card.title)
+        title:SetPoint("TOPLEFT", left, -top)
+        title:SetSize(innerWidth, 26)
+        title:SetFrameLevel(content:GetFrameLevel() + 2)
+        top = top + 28
+    end
+
+    for _, item in ipairs(card.items) do
+        local kind = item.kind
+        if kind == "subtitle" then
+            endLine()
+            pendingSubtitle = item.text ~= "" and item.text or nil
+            if item.switch then
+                placeTitleSwitch(item.switch, 13, left, top + 4, innerWidth)
+                top = top + 38
+                pendingSubtitle, lineAbove = nil, false
+            end
+        elseif kind == "break" then
+            endLine()
+        elseif kind == "text" then
+            endLine()
+            placeSubtitle()
+            top = top + placeText(item.text, left, top + 4, innerWidth) + 12
+            lineAbove = false
+        elseif kind == "image" then
+            endLine()
+            placeSubtitle()
+            local picture = item.picture
+            local frame = acquire("image", content)
+            frame:SetFrameLevel(content:GetFrameLevel() + 2)
+            frame.texture:SetTexture(picture.texture)
+            if type(picture.coords) == "table" then
+                frame.texture:SetTexCoord(unpack(picture.coords))
+            else
+                frame.texture:SetTexCoord(0, 1, 0, 1)
+            end
+            frame:SetSize(picture.width, picture.height)
+            frame:SetPoint("TOPLEFT", left, -top - 2)
+            top = top + picture.height + 10
+            lineAbove = false
+        elseif item.control == "execute" then
+            if column > 0 then endLine() end
+            placeSubtitle()
+            local buttonWidth = item.row:GetWidth()
+            if buttonLeft and buttonLeft + buttonWidth > innerWidth then endLine() end
+            item.row:SetPoint("TOPLEFT", left + (buttonLeft or 0), -top - 4)
+            buttonLeft = (buttonLeft or 0) + buttonWidth + 8
+            lineAbove = false
+        else
+            if buttonLeft then endLine() end
+            placeSubtitle()
+            -- a setting whose name doesn't fit in one column gets the whole line
+            local wide = columns == 1 or item.needed > columnWidth
+            if wide and column > 0 then endLine() end
+            if column == 0 and lineAbove then
+                local line = acquire("line", content)
+                line:SetFrameLevel(content:GetFrameLevel() + 2)
+                line:SetPoint("TOPLEFT", left, -top)
+                line:SetWidth(innerWidth)
+            end
+            local height = placeRows(item, left + column * (columnWidth + COLUMN_GAP), top,
+                wide and innerWidth or columnWidth)
+            lineHeight = math.max(lineHeight, height)
+            lineAbove = true
+            column = column + 1
+            if wide or column == columns then endLine() end
+        end
+    end
+    endLine()
+    top = top + CARD_PADDING - 4
+
+    local frame = acquire("card", content)
+    frame:SetPoint("TOPLEFT", cardLeft, -cardTop)
+    frame:SetSize(width, top - cardTop)
+    frame:SetFrameLevel(content:GetFrameLevel() + 1)
+    return top - cardTop
+end
+
+-- Places the items from top to bottom; returns the height they take. Small cards that follow each
+-- other stand in two columns, the first left, the second right, and so on.
+local function placeItems(items, width)
+    local top = 0
+    local columns = width >= TWO_COLUMNS_FROM and 2 or 1
+    local halfWidth = (width - CARD_GAP) / 2
+    local blocks = readBlocks(items)
+    for _, block in ipairs(blocks) do
+        if block.items then makeCard(block, columns == 2 and halfWidth or 0) end
+    end
+    local i = 1
+    while i <= #blocks do
+        local block = blocks[i]
+        if block.text then
+            top = top + placeText(block.text.text, 0, top, width) + CARD_GAP
+        elseif block.strip then
+            top = placeTabs({ block.strip }, content, top, width)
+        elseif block.fitsHalf and blocks[i + 1] and blocks[i + 1].fitsHalf then
+            local tops = { top, top }
+            local side = 1
+            while blocks[i] and blocks[i].fitsHalf do
+                local left = side == 1 and 0 or halfWidth + CARD_GAP
+                tops[side] = tops[side] + placeCard(blocks[i], left, tops[side], halfWidth, 1) + CARD_GAP
+                side = 3 - side
+                i = i + 1
+            end
+            top = math.max(tops[1], tops[2])
+            i = i - 1
+        else
+            top = top + placeCard(block, 0, top, width, columns) + CARD_GAP
+        end
+        i = i + 1
+    end
     return top
 end
 
@@ -560,12 +792,12 @@ function drawOptionsPage(frame, path)
     releaseAll()
     shownPath = path
     local strips, items, tabPath = readOptionsPage(path)
-    local top = placeTabs(strips)
+    local width = area:GetWidth() - SCROLL_ROOM
+    local top = placeTabs(strips, area, 0, width)
     openTab = pathKey(tabPath)
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", 0, -top)
     scroll:SetPoint("BOTTOMRIGHT", -SCROLL_ROOM, 0)
-    local width = area:GetWidth() - SCROLL_ROOM
     content:SetWidth(width)
     content:SetHeight(math.max(1, placeItems(items, width)))
     scroll:UpdateScrollChildRect()

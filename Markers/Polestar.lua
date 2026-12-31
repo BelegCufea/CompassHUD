@@ -1336,7 +1336,8 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, " .. (withShortestPath and "while Polestar lets Shortest Path Forever guide, " or "") .. "while Polestar is hidden from its minimap button or the addon compartment). While a trip has more legs, the arrival time is followed by the whole trip's time, when Polestar's own arrival time is on.|r\n",
                 fontSize = "medium",
             },
-            enabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 },
+            headerArrow = { type = "header", order = 5, name = "Arrow", arg = { switch = "enabled" } },
+            enabled = { type = "toggle", order = 10, name = "Enabled", width = "full" },
             -- Polestar's own setting, read and written through Polestar (not a CompassHUD setting)
             hidePolestarArrow = {
                 type = "toggle",
@@ -1367,6 +1368,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 end,
             },
             -- (steadied)
+            headerDirection = { type = "header", order = 25.5, name = "Direction" },
             steady = {
                 type = "toggle",
                 order = 26,
@@ -1406,9 +1408,15 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 desc = "While the character you escort is in sight: the pointer shows Polestar's escort icon and \"Stay with her\" (or him) in place of the arrival time, and stops turning, as Polestar's arrow does (the game doesn't tell where that character is).",
                 width = "full",
             },
+            headerSpeech = {
+                type = "header",
+                order = 49,
+                name = "Speech",
+                hidden = function() return not Options.SpeechEnabled end,
+            },
             SpeechPolestar = {
                 type = "toggle",
-                order = 30,
+                order = 50,
                 name = "Use text to speech",
                 desc = "Read out where the pointer leads when it is in front of you, and again when it leads somewhere else. Text to speech itself is turned on on the Speech tab.",
                 width = "full",
@@ -1419,12 +1427,16 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
         },
     }
     -- the marker sources' pages (Markers/PolestarIcons.lua) as tabs of their own
-    legPage.order, legPage.name = 20, "Leg end"
-    destinationPage.order, destinationPage.name = 25, "Destination"
+    local function asTab(page, order, name)
+        page.order, page.name = order, name
+        page.args.Settings.args.HeaderModule.name = name
+    end
+    asTab(legPage, 20, "Leg end")
+    asTab(destinationPage, 25, "Destination")
     -- the leg end and the destination are shown at any distance: no scanning radius (they still
     -- fade with the distance)
     local function anyDistance(page, prefix, what)
-        local settings = page.args.Settings.args
+        local settings = page.args.Markers.args.Settings.args
         settings[prefix .. "Radius"] = nil
         if settings[prefix .. "OpacityDescription"] then
             settings[prefix .. "OpacityDescription"].name = "The " .. what .. " is shown at any distance; it fades from the maximum to the minimum opacity as it gets farther away."
@@ -1432,7 +1444,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
     end
     anyDistance(legPage, "PolestarLegEnd", "leg end")
     anyDistance(destinationPage, "PolestarDestination", "destination")
-    iconsPage.order, iconsPage.name = 30, "Minimap icons"
+    asTab(iconsPage, 30, "Minimap icons")
     return {
         type = "group",
         order = 1100, -- with the marker sources (alphabetically)
@@ -1446,6 +1458,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 order = 10,
                 name = "Arrow",
                 childGroups = "tab",
+                arg = pointerKey, -- where the settings are kept (switchValue, OptionsSearch.lua)
                 get = function(info) return Options.Pointers[pointerKey][info[#info]] end,
                 set = function(info, value)
                     Options.Pointers[pointerKey][info[#info]] = value

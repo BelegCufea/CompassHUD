@@ -178,19 +178,21 @@ local function joinNames(a, b)
     return a .. PATH_SEPARATOR .. b
 end
 
-local function indexGroup(group, path, where, section)
+--   outer  for a box: the last on/off before the page's or tab's first header (it may hide the box)
+local function indexGroup(group, path, where, section, outer)
     local keys, names = sortedOptionKeys(group.args, path)
     local boxSection = section
-    local switch -- the last on/off before a setting in its section: most often what shows or hides it
+    local switch = outer -- the last on/off before a setting in its section: most often what shows or hides it
+    local hasHeader = false
     for _, key in ipairs(keys) do
         local option, name = group.args[key], names[key]
         path[#path + 1] = key
         if option.type == "header" then
             section = joinNames(boxSection, name)
-            switch = nil
+            switch, hasHeader = outer, true
         elseif option.type == "group" then
             if isInlineGroup(option) then
-                indexGroup(option, path, where, joinNames(boxSection, name))
+                indexGroup(option, path, where, joinNames(boxSection, name), outer)
             else
                 local depth = optionsPageDepth(path)
                 if #path >= depth then
@@ -202,15 +204,18 @@ local function indexGroup(group, path, where, section)
         elseif option.type ~= "description" and name ~= "" then
             local entry = addEntry(option, path, name, where, section)
             entry.switch = switch
-            if option.type == "toggle" or option.type == "select" and not option.dialogControl then switch = entry end
+            if option.type == "toggle" or option.type == "select" and not option.dialogControl then
+                switch = entry
+                if not hasHeader then outer = entry end
+            end
             if type(key) == "string" and key:find("Enabled$") then
                 pageSwitch[table.concat(path, PATH_KEY, 1, math.min(optionsPageDepth(path), #path - 1))] = entry
             end
             if key == "SpeechEnabled" then
                 speechSwitch = entry
             elseif type(key) == "string" and key:find("UseMinimapSettings$") then
-                -- (the switch is on the source's General tab: the source is the group above it)
-                sharedSwitch[table.concat(path, PATH_KEY, 1, #path - 2)] = entry
+                -- (the switch is above the tabs it shows: Markers and Texts, in the same group)
+                sharedSwitch[table.concat(path, PATH_KEY, 1, #path - 1)] = entry
             end
         end
         path[#path] = nil
@@ -378,14 +383,22 @@ local function isShown(entry)
     return visibleOptionDepth(entry.path) == #entry.path
 end
 
--- Where a switch's value is kept: the table and the key in it (nil = not one of our plain settings)
+-- Where a switch's value is kept: the table and the key in it (nil = not one of our plain settings).
+-- A pointer type's settings are in Options.Pointers: under the key of its group, or, on the page of
+-- another addon, the key in the group's 'arg'.
 local function switchValue(entry)
     local path = entry.path
     local key = path[#path]
     local values = Options
+    local pointers = Options.Pointers or {}
+    local group = Addon.Options
     for i = 1, #path - 1 do
-        if Options.Pointers and Options.Pointers[path[i]] then values = Options.Pointers[path[i]] end
+        group = group.args[path[i]]
+        local pointer = pointers[path[i]] or group.arg and pointers[group.arg]
+        if pointer then values = pointer end
     end
+    -- (a setting of the profile itself, shown among a pointer's)
+    if values[key] == nil then values = Options end
     if entry.option.type == "select" and type(values[key]) == "string" or type(values[key]) == "boolean" then
         return values, key
     end
@@ -415,6 +428,38 @@ local function shownWithSwitched(entry, first, second)
     end
     values[key] = now
     return result
+end
+
+-- Does the switch decide whether the entry is shown: "hides" = it is shown now and wouldn't be with the
+-- switch turned (a list: with some other choice), "shows" = the other way round, nil = neither.
+-- For the options window's page, which puts a setting under its switch (OptionsPage.lua). Entries here
+-- are any { option, path }; the choices of a list are kept in the switch, so use it for one drawing only.
+function switchEffect(entry, switch)
+    if not isShown(entry) then
+        return shownWithSwitched(entry, switch) and "shows" or nil
+    end
+    local values, key = switchValue(switch)
+    if not values then return nil end
+    local now = values[key]
+    local hides = false
+    if type(now) == "boolean" then
+        values[key] = not now
+        hides = not isShown(entry)
+    else
+        if not switch.choices then
+            local choices = readOption("values", switch.option, switch.path)
+            switch.choices = type(choices) == "table" and choices or {}
+        end
+        for choice in pairs(switch.choices) do
+            values[key] = choice
+            if not isShown(entry) then
+                hides = true
+                break
+            end
+        end
+    end
+    values[key] = now
+    return hides and "hides" or nil
 end
 
 -- What to show for an entry: itself, or while it is hidden the switch that makes it appear (nil if

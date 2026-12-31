@@ -170,8 +170,8 @@ facing direction among all sources:
 
 ## Your own settings
 
-`options` is a list of settings shown on the source's page (General tab, after the shared
-checkboxes, in list order). Each is stored in CompassHUD's profile as `<id><key>`.
+`options` is a list of settings shown on the source's page (General tab, after
+`Enabled`, in list order; those before the first `section` are hidden while the source is off). Each is stored in CompassHUD's profile as `<id><key>`.
 
 | Field | |
 |---|---|
@@ -182,6 +182,7 @@ checkboxes, in list order). Each is stored in CompassHUD's profile as `<id><key>
 | `values` | select and multiselect: `{ [key] = label }`, or a function returning it (called whenever the page is drawn). |
 | `min`, `max`, `step`, `isPercent` | range: the slider's ends (default 0 and 1), its step, and `isPercent = true` to show 0.5 as "50%". |
 | `disabled` | function(handle) → boolean: hidden while it returns true (greyed out in CompassHUD 2.5), e.g. a setting that only matters while another is on. Added in CompassHUD 2.5.0. |
+| `section` | A heading above this setting; the ones after it stay under it until the next `section`. Added after CompassHUD 2.6.3 (older versions ignore it). |
 | `onChange` | function(handle): called after the player changed it. |
 | `look` | `true` for a setting that changes how the markers look (a size, a color, a ring), not which ones are shown: it becomes part of the looks (shared with `Looks → Export`, set to its default by a ready-made look). Not for a multiselect. Added after CompassHUD 2.5.0 (older versions ignore it). |
 

@@ -296,23 +296,8 @@ legSource = CompassHUD.RegisterMarkerSource({
     isAvailable = polestarIconsLoaded,
     options = {
         {
-            key = "TakeOver",
-            type = "toggle",
-            name = "Take over the icon at its place",
-            desc = "When Polestar shows one of its minimap icons where the leg ends (the flight master, the dock, ...), the leg end shows that icon instead of Polestar's target mark, and the icon is not shown a second time.",
-            default = true,
-        },
-        {
-            key = "TakeOverYards",
-            type = "range",
-            name = "Take over icons within",
-            desc = "Yards from the leg end: the closest of Polestar's icons this near is taken over.",
-            min = 5, max = 60, step = 1,
-            default = 20,
-            disabled = function(handle) return not handle:GetSetting("TakeOver") end,
-        },
-        {
             key = "Size",
+            section = "Look",
             type = "range",
             name = "Size",
             desc = "The leg end's icon size, relative to the other icons.",
@@ -330,10 +315,27 @@ legSource = CompassHUD.RegisterMarkerSource({
         },
         {
             key = "StayOnHUD",
+            section = "On the compass",
             type = "toggle",
             name = "Stay on HUD",
             desc = "When the leg end is outside the compass, it stays at the compass's edge on the side where it lies, like the pointers with \"Pointers stay on HUD\" (with the out-of-HUD indicator when Supertracker -> \"Pointer Out-of-HUD indicator\" is on).",
             default = true,
+        },
+        {
+            key = "TakeOver",
+            type = "toggle",
+            name = "Take over the icon at its place",
+            desc = "When Polestar shows one of its minimap icons where the leg ends (the flight master, the dock, ...), the leg end shows that icon instead of Polestar's target mark, and the icon is not shown a second time.",
+            default = true,
+        },
+        {
+            key = "TakeOverYards",
+            type = "range",
+            name = "Within (yards)",
+            desc = "Yards from the leg end: the closest of Polestar's icons this near is taken over.",
+            min = 5, max = 60, step = 1,
+            default = 20,
+            disabled = function(handle) return not handle:GetSetting("TakeOver") end,
         },
     },
     speech = { default = false },
@@ -387,6 +389,7 @@ destinationSource = CompassHUD.RegisterMarkerSource({
     options = {
         {
             key = "Size",
+            section = "Look",
             type = "range",
             name = "Size",
             desc = "The destination's icon size, relative to the other icons.",
@@ -404,6 +407,7 @@ destinationSource = CompassHUD.RegisterMarkerSource({
         },
         {
             key = "StayOnHUD",
+            section = "On the compass",
             type = "toggle",
             name = "Stay on HUD",
             desc = "When the destination is outside the compass, it stays at the compass's edge on the side where it lies, like the pointers with \"Pointers stay on HUD\" (with the out-of-HUD indicator when Supertracker -> \"Pointer Out-of-HUD indicator\" is on).",

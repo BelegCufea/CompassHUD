@@ -406,6 +406,7 @@ Addon.Options = {
                             order = 75,
                             name = "Shadow",
                             inline = true,
+                            arg = { switch = "Shadow" },
                             args = {
                                 Shadow = {
                                     type = "toggle",
@@ -499,6 +500,7 @@ Addon.Options = {
                             order = 82,
                             name = "Facing marker",
                             inline = true,
+                            arg = { switch = "PinVisible" },
                             args = {
                                 PinVisible = {
                                     type = "toggle",
@@ -603,6 +605,7 @@ Addon.Options = {
                             order = 85,
                             name = "Fade toward the edges",
                             inline = true,
+                            arg = { switch = "EdgeFade" },
                             args = {
                                 EdgeFade = {
                                     type = "toggle",
@@ -841,6 +844,7 @@ Addon.Options = {
                                     order = 10,
                                     name = "Main cardinal directions (N, E, S, W)",
                                     inline = true,
+                                    arg = { switch = "CompassCustomMainVisible" },
                                     args = {
                                         CompassCustomMainVisible = {
                                             type = "toggle",
@@ -908,6 +912,7 @@ Addon.Options = {
                                     order = 20,
                                     name = "Ordinal directions (NE, SE, SW, NW)",
                                     inline = true,
+                                    arg = { switch = "CompassCustomSecondaryVisible" },
                                     args = {
                                         CompassCustomSecondaryVisible = {
                                             type = "toggle",
@@ -975,6 +980,7 @@ Addon.Options = {
                                     order = 30,
                                     name = "Degrees",
                                     inline = true,
+                                    arg = { switch = "CompassCustomDegreesVisible" },
                                     args = {
                                         CompassCustomDegreesVisible = {
                                             type = "toggle",
@@ -1503,6 +1509,7 @@ Addon.Options = {
                             order = 40,
                             name = "Other watched quests",
                             inline = true,
+                            arg = { switch = "GlowWatched" },
                             hidden = function() return not Options.GlowEnabled end,
                             args = {
                                 GlowWatched = {
@@ -1790,7 +1797,7 @@ TrackingOption = {
 -- its Show option (e.g. "QuestieShowDistance").
 local function markerTextOptions(args, key, show, header, order)
     local function noCustomFont() return not Options[key .. "CustomFont"] end
-    args["Header" .. key] = { type = "header", order = order, name = header }
+    args["Header" .. key] = { type = "header", order = order, name = header, arg = { switch = show } }
     args[show] = { type = "toggle", order = order + 10, name = "Show" }
     args[key .. "Offset"] = { type = "range", order = order + 20, name = "Vertical adjustment", min = -20, max = 20, step = 0.5 }
     args[key .. "CustomFont"] = { type = "toggle", order = order + 30, name = "Use custom font" }
@@ -2220,7 +2227,12 @@ GroupOptions = {
                         Addon.db.profile[info[#info]] = value and 1 or -1
                     end,
                 },
-                HeaderGroupShowAllZones = { type = "header", order = 200, name = "Group member on different map", },
+                HeaderGroupShowAllZones = {
+                    type = "header",
+                    order = 200,
+                    name = "Group member on different map",
+                    arg = { switch = "GroupShowAllZones" },
+                },
                 DescGroupShowAllZone = {
                     type = "description",
                     order = 200.1,
@@ -2712,15 +2724,13 @@ GroupOptions = {
     },
 }
 
--- The settings every marker source has (markerSourceDefaults, Defaults.lua), laid out for a page:
--- the General tab's scanning, hide at target, icon and opacity options, and the Texts tab.
+-- The settings every marker source has (markerSourceDefaults, Defaults.lua), as the options of two
+-- tabs: Markers (scanning, hide at target, icon and opacity) and Texts.
 --   prefix       setting name prefix ("POITrack" = the shared marker settings, "Questie", ...)
 --   what         what one marker is called ("marker", "icon", "node", ...)
---   hidden       function: hides the General tab's ones (while a source uses the shared settings;
---                the page hides its Texts tab then too), or nil
 --   hideKey      name of its "Hide at the tracked target" setting (default <prefix>HideAtTarget)
 --   titleHeader  header of the name text's options
-local function markerSettingsArgs(prefix, what, hidden, hideKey, titleHeader)
+local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
     local general = {
         [prefix .. "Radius"] = {
             type = "range",
@@ -2785,10 +2795,6 @@ local function markerSettingsArgs(prefix, what, hidden, hideKey, titleHeader)
             min = 0, max = 2000, softMax = 500, step = 1,
         },
     }
-    -- (all of them, headers and description too, so none is left on its own)
-    for _, option in pairs(general) do
-        option.hidden = hidden
-    end
 
     local texts = {
         [prefix .. "TextsDegrees"] = {
@@ -2820,7 +2826,26 @@ local function markerSettingsArgs(prefix, what, hidden, hideKey, titleHeader)
 end
 
 local USE_SHARED_NAME = "Use shared marker settings"
-local USE_SHARED_DESC = "Use the settings of Tracking -> Shared settings (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of its own. Turn it off to set them here: they show up below and on a Texts tab."
+local USE_SHARED_DESC = "Use the settings of Tracking -> Shared settings (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of its own. Turn it off to set them here."
+
+-- The "Markers and texts" tab of a marker source's page: the switch for the shared settings and,
+-- while it is off, the source's own ones on two tabs below it.
+--   switchKey, set  the switch's setting name, and its set function (nil = the page's)
+--   markers, texts  the options of the two tabs (markerSettingsArgs)
+local function ownMarkerSettingsTab(order, switchKey, desc, set, markers, texts)
+    local function usesShared() return Options[switchKey] end
+    return {
+        type = "group",
+        order = order,
+        name = "Markers and texts",
+        childGroups = "tab",
+        args = {
+            [switchKey] = { type = "toggle", order = 1, name = USE_SHARED_NAME, desc = desc, width = "full", set = set },
+            Settings = { type = "group", order = 10, name = "Markers", hidden = usesShared, args = markers },
+            Texts = { type = "group", order = 20, name = "Texts", hidden = usesShared, args = texts },
+        },
+    }
+end
 
 -- Settings of an integration marker module (Markers/Common.lua): the same layout for each, with
 -- option names <prefix><setting> mirroring the shared marker settings' POITrack<setting>.
@@ -2828,44 +2853,35 @@ local USE_SHARED_DESC = "Use the settings of Tracking -> Shared settings (radius
 --   info    { name, order, description, hidden, enabledDesc, what (e.g. "icon"), titleHeader,
 --             extraArgs (more options on the General tab) }
 function markerModuleOptions(prefix, info)
-    -- hidden while the module uses the shared marker settings
-    local function usesMinimapSettings() return Options[prefix .. "UseMinimapSettings"] end
     local what = info.what
-    local general, texts = markerSettingsArgs(prefix, what, usesMinimapSettings, nil, info.titleHeader)
-    local head = {
+    local markers, texts = markerSettingsArgs(prefix, what, nil, info.titleHeader)
+    local general = {
         ModuleDescription = {
             type = "description",
             order = 0,
             name = "|cnACCOUNT_WIDE_FONT_COLOR:" .. info.description .. "|r\n",
             fontSize = "medium",
         },
-        [prefix .. "Enabled"] = { type = "toggle", order = 10, name = "Enabled", desc = info.enabledDesc, width = 1.2 },
-        [prefix .. "UseMinimapSettings"] = {
-            type = "toggle",
-            order = 11,
-            name = USE_SHARED_NAME,
-            desc = USE_SHARED_DESC,
-            width = 1.2,
-        },
+        HeaderModule = { type = "header", order = 5, name = info.name, arg = { switch = prefix .. "Enabled" } },
+        [prefix .. "Enabled"] = { type = "toggle", order = 10, name = "Enabled", desc = info.enabledDesc, width = "full" },
+        -- (the source's own options, 'extraArgs', come here: order 14 to 15)
+        HeaderKeybindSpeech = { type = "header", order = 20, name = "Keybind and speech" },
         [prefix .. "Supertrack"] = {
             type = "toggle",
-            order = 12,
+            order = 21,
             name = "Use supertracker keybinding",
             desc = "The supertrack keybind (Tracking -> Shared settings -> Supertrack keybind) also tracks the " .. what .. " you face, with its name and icon (a quest in your quest log is tracked as the quest).",
             width = 1.2,
         },
         ["Speech" .. prefix] = {
             type = "toggle",
-            order = 13,
+            order = 22,
             name = "Use text to speech",
             desc = "Read out the " .. what .. " you face. Text to speech itself is turned on on the Speech tab.",
             width = 1.2,
             disabled = function() return not Options.SpeechEnabled end,
         },
     }
-    for key, option in pairs(head) do
-        general[key] = option
-    end
     for key, option in pairs(info.extraArgs or {}) do
         general[key] = option
     end
@@ -2878,7 +2894,7 @@ function markerModuleOptions(prefix, info)
         hidden = info.hidden,
         args = {
             Settings = { type = "group", order = 10, name = "General", args = general },
-            Texts = { type = "group", order = 20, name = "Texts", hidden = usesMinimapSettings, args = texts },
+            Markers = ownMarkerSettingsTab(20, prefix .. "UseMinimapSettings", USE_SHARED_DESC, nil, markers, texts),
         },
     }
 end
@@ -2888,7 +2904,7 @@ end
 -- default); they kept the minimap icons' older names (POITrack<name>, HidePOIAtTarget), so no
 -- profile had to be converted. Its Supertrack keybind tab is SupertrackKeybindOptions.
 local function sharedMarkerOptionsPage()
-    local general, texts = markerSettingsArgs("POITrack", "marker", nil, "HidePOIAtTarget", "Name")
+    local general, texts = markerSettingsArgs("POITrack", "marker", "HidePOIAtTarget", "Name")
     general.SharedDescription = {
         type = "description",
         order = 0,
@@ -2936,34 +2952,29 @@ end
 -- Tracking -> Minimap icons: on/off, shared or own settings, filters and texts
 local function minimapIconsOptionsPage()
     local own = "MinimapIcon" -- poiNodes.settingsPrefix (Markers/POI.lua, loaded later)
-    local function usesShared() return Options.POITrackUseMinimapSettings end
-    local general, texts = markerSettingsArgs(own, "icon", usesShared, nil, "Icon name")
-    general.ModuleDescription = {
-        type = "description",
-        order = 0,
-        name = "|cnACCOUNT_WIDE_FONT_COLOR:Shows some minimap icons of the current zone with their name, distance and time to arrive.|r",
-        fontSize = "medium",
+    local markers, texts = markerSettingsArgs(own, "icon", nil, "Icon name")
+    local general = {
+        ModuleDescription = {
+            type = "description",
+            order = 0,
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:Shows some minimap icons of the current zone with their name, distance and time to arrive.|r",
+            fontSize = "medium",
+        },
+        POITrackAlert = {
+            type = "description",
+            name = "|cnPURE_RED_COLOR:Be aware that this option will eat your FPS!|r",
+            fontSize = "medium",
+            image = "Interface/EncounterJournal/UI-EJ-WarningTextIcon",
+            order = 1,
+        },
+        HeaderModule = { type = "header", order = 5, name = "Minimap icons", arg = { switch = "POITrackEnabled" } },
+        POITrackEnabled = { type = "toggle", order = 10, name = "Enabled", width = "full" },
     }
-    general.POITrackAlert = {
-        type = "description",
-        name = "|cnPURE_RED_COLOR:Be aware that this option will eat your FPS!|r",
-        fontSize = "medium",
-        image = "Interface/EncounterJournal/UI-EJ-WarningTextIcon",
-        order = 1,
-    }
-    general.POITrackEnabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 }
-    general.POITrackUseMinimapSettings = {
-        type = "toggle",
-        order = 11,
-        name = USE_SHARED_NAME,
-        desc = USE_SHARED_DESC .. "\nTurned off, the icons start from the shared settings.",
-        width = 1.2,
-        set = function(_, value)
-            Addon.db.profile.POITrackUseMinimapSettings = value
-            if not value then copySharedToMinimapIcons() end
-            Addon:UpdateHUDSettings()
-        end,
-    }
+    local function setUseShared(_, value)
+        Addon.db.profile.POITrackUseMinimapSettings = value
+        if not value then copySharedToMinimapIcons() end
+        Addon:UpdateHUDSettings()
+    end
     return {
         type = "group",
         order = 10,
@@ -2980,7 +2991,8 @@ local function minimapIconsOptionsPage()
                 hidden = function() return not Options.POITrackEnabled end,
                 args = poiTrackFilterArgs,
             },
-            Texts = { type = "group", order = 30, name = "Texts", hidden = usesShared, args = texts },
+            Markers = ownMarkerSettingsTab(30, "POITrackUseMinimapSettings",
+                USE_SHARED_DESC .. "\nTurned off, the icons start from the shared settings.", setUseShared, markers, texts),
         },
     }
 end
@@ -3078,6 +3090,45 @@ local function optionHidden(option, info)
     return hidden
 end
 
+-- A header or titled box with arg = { switch = "<key>" } has an on/off of its own: that toggle, next to
+-- the header (or in the box). While it is off, everything else under the header is hidden. Our
+-- own window draws the toggle in the title's line (OptionsPage.lua).
+local function hideSwitchedOff(group)
+    local args = group.args
+    local function hideWith(key, option)
+        local switch, hidden = args[key], option.hidden
+        option.hidden = function(info)
+            local path = { unpack(info, 1, #info) }
+            path[#path] = key
+            return not readOption("get", switch, path) or optionHidden({ hidden = hidden }, info)
+        end
+    end
+    local headers = {}
+    for _, option in pairs(args) do
+        if option.type == "header" then headers[#headers + 1] = option end
+    end
+    for _, header in ipairs(headers) do
+        local key = type(header.arg) == "table" and header.arg.switch
+        if key then
+            local nextOrder = math.huge
+            for _, other in ipairs(headers) do
+                if other.order > header.order and other.order < nextOrder then nextOrder = other.order end
+            end
+            for otherKey, option in pairs(args) do
+                if otherKey ~= key and type(option.order) == "number"
+                    and option.order > header.order and option.order < nextOrder then
+                    hideWith(key, option)
+                end
+            end
+        end
+    end
+    if type(group.arg) == "table" and group.arg.switch then
+        for key, option in pairs(args) do
+            if key ~= group.arg.switch then hideWith(group.arg.switch, option) end
+        end
+    end
+end
+
 -- Settings that can't be used right now are hidden, not greyed out (the user's wish: no tabs or
 -- controls that can't be clicked). Every option's 'disabled' becomes part of its 'hidden', in the
 -- whole tree, so options written with 'disabled' keep working. A spacer (an empty description
@@ -3123,6 +3174,7 @@ function hideUnusableOptions(group, seen)
             end
         end
     end
+    hideSwitchedOff(group)
 end
 
 function Addon:ConstructDefaultsAndOptions()
@@ -3589,7 +3641,8 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.headerDistance = {
             type = "header",
             order = 19,
-            name = "Distance text"
+            name = "Distance text",
+            arg = { switch = "showDistance" },
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.showDistance = {
             type = "toggle",
@@ -3663,7 +3716,8 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.headerTTA = {
             type = "header",
             order = 89,
-            name = "Time to arrive"
+            name = "Time to arrive",
+            arg = { switch = "showTTA" },
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.showTTA = {
             type = "toggle",
@@ -3737,7 +3791,8 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.headerQuest = {
             type = "header",
             order = 159,
-            name = "Quest name"
+            name = "Quest name",
+            arg = { switch = "showQuest" },
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.showQuest = {
             type = "toggle",

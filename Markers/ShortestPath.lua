@@ -353,7 +353,8 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
         name = "Shortest Path",
         childGroups = "tab",
         hidden = function() return not shortestPathLoaded() end,
-        get = function(info) return Options.Pointers[pointerKey][info[#info]] end,
+        arg = pointerKey, -- where the settings are kept (switchValue, OptionsSearch.lua)
+        get =function(info) return Options.Pointers[pointerKey][info[#info]] end,
         set = function(info, value)
             Options.Pointers[pointerKey][info[#info]] = value
             Addon:UpdateHUDSettings()
@@ -370,7 +371,8 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
                         name = "|cnACCOUNT_WIDE_FONT_COLOR:Shortest Path Forever's journey as a pointer that follows the walking path bend by bend, like its direction arrow.|r\n",
                         fontSize = "medium",
                     },
-                    enabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 },
+                    headerPointer = { type = "header", order = 5, name = "Shortest Path", arg = { switch = "enabled" } },
+                    enabled = { type = "toggle", order = 10, name = "Enabled", width = "full" },
                     lookAhead = {
                         type = "range",
                         order = 20,

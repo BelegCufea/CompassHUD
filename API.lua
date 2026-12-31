@@ -222,8 +222,8 @@ end
 
 local OPTION_TYPES = { toggle = true, select = true, multiselect = true, range = true }
 
--- AceConfig options for a source's own settings ('options' list), on the General tab after the
--- shared toggles. Their defaults go into 'defaults'. An option with 'look' (not a multiselect) is part
+-- AceConfig options for a source's own settings ('options' list), on the General tab after
+-- "Enabled". Their defaults go into 'defaults'. An option with 'look' (not a multiselect) is part
 -- of the looks (Looks.lua: shared, reset by a ready-made look): source.optionKeys[key] = "look", else
 -- "other".
 local function sourceOptionArgs(source, handle, options, defaults)
@@ -236,6 +236,10 @@ local function sourceOptionArgs(source, handle, options, defaults)
         end
         source.optionKeys[key] = (option.look and kind ~= "multiselect") and "look" or "other"
         local name = source.prefix .. key
+        -- a heading above it; the options after it stay under it until the next one
+        if type(option.section) == "string" then
+            args["Header" .. name] = { type = "header", order = 13.995 + index / 100, name = option.section }
+        end
         local onChange = protect(source, option.onChange)
         local function changed()
             handle:Rescan()
