@@ -241,15 +241,15 @@ WaypointUIOptions = {
         ModuleDescription = {
             type = "description",
             order = 0,
-            name = "|cnACCOUNT_WIDE_FONT_COLOR:WaypointUI replaces the game's diamond for your tracked target with its own marker in the world, a label above it and an arrow at the screen edge. With this on, their icon shows what CompassHUD puts on the game's diamond: the pointer's icon, or the target's own (a world quest's reward, round with a ring; a map pin's icon). Only for pointer types with \"Use this icon on the waypoint diamond\" on (Tracked target → Pointers → the pointer type → Icon; by default the map pin and world quest pointers, and the pins made with the tracking key). WaypointUI keeps its own frame around the icon."
-                .. (polestarLoaded() and " A map pin Polestar set gets Polestar's look instead: its icons and colors (Polestar → Arrow → Icon)." or "") .. "|r\n",
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:WaypointUI shows your tracked target in the world, on a label above it and at the screen edge. Use the icon CompassHUD puts on the waypoint diamond there too; WaypointUI's frame stays. Turn on \"Use this icon on the waypoint diamond\" for each pointer type under Tracked target → Pointers → Icon. Pins placed with the tracking key have their own settings under Tracking key."
+                .. (polestarLoaded() and " For Polestar's pins, see Polestar → Map pin." or "") .. "|r\n",
             fontSize = "medium",
         },
         WaypointUIEnabled = {
             type = "toggle",
             order = 1,
             name = "Enabled",
-            desc = "WaypointUI's icon for your tracked target (in the world, above it and at the screen edge) shows the pointer's icon instead of WaypointUI's own. Only for pointer types with \"Use this icon on the waypoint diamond\" on.",
+            desc = "Use CompassHUD's waypoint diamond icon in WaypointUI whenever CompassHUD replaces the game's icon.",
             width = "full",
         },
     },
