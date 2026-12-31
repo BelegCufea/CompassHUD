@@ -63,7 +63,7 @@ facingMarkerShapeOrder = { "TICK", "ARROW", "TRIANGLE", "CHEVRON", "DIAMOND", "N
 
 copyPointersDialogName = ADDON_NAME .. "_copyPointers"
 StaticPopupDialogs[copyPointersDialogName] = {
-    text = "Do you want to proceed?",
+    text = "%s", -- (Addon:CopyPointerSettings)
     button1 = "Yes",
     button2 = "No",
     timeout = 0,

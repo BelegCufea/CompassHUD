@@ -193,13 +193,17 @@ local function retryFonts()
     end)
 end
 
+-- list.marked = the number of the item Enter picks: always one that is in view
 function drawList()
     local shown = list.shown
     list.first = math.max(1, math.min(list.first, #shown - list.count + 1))
+    list.marked = math.max(list.first, math.min(list.marked, list.first + list.count - 1, #shown))
+    list.nothing:SetShown(#shown == 0)
     for i, row in ipairs(list.rows) do
         local item = i <= list.count and shown[list.first + i - 1] or nil
         row:SetShown(item ~= nil)
         row.item = item
+        row.mark:SetShown(item ~= nil and list.first + i - 1 == list.marked)
         if item then
             local fontReady = item.font and loadFont(item.font)
             row.text:SetFont(fontReady and item.font or list.font, TEXT_SIZE, "")
@@ -232,7 +236,18 @@ local function filterList()
             list.shown[#list.shown + 1] = item
         end
     end
-    list.first = 1
+    list.first, list.marked = 1, 1
+    drawList()
+end
+
+-- Moves the mark, scrolling the list along
+local function moveMark(step)
+    list.marked = math.max(1, math.min(list.marked + step, #list.shown))
+    if list.marked < list.first then
+        list.first = list.marked
+    elseif list.marked >= list.first + list.count then
+        list.first = list.marked - list.count + 1
+    end
     drawList()
 end
 
@@ -269,13 +284,19 @@ local function createList()
     end)
     filter:SetScript("OnEscapePressed", closeList)
     filter:SetScript("OnEnterPressed", function()
-        local item = list.shown[1]
+        local item = list.shown[list.marked]
         if item then
             local pick = list.pick
             closeList()
             pick(item.value)
         end
     end)
+    filter:SetScript("OnArrowPressed", function(_, key)
+        if key == "DOWN" then moveMark(1) elseif key == "UP" then moveMark(-1) end
+    end)
+    list.nothing = newText(list, TEXT_SIZE, COLORS.dim)
+    list.nothing:SetPoint("TOPLEFT", filter, "BOTTOMLEFT", 0, -10)
+    list.nothing:SetText("Nothing found.")
     list.filter = filter
     list.font = GameFontHighlight:GetFont()
 
@@ -284,6 +305,8 @@ local function createList()
         local row = CreateFrame("Button", nil, list)
         row:SetHeight(LIST_ROW)
         fill(row, "HIGHLIGHT", COLORS.text, 0.08):SetAllPoints()
+        row.mark = fill(row, "BACKGROUND", COLORS.line)
+        row.mark:SetAllPoints()
         row.text = newText(row, TEXT_SIZE, COLORS.text)
         row.text:SetPoint("LEFT", 9, 0)
         row.text:SetPoint("RIGHT", -8, 0)
@@ -335,9 +358,9 @@ local function openList(field, items, value, pick)
     end
     list.filter:SetShown(withFilter)
     list.filter:SetText("")
-    list.items, list.shown, list.first, list.tries = items, items, 1, 0
+    list.items, list.shown, list.first, list.marked, list.tries = items, items, 1, 1, 0
     for i, item in ipairs(items) do
-        if item.value == value then list.first = i - math.floor(list.count / 2) end
+        if item.value == value then list.first, list.marked = i - math.floor(list.count / 2), i end
     end
     local wide = items[1] and (items[1].texture or items[1].border or items[1].font)
     list:SetSize(math.max(field:GetWidth(), wide and 300 or 0), list.top + math.max(1, list.count) * LIST_ROW + 3)
@@ -410,6 +433,68 @@ function FlatUI.ask(text, confirmed)
     end)
     question.box:SetHeight(question.text:GetStringHeight() + 74)
     question:Show()
+end
+
+------------------------------------------------------------------------------------------------
+-- A frame that scrolls: the page, and the list of pages
+------------------------------------------------------------------------------------------------
+
+-- Returns the scroll frame; what scrolls goes in .content (give it its height, then call :ScrollTo).
+-- step = how far one turn of the wheel goes; onScroll(position) is optional. The bar is on the
+-- parent, barRight from the scroll frame's right edge.
+function FlatUI.scrollFrame(parent, step, barRight, onScroll)
+    local scroll = CreateFrame("ScrollFrame", nil, parent)
+    scroll:EnableMouseWheel(true)
+    scroll.content = CreateFrame("Frame", nil, scroll)
+    scroll.content:SetSize(100, 10)
+    scroll:SetScrollChild(scroll.content)
+
+    local bar = CreateFrame("Button", nil, parent)
+    bar:SetWidth(8)
+    local thumb = fill(bar, "ARTWORK", COLORS.dim)
+    thumb:SetAlpha(0.5)
+    thumb:SetPoint("TOPRIGHT")
+    thumb:SetPoint("BOTTOMRIGHT")
+    thumb:SetWidth(4)
+    local room, travel = 0, 0 -- how far the content and the bar can move
+
+    function scroll:ScrollTo(position)
+        local view, total = self:GetHeight(), self.content:GetHeight()
+        room = math.max(0, total - view)
+        position = math.max(0, math.min(room, position))
+        self:SetVerticalScroll(position)
+        local needed = room > 1 and view > 0
+        bar:SetShown(needed)
+        if needed then
+            local height = math.max(24, view * view / total)
+            travel = view - height
+            bar:SetHeight(height)
+            bar:ClearAllPoints()
+            bar:SetPoint("TOPRIGHT", self, "TOPRIGHT", barRight, -travel * position / room)
+        end
+        if onScroll then onScroll(position) end
+    end
+
+    scroll:SetScript("OnMouseWheel", function(_, delta)
+        closeList()
+        scroll:ScrollTo(scroll:GetVerticalScroll() - delta * step)
+    end)
+    local function cursor()
+        local _, y = GetCursorPosition()
+        return y / bar:GetEffectiveScale()
+    end
+    bar:SetScript("OnEnter", function() thumb:SetAlpha(1) end)
+    bar:SetScript("OnLeave", function() thumb:SetAlpha(0.5) end)
+    bar:SetScript("OnMouseDown", function()
+        local from, position = cursor(), scroll:GetVerticalScroll()
+        bar:SetScript("OnUpdate", function()
+            if travel > 0 then scroll:ScrollTo(position + (from - cursor()) * room / travel) end
+        end)
+    end)
+    local function letGo() bar:SetScript("OnUpdate", nil) end
+    bar:SetScript("OnMouseUp", letGo)
+    bar:SetScript("OnHide", letGo)
+    return scroll
 end
 
 ------------------------------------------------------------------------------------------------
@@ -630,6 +715,22 @@ function controls.select(parent)
     return row
 end
 
+-- The game's color picker while it was opened from here: { picked = its swatchFunc }
+local colorPicker
+
+-- Closes everything that would still change a setting later: when the profile changes (the answer
+-- would go into the new profile) and when the window closes
+function cancelOptionDialogs()
+    local picker = colorPicker
+    colorPicker = nil -- (its functions do nothing from now on)
+    if picker and ColorPickerFrame:IsShown() and ColorPickerFrame.swatchFunc == picker.picked then
+        ColorPickerFrame:Hide()
+    end
+    if question then question:Hide() end
+    StaticPopup_Hide(copyPointersDialogName)
+    closeList()
+end
+
 function controls.color(parent)
     local row = newRow("Button", parent)
     local field = CreateFrame("Frame", nil, row, "BackdropTemplate")
@@ -647,7 +748,9 @@ function controls.color(parent)
         local setting = row.setting
         local r, g, b, a = setting.get()
         r, g, b, a = r or 1, g or 1, b or 1, a or 1
+        local picker = {}
         local function change(newR, newG, newB, newA)
+            if colorPicker ~= picker then return end
             if not setting.hasAlpha then newA = 1 end
             setting.set(newR, newG, newB, newA)
             -- (the row may show another setting by now)
@@ -658,6 +761,8 @@ function controls.color(parent)
             change(newR, newG, newB, ColorPickerFrame:GetColorAlpha())
         end
         ColorPickerFrame:Hide()
+        picker.picked = picked
+        colorPicker = picker
         ColorPickerFrame:SetFrameStrata("FULLSCREEN_DIALOG")
         ColorPickerFrame:SetFrameLevel(FlatUI.root:GetFrameLevel() + 500)
         ColorPickerFrame:SetClampedToScreen(true)
@@ -750,6 +855,8 @@ function controls.keybinding(parent)
     local function wait(waiting)
         row.waiting = waiting
         field:EnableKeyboard(waiting)
+        field:EnableMouseWheel(waiting)
+        field:EnableGamePadButton(waiting)
         useField(field, waiting)
         if waiting then
             chosen:SetText("Press a key (Esc: none)")
@@ -771,6 +878,10 @@ function controls.keybinding(parent)
         row.setting.set(key)
     end
     field:SetScript("OnKeyDown", function(_, key) if row.waiting then bind(key) end end)
+    field:SetScript("OnGamePadButtonDown", function(_, key) if row.waiting then bind(key) end end)
+    field:SetScript("OnMouseWheel", function(_, delta)
+        if row.waiting then bind(delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end
+    end)
     field:SetScript("OnClick", function(_, button)
         if button == "LeftButton" or button == "RightButton" then
             wait(not row.waiting)
@@ -779,7 +890,10 @@ function controls.keybinding(parent)
         end
     end)
     field:SetScript("OnHide", function() if row.waiting then wait(false) end end)
+    -- (setting the wheel's script turns the wheel on; off, it scrolls the page)
     field:EnableKeyboard(false)
+    field:EnableMouseWheel(false)
+    field:EnableGamePadButton(false)
 
     function row:Fill(setting)
         self.setting = setting

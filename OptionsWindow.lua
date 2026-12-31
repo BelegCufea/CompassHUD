@@ -17,7 +17,8 @@ local SIDEBAR_WIDTH = 210
 local HEADER_HEIGHT = 46
 local ROW_HEIGHT = 26
 local RESULT_HEIGHT = 36
-local RESULT_COUNT = 12
+local RESULT_ROWS = 12  -- in view (fewer in a low window)
+local RESULT_COUNT = 40 -- found at most
 local RESULTS_WIDTH = 520
 local FLASH_SECONDS = 2.4
 
@@ -63,6 +64,7 @@ end
 
 local function refreshSidebar()
     local offset, count = 0, 0
+    local selectedTop
     for i, item in ipairs(sidebar) do
         local row = rows[i]
         -- (a page whose addon isn't loaded is left out)
@@ -76,10 +78,22 @@ local function refreshSidebar()
             offset = offset + ROW_HEIGHT
             count = count + 1
             if not item.header then
-                row.selected:SetShown(samePath(item.path, currentPath))
+                local selected = samePath(item.path, currentPath)
+                row.selected:SetShown(selected)
+                if selected then selectedTop = offset - ROW_HEIGHT end
             end
         end
     end
+    -- keeps its position, unless another page was opened and its row is out of view
+    local list = window.sidebar
+    list.content:SetSize(SIDEBAR_WIDTH, math.max(1, offset))
+    list:UpdateScrollChildRect()
+    local position, view = list:GetVerticalScroll(), list:GetHeight()
+    if selectedTop and list.shownPath ~= currentPath then
+        position = math.max(selectedTop + ROW_HEIGHT - view, math.min(position, selectedTop))
+        list.shownPath = currentPath
+    end
+    list:ScrollTo(position)
 end
 
 -- Draws the page again: after a change made elsewhere, and when the page is opened
@@ -161,12 +175,62 @@ end
 ------------------------------------------------------------------------------------------------
 
 local results = {}
-local selectedResult = 1
+local resultsNote                       -- what to say below them
+local selectedResult, firstResult = 1, 1 -- the one Enter picks, and the first one in view
 
-local function markSelectedResult()
-    for i, row in ipairs(window.results.rows) do
-        row.selected:SetShown(i == selectedResult)
+-- Of the same setting on several pointer types, the one on the page that is open
+local function entryOnThisPage(result)
+    if #result.entries < 2 then return nil end
+    for _, entry in ipairs(result.entries) do
+        if samePath({ unpack(entry.path, 1, optionsPageDepth(entry.path)) }, currentPath) then return entry end
     end
+end
+
+-- Draws the results from the number firstResult on, as many as fit in the window
+local function drawResults()
+    local frame = window.results
+    local room = window:GetHeight() - HEADER_HEIGHT - 50 - 28 -- (the note)
+    local count = math.max(3, math.min(RESULT_ROWS, math.floor(room / RESULT_HEIGHT)))
+    -- the selected one is always in view
+    selectedResult = math.max(1, math.min(selectedResult, #results))
+    firstResult = math.max(selectedResult - count + 1, math.min(firstResult, selectedResult))
+    firstResult = math.max(1, math.min(firstResult, #results - count + 1))
+    count = math.min(count, #results)
+    for i, row in ipairs(frame.rows) do
+        local result = i <= count and results[firstResult + i - 1] or nil
+        row:SetShown(result ~= nil)
+        if result then
+            local onThisPage = entryOnThisPage(result)
+            local entry = onThisPage or result.entry
+            local name, where = entry.name, entry.where
+            if entry.section ~= "" then name = entry.section .. ": " .. name end
+            if #result.entries > 1 then
+                -- "Supertracker > Pointers > <type> > Texts": the type is left out
+                local tab = groupAt(entry.path, 4)
+                tab = tab and tab.type == "group" and " > " .. tab.name or ""
+                where = onThisPage and "This page" .. tab
+                    or #result.entries .. " pointer types" .. tab .. "  (choose one next)"
+            end
+            local hidden = result.hidden
+            if onThisPage then hidden = visibleOptionDepth(entry.path) < #entry.path end
+            if hidden then where = where .. "  (hidden now: opens the setting that shows it)" end
+            row.name:SetText(name)
+            row.where:SetText(where)
+            row:SetAlpha(hidden and 0.65 or 1)
+            row.selected:SetShown(firstResult + i - 1 == selectedResult)
+        end
+    end
+    local note = resultsNote
+    if #results == 0 then
+        note = "Nothing found."
+    elseif #results > count then
+        note = ("%d-%d of %d"):format(firstResult, firstResult + count - 1, #results) .. (note and ", " .. note or "")
+    end
+    frame.note:SetText(note or "")
+    frame.note:ClearAllPoints()
+    frame.note:SetPoint("TOPLEFT", 10, -8 - count * RESULT_HEIGHT)
+    frame:SetHeight(count * RESULT_HEIGHT + (note and 28 or 8))
+    frame:Show()
 end
 
 local function closeResults()
@@ -178,13 +242,21 @@ end
 local function pickResult(number)
     local result = results[number]
     if not result then return end
-    -- of the same setting on several pointer types, the one on the page that is open
-    local entry = result.entry
-    for _, other in ipairs(result.entries) do
-        if samePath({ unpack(other.path, 1, optionsPageDepth(other.path)) }, currentPath) then
-            entry = other
-            break
+    local entry = entryOnThisPage(result) or result.entry
+    if #result.entries > 1 and not entryOnThisPage(result) then
+        -- which pointer type? One result for each
+        local choices = {}
+        for i, other in ipairs(result.entries) do
+            choices[i] = { entry = other, entries = { other }, hidden = visibleOptionDepth(other.path) < #other.path }
         end
+        table.sort(choices, function(a, b)
+            if a.hidden ~= b.hidden then return b.hidden end
+            return a.entry.where < b.entry.where
+        end)
+        results, resultsNote, selectedResult, firstResult = choices, "choose a pointer type.", 1, 1
+        drawResults()
+        window.search:SetFocus()
+        return
     end
     closeResults()
     local shown = shownOptionFor(entry)
@@ -201,42 +273,13 @@ local function updateResults()
     local text = window.search:GetText()
     local more
     results, more = searchOptions(text, RESULT_COUNT)
-    selectedResult = 1
-    local frame = window.results
+    selectedResult, firstResult = 1, 1
     if #strtrim(text) < 2 then
-        frame:Hide()
+        window.results:Hide()
         return
     end
-    for i, row in ipairs(frame.rows) do
-        local result = results[i]
-        row:SetShown(result ~= nil)
-        if result then
-            local entry = result.entry
-            local name, where = entry.name, entry.where
-            if entry.section ~= "" then name = entry.section .. ": " .. name end
-            if #result.entries > 1 then
-                -- "Supertracker > Pointers > <type> > Texts": the type is left out
-                local tab = groupAt(entry.path, 4)
-                where = #result.entries .. " pointer types > " .. (tab and tab.type == "group" and tab.name or "")
-            end
-            if result.hidden then where = where .. "  (hidden now: opens the setting that shows it)" end
-            row.name:SetText(name)
-            row.where:SetText(where)
-            row:SetAlpha(result.hidden and 0.65 or 1)
-        end
-    end
-    local note
-    if #results == 0 then
-        note = "Nothing found."
-    elseif more > 0 then
-        note = more .. " more: type another word to narrow it down."
-    end
-    frame.note:SetText(note or "")
-    frame.note:ClearAllPoints()
-    frame.note:SetPoint("TOPLEFT", 10, -8 - #results * RESULT_HEIGHT)
-    frame:SetHeight(#results * RESULT_HEIGHT + (note and 28 or 8))
-    frame:Show()
-    markSelectedResult()
+    resultsNote = more > 0 and more .. " more: type another word to narrow it down." or nil
+    drawResults()
 end
 
 ------------------------------------------------------------------------------------------------
@@ -334,7 +377,12 @@ local function createResults(parent, search)
     frame:SetFrameLevel(parent:GetFrameLevel() + 200) -- above the page's controls
     frame:EnableMouse(true)
     frame.rows = {}
-    for i = 1, RESULT_COUNT do
+    frame:EnableMouseWheel(true)
+    frame:SetScript("OnMouseWheel", function(_, delta)
+        selectedResult = selectedResult - delta
+        drawResults()
+    end)
+    for i = 1, RESULT_ROWS do
         local row = CreateFrame("Button", nil, frame)
         row:SetHeight(RESULT_HEIGHT)
         row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * RESULT_HEIGHT)
@@ -346,7 +394,7 @@ local function createResults(parent, search)
         row.where = newText(row, 11, COLORS.dim)
         row.where:SetPoint("BOTTOMLEFT", 8, 4)
         row.where:SetPoint("BOTTOMRIGHT", -6, 4)
-        row:SetScript("OnClick", function() pickResult(i) end)
+        row:SetScript("OnClick", function() pickResult(firstResult + i - 1) end)
         frame.rows[i] = row
     end
     frame.note = newText(frame, 11, COLORS.dim)
@@ -381,7 +429,7 @@ local function createSearch(parent)
         local step = key == "DOWN" and 1 or key == "UP" and -1
         if step and #results > 0 then
             selectedResult = (selectedResult - 1 + step) % #results + 1
-            markSelectedResult()
+            drawResults()
         end
     end)
     return search
@@ -439,11 +487,11 @@ local function createWindow()
     window.search = createSearch(window)
     window.results = createResults(window, window.search)
 
-    local list = CreateFrame("Frame", nil, window)
-    list:SetPoint("TOPLEFT", 1, -HEADER_HEIGHT - 48)
-    list:SetPoint("BOTTOMLEFT", 1, 8)
-    list:SetWidth(SIDEBAR_WIDTH)
-    createSidebar(list)
+    window.sidebar = FlatUI.scrollFrame(window, ROW_HEIGHT * 2, -2)
+    window.sidebar:SetPoint("TOPLEFT", 1, -HEADER_HEIGHT - 48)
+    window.sidebar:SetPoint("BOTTOMLEFT", 1, 8)
+    window.sidebar:SetWidth(SIDEBAR_WIDTH)
+    createSidebar(window.sidebar.content)
 
     window.pageArea = CreateFrame("Frame", nil, window)
     window.pageArea:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 16, -HEADER_HEIGHT - 44)
@@ -488,6 +536,10 @@ AceConfigRegistry.RegisterCallback("CompassHUDOptionsWindow", "ConfigTableChange
 end)
 -- (Addon:RefreshConfig)
 refreshOptionsWindow = redrawSoon
+
+function isOptionsWindowShown()
+    return window ~= nil and window:IsShown()
+end
 
 -- (a method of Addon: databroker.lua is outside the shared environment)
 function Addon:ToggleOptionsWindow()

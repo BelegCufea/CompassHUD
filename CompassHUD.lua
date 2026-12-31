@@ -743,8 +743,10 @@ end
 function Addon:RefreshConfig()
     Options = self.db.profile
     migrateProfile()
-    -- a look being tried belonged to the previous profile (Looks.lua)
+    -- a look being tried belonged to the previous profile (Looks.lua), as did a color being picked
+    -- or a question waiting for its answer (OptionsControls.lua)
     dropLookTry()
+    cancelOptionDialogs()
     self:UpdateDataBroker()
     -- setGroupIcons stops early when the new profile hides party/raid markers, so hide the
     -- current ones here; it shows them again on its next pass if they are enabled

@@ -7,7 +7,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local ipairs, type, pcall, unpack, select = ipairs, type, pcall, unpack, select
+local ipairs, type, unpack, select = ipairs, type, unpack, select
 local math, table = math, table
 
 local COLORS = FlatUI.colors
@@ -22,56 +22,7 @@ local TWO_COLUMNS_FROM = 620 -- a narrower page has one column
 local SCROLL_ROOM = 12       -- kept free on the right for the scroll bar
 local SMALL_PICTURE = 48     -- a bigger picture gets a line of its own
 
-------------------------------------------------------------------------------------------------
--- Reading options (AceConfig's rules)
-------------------------------------------------------------------------------------------------
-
--- What a group passes down to everything in it
-local INHERITED = { get = true, set = true, func = true, confirm = true, validate = true, disabled = true, hidden = true }
--- Texts: a string is the value itself, for the others it is the name of the handler's method
-local LITERAL = { name = true, desc = true, confirmText = true, usage = true, image = true, width = true, fontSize = true }
-
--- An option's member (name, get, hidden, ...) as AceConfig would read it: found up the tree,
--- called when it is a function or a method's name. An error is reported and counts as nothing.
-function readOption(member, option, path, ...)
-    local group = Addon.Options
-    local handler = group.handler
-    local value
-    if INHERITED[member] then value = group[member] end
-    for i = 1, #path do
-        group = group.args[path[i]]
-        handler = group.handler or handler
-        if INHERITED[member] and group[member] ~= nil then value = group[member] end
-    end
-    if not INHERITED[member] then value = option[member] end
-
-    local isMethod = type(value) == "string" and not LITERAL[member]
-    if type(value) ~= "function" and not isMethod then return value end
-    local info = { unpack(path) }
-    info[0] = Addon.CONST.METADATA.NAME
-    info.appName, info.options, info.option, info.type = info[0], Addon.Options, option, option.type
-    info.arg, info.handler, info.uiType, info.uiName = option.arg, handler, "dialog", "CompassHUD"
-    local results
-    if isMethod then
-        if not handler or not handler[value] then return nil end
-        results = { pcall(handler[value], handler, info, ...) }
-    else
-        results = { pcall(value, info, ...) }
-    end
-    if not results[1] then
-        geterrorhandler()(results[2])
-        return nil
-    end
-    return unpack(results, 2, 6)
-end
-
-local function isLeftOut(option, path)
-    return readOption("hidden", option, path) or readOption("disabled", option, path)
-end
-
-local function isInline(group)
-    return group.inline or group.guiInline or group.dialogInline
-end
+-- (readOption, isOptionLeftOut, isInlineGroup, sortedOptionKeys: OptionsSearch.lua)
 
 local function pathKey(path)
     return table.concat(path, PATH_KEY)
@@ -124,13 +75,13 @@ local function addItems(items, group, path, boxes, inBox)
         local option = group.args[key]
         local optionPath = { unpack(path) }
         optionPath[#optionPath + 1] = key
-        if not isLeftOut(option, optionPath) then
+        if not isOptionLeftOut(option, optionPath) then
             local name = readOption("name", option, optionPath)
             name = type(name) == "string" and name or ""
             local kind = option.type
             if kind == "group" then
                 placePicture()
-                if inBox or isInline(option) then
+                if inBox or isInlineGroup(option) then
                     local titled = name ~= ""
                     if titled then
                         items[#items + 1] = { kind = boxes > 0 and "subtitle" or "title", text = name }
@@ -191,10 +142,10 @@ local function readTabs(group, path)
     local tabs = {}
     for _, key in ipairs((sortedOptionKeys(group.args, path))) do
         local option = group.args[key]
-        if option.type == "group" and not isInline(option) then
+        if option.type == "group" and not isInlineGroup(option) then
             local tabPath = { unpack(path) }
             tabPath[#tabPath + 1] = key
-            if not isLeftOut(option, tabPath) then
+            if not isOptionLeftOut(option, tabPath) then
                 tabs[#tabs + 1] = { key = key, name = readOption("name", option, tabPath) }
             end
         end
@@ -211,7 +162,7 @@ function selectOptionTabs(path)
     for _, key in ipairs(path) do
         if group.childGroups == "tab" or group.childGroups == "select" then
             local child = group.args and group.args[key]
-            if child and child.type == "group" and not isInline(child) then
+            if child and child.type == "group" and not isInlineGroup(child) then
                 selectedTabs[pathKey(parentPath)] = key
             end
         end
@@ -592,62 +543,11 @@ end
 local scrollPositions = {} -- [path of the open tab] = how far it is scrolled
 local openTab
 
-local function updateScrollBar()
-    local view, total = scroll:GetHeight(), content:GetHeight()
-    local bar = scroll.bar
-    local room = total - view
-    bar:SetShown(room > 1 and view > 0)
-    if room > 1 and view > 0 then
-        local height = math.max(24, view * view / total)
-        bar.room, bar.travel = room, view - height
-        bar:SetHeight(height)
-        bar:ClearAllPoints()
-        bar:SetPoint("TOPRIGHT", area, "BOTTOMRIGHT", 0, view - bar.travel * scroll:GetVerticalScroll() / room)
-    end
-end
-
-local function scrollTo(position)
-    local room = math.max(0, content:GetHeight() - scroll:GetHeight())
-    position = math.max(0, math.min(room, position))
-    scroll:SetVerticalScroll(position)
-    if openTab then scrollPositions[openTab] = position end
-    updateScrollBar()
-end
-
 local function createPage()
-    scroll = CreateFrame("ScrollFrame", nil, area)
-    scroll:EnableMouseWheel(true)
-    scroll:SetScript("OnMouseWheel", function(_, delta)
-        FlatUI.closeList()
-        scrollTo(scroll:GetVerticalScroll() - delta * ROW_HEIGHT * 2)
+    scroll = FlatUI.scrollFrame(area, ROW_HEIGHT * 2, SCROLL_ROOM, function(position)
+        if openTab then scrollPositions[openTab] = position end
     end)
-    content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(100, 10)
-    scroll:SetScrollChild(content)
-
-    local bar = CreateFrame("Button", nil, area)
-    bar:SetWidth(8)
-    local thumb = FlatUI.fill(bar, "ARTWORK", COLORS.dim)
-    thumb:SetAlpha(0.5)
-    thumb:SetPoint("TOPRIGHT")
-    thumb:SetPoint("BOTTOMRIGHT")
-    thumb:SetWidth(4)
-    local function cursor()
-        local _, y = GetCursorPosition()
-        return y / bar:GetEffectiveScale()
-    end
-    bar:SetScript("OnEnter", function() thumb:SetAlpha(1) end)
-    bar:SetScript("OnLeave", function() thumb:SetAlpha(0.5) end)
-    bar:SetScript("OnMouseDown", function()
-        local from, position = cursor(), scroll:GetVerticalScroll()
-        bar:SetScript("OnUpdate", function()
-            if bar.travel > 0 then scrollTo(position + (from - cursor()) * bar.room / bar.travel) end
-        end)
-    end)
-    local function letGo() bar:SetScript("OnUpdate", nil) end
-    bar:SetScript("OnMouseUp", letGo)
-    bar:SetScript("OnHide", letGo)
-    scroll.bar = bar
+    content = scroll.content
 end
 
 -- Draws the page the path leads to in the frame, on its open tab, scrolled to where it was
@@ -669,7 +569,7 @@ function drawOptionsPage(frame, path)
     content:SetWidth(width)
     content:SetHeight(math.max(1, placeItems(items, width)))
     scroll:UpdateScrollChildRect()
-    scrollTo(scrollPositions[openTab] or 0)
+    scroll:ScrollTo(scrollPositions[openTab] or 0)
 end
 
 function redraw()
@@ -678,7 +578,7 @@ end
 
 function releaseOptionsPage()
     FlatUI.dragging = false
-    FlatUI.closeList()
+    cancelOptionDialogs()
     if scroll then releaseAll() end
     shownPath = nil
 end
@@ -688,7 +588,7 @@ function showOptionRow(option)
     for _, row in ipairs(used) do
         if row.item and row.item.option == option then
             local rowTop, contentTop = row:GetTop(), content:GetTop()
-            if rowTop and contentTop then scrollTo(contentTop - rowTop - 60) end
+            if rowTop and contentTop then scroll:ScrollTo(contentTop - rowTop - 60) end
             return row
         end
     end

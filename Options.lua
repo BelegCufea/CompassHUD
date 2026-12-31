@@ -2012,13 +2012,18 @@ SupertrackKeybindOptions = {
             end,
             set = function(_, key)
                 -- bindings can't be changed in combat
-                if InCombatLockdown() then return end
-                local oldKey1, oldKey2 = GetBindingKey("COMPASSHUD_SUPERTRACK")
-                if oldKey1 then SetBinding(oldKey1) end
-                if oldKey2 then SetBinding(oldKey2) end
-                if key and key ~= "" then
-                    SetBinding(key, "COMPASSHUD_SUPERTRACK")
+                if InCombatLockdown() then
+                    UIErrorsFrame:AddMessage("Keybinds can't be changed in combat.", 1, 0.1, 0.1)
+                    return
                 end
+                local oldKey1, oldKey2 = GetBindingKey("COMPASSHUD_SUPERTRACK")
+                -- the new key first: if the game refuses it, the old ones stay
+                if key and key ~= "" and not SetBinding(key, "COMPASSHUD_SUPERTRACK") then
+                    UIErrorsFrame:AddMessage("The game doesn't allow this key: " .. key, 1, 0.1, 0.1)
+                    return
+                end
+                if oldKey1 and oldKey1 ~= key then SetBinding(oldKey1) end
+                if oldKey2 and oldKey2 ~= key then SetBinding(oldKey2) end
                 -- without this the change is lost at logout
                 SaveBindings(GetCurrentBindingSet())
             end,
@@ -3044,9 +3049,12 @@ end
 
 --   what  "Textures" or "Texts"
 function Addon:CopyPointerSettings(from, to, what)
-    local dialog = StaticPopupDialogs[copyPointersDialogName]
-    dialog.OnAccept =  function ()
-        local source, target = Addon.db.profile.Pointers[from], Addon.db.profile.Pointers[to]
+    local source, target = Addon.db.profile.Pointers[from], Addon.db.profile.Pointers[to]
+    if not source or not target or source == target then return end
+    local question = ("Copy the %s settings of \"%s\" to \"%s\"?\n\nThis replaces what \"%s\" has now%s."):format(
+        what == "Texts" and "text" or "texture", source.name, target.name, target.name,
+        what == "Texts" and ", also which of its texts are shown" or ", also whether it re-textures the SuperTracker")
+    local function copy()
         for _, field in ipairs(COPIED_POINTER_FIELDS[what]) do
             local value = source[field]
             if value ~= nil then
@@ -3057,7 +3065,13 @@ function Addon:CopyPointerSettings(from, to, what)
         AceConfigRegistry:NotifyChange(Const.METADATA.NAME)
         Addon:UpdateHUDSettings()
     end
-    StaticPopup_Show(copyPointersDialogName)
+    -- (the game's popup would open behind our own window)
+    if isOptionsWindowShown() then
+        FlatUI.ask(question, copy)
+    else
+        StaticPopupDialogs[copyPointersDialogName].OnAccept = copy
+        StaticPopup_Show(copyPointersDialogName, question)
+    end
 end
 
 -- Sets the pointer textures of every pointer type from a texture preset (texturePresets, Data.lua),

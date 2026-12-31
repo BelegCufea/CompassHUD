@@ -4,7 +4,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local pairs, ipairs, type, pcall, unpack = pairs, ipairs, type, pcall, unpack
+local pairs, ipairs, type, pcall, unpack, tostring = pairs, ipairs, type, pcall, unpack, tostring
 local table, math = table, math
 
 -- Words for the same thing: typing one finds the others too. Holds the options' old names (HUD,
@@ -37,8 +37,56 @@ local function plainText(text)
     return (text:gsub("^ ", ""):gsub(" $", ""))
 end
 
-local function isInline(group)
+------------------------------------------------------------------------------------------------
+-- Reading options by AceConfig's rules (also used by OptionsPage.lua)
+------------------------------------------------------------------------------------------------
+
+function isInlineGroup(group)
     return group.inline or group.guiInline or group.dialogInline
+end
+
+-- What a group passes down to everything in it
+local INHERITED = { get = true, set = true, func = true, confirm = true, validate = true, disabled = true, hidden = true }
+-- Texts: a string is the value itself, for the others it is the name of the handler's method
+local LITERAL = { name = true, desc = true, confirmText = true, usage = true, image = true, width = true, fontSize = true }
+
+-- An option's member (name, get, hidden, ...) as AceConfig would read it: found up the tree,
+-- called when it is a function or a method's name. An error is reported and counts as nothing.
+function readOption(member, option, path, ...)
+    local group = Addon.Options
+    local handler = group.handler
+    local value
+    if INHERITED[member] then value = group[member] end
+    for i = 1, #path do
+        group = group.args[path[i]]
+        handler = group.handler or handler
+        if INHERITED[member] and group[member] ~= nil then value = group[member] end
+    end
+    if not INHERITED[member] then value = option[member] end
+
+    local isMethod = type(value) == "string" and not LITERAL[member]
+    if type(value) ~= "function" and not isMethod then return value end
+    local info = { unpack(path) }
+    info[0] = Addon.CONST.METADATA.NAME
+    info.appName, info.options, info.option, info.type = info[0], Addon.Options, option, option.type
+    info.arg, info.handler, info.uiType, info.uiName = option.arg, handler, "dialog", "CompassHUD"
+    local results
+    if isMethod then
+        if not handler or not handler[value] then return nil end
+        results = { pcall(handler[value], handler, info, ...) }
+    else
+        results = { pcall(value, info, ...) }
+    end
+    if not results[1] then
+        geterrorhandler()(results[2])
+        return nil
+    end
+    return unpack(results, 2, 6)
+end
+
+-- An option that can't be used now is left out, not greyed out
+function isOptionLeftOut(option, path)
+    return readOption("hidden", option, path) or readOption("disabled", option, path)
 end
 
 -- How many keys of a path lead to its page: the group a window shows with its tabs
@@ -48,29 +96,15 @@ function optionsPageDepth(path)
     return 1
 end
 
--- What AceConfig passes to an option's functions, as far as ours use it
-local function optionInfo(path, count, option)
-    local info = { unpack(path, 1, count) }
-    info[0] = Addon.CONST.METADATA.NAME
-    info.appName, info.options, info.option, info.type = info[0], Addon.Options, option, option.type
-    return info
-end
-
-local function isHidden(option, path, count)
-    local hidden = option.hidden
-    if type(hidden) == "function" then
-        local ok, result = pcall(hidden, optionInfo(path, count, option))
-        return ok and result and true or false
-    end
-    return hidden == true
-end
-
 -- How many keys of the path lead to something shown now: #path = all of it
 function visibleOptionDepth(path)
     local option = Addon.Options
+    local shownPath = {}
     for i = 1, #path do
         option = option.args and option.args[path[i]]
-        if not option or isHidden(option, path, i) then return i - 1 end
+        if not option then return i - 1 end
+        shownPath[i] = path[i]
+        if isOptionLeftOut(option, shownPath) then return i - 1 end
     end
     return #path
 end
@@ -91,14 +125,9 @@ function sortedOptionKeys(args, path)
     for key, option in pairs(args) do
         keys[#keys + 1] = key
         orders[key] = type(option.order) == "number" and option.order or 100
-        local name = option.name
-        if type(name) == "function" then
-            path[#path + 1] = key
-            local ok, result = pcall(name, optionInfo(path, #path, option))
-            path[#path] = nil
-            name = ok and result
-        end
-        names[key] = plainText(name)
+        path[#path + 1] = key
+        names[key] = plainText((readOption("name", option, path)))
+        path[#path] = nil
     end
     table.sort(keys, function(a, b)
         local orderA, orderB = orders[a], orders[b]
@@ -159,7 +188,7 @@ local function indexGroup(group, path, where, section)
             section = joinNames(boxSection, name)
             switch = nil
         elseif option.type == "group" then
-            if isInline(option) then
+            if isInlineGroup(option) then
                 indexGroup(option, path, where, joinNames(boxSection, name))
             else
                 local depth = optionsPageDepth(path)
@@ -333,30 +362,69 @@ function searchOptions(text, limit)
     return results, more
 end
 
--- What to show for an entry: itself, or while it is hidden the switch that makes it appear (nil if
--- that isn't known)
-function shownOptionFor(entry)
-    if visibleOptionDepth(entry.path) == #entry.path then return entry end
+local function isShown(entry)
+    return visibleOptionDepth(entry.path) == #entry.path
+end
+
+-- Where a switch's value is kept: the table and the key in it (nil = not one of our plain settings)
+local function switchValue(entry)
     local path = entry.path
     local key = path[#path]
-    local function shown(other)
-        return other and visibleOptionDepth(other.path) == #other.path and other or nil
+    local values = Options
+    for i = 1, #path - 1 do
+        if Options.Pointers and Options.Pointers[path[i]] then values = Options.Pointers[path[i]] end
     end
-    -- everything about speech is hidden while speech is off
-    if type(key) == "string" and key:find("^Speech") and not Options.SpeechEnabled then
-        return shown(speechSwitch)
-    end
-    -- a source's own settings are hidden while it uses the shared ones
-    for count = #path - 1, 1, -1 do
-        local switch = sharedSwitch[table.concat(path, PATH_KEY, 1, count)]
-        if switch then
-            if switch ~= entry and Options[switch.path[#switch.path]] then return shown(switch) end
-            break
-        end
+    if type(values[key]) == "boolean" then return values, key end
+end
+
+-- Would the entry be shown with these switches the other way round? Turns them only for the question
+-- (nothing else runs in between, and hidden functions only read).
+local function shownWithSwitched(entry, first, second)
+    local values, key = switchValue(first)
+    local values2, key2
+    if second then values2, key2 = switchValue(second) end
+    if not values or second and not values2 then return false end
+    values[key] = not values[key]
+    if second then values2[key2] = not values2[key2] end
+    local shown = isShown(entry)
+    values[key] = not values[key]
+    if second then values2[key2] = not values2[key2] end
+    return shown
+end
+
+-- What to show for an entry: itself, or while it is hidden the switch that makes it appear (nil if
+-- no switch near it does, e.g. because an addon isn't loaded)
+function shownOptionFor(entry, depth)
+    if isShown(entry) then return entry end
+    depth = depth or 1 -- how many switches deep: one can be hidden by another
+    if depth > 3 then return nil end
+    local path = entry.path
+    -- the switches that could: the ones above it in its section, "Use shared marker settings" of its
+    -- source, text to speech
+    local switches = {}
+    local function add(switch)
+        if switch and switch ~= entry then switches[#switches + 1] = switch end
     end
     local switch = entry.switch
     while switch do
-        if shown(switch) then return switch end
+        add(switch)
         switch = switch.switch
+    end
+    for count = #path - 1, 1, -1 do
+        switch = sharedSwitch[table.concat(path, PATH_KEY, 1, count)]
+        if switch then
+            add(switch)
+            break
+        end
+    end
+    add(speechSwitch)
+    for _, candidate in ipairs(switches) do
+        if shownWithSwitched(entry, candidate) then return shownOptionFor(candidate, depth + 1) end
+    end
+    -- two switches in the way: the one that can be reached now comes first
+    for i, first in ipairs(switches) do
+        for j, second in ipairs(switches) do
+            if i ~= j and isShown(first) and shownWithSwitched(entry, first, second) then return first end
+        end
     end
 end
