@@ -185,6 +185,7 @@ order; while the source is off, its page shows only `Enabled`). Each is stored i
 | `min`, `max`, `step`, `isPercent` | range: the slider's ends (default 0 and 1), its step, and `isPercent = true` to show 0.5 as "50%". |
 | `disabled` | function(handle) → boolean: hidden while it returns true (greyed out in CompassHUD 2.5), e.g. a setting that only matters while another is on. It is called often, also to try what another setting would show: it must only read. Added in CompassHUD 2.5.0. |
 | `section` | A heading above this setting; the ones after it stay under it until the next `section`. Added after CompassHUD 2.6.3 (older versions ignore it). |
+| `experimental` | `true` for a setting that may not work well for everybody: a warning triangle before its name, and its tooltip starts with "Experimental." (don't write that into `desc` yourself). Let it be off by default. Added after CompassHUD 2.6.3 (older versions ignore it). |
 | `onChange` | function(handle): called after the player changed it. |
 | `look` | `true` for a setting that changes how the markers look (a size, a color, a ring), not which ones are shown: it becomes part of the looks (shared with `Looks → Export`, set to its default by a ready-made look). Not for a multiselect. Added after CompassHUD 2.5.0 (older versions ignore it). |
 

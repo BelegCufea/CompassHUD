@@ -20,7 +20,7 @@
 - **Icon presets** (`Tracked target → Icon presets`): have their own tab with a preview, and `Use these icons` (was `Set`) asks first and leaves the TomTom, Polestar and Shortest Path pointers unchanged.
 - **Shortest Path's pin and Polestar's arrow as icons**: are only offered for their own pointers. Existing choices are kept.
 - **Copy settings from** (`Tracked target → Pointers`): is now at the top of each kind of target and asks whether to copy the icon, the texts or both.
-- *For addon authors*: each marker source has a speech switch on its own page and under `Speech`, with `speech.name` in parentheses. Use `section` to add a heading above an option ([docs/API.md](docs/API.md)).
+- *For addon authors*: each marker source has a speech switch on its own page and under `Speech`, with `speech.name` in parentheses. An option can have a heading above it (`section`) and a warning mark (`experimental`) ([docs/API.md](docs/API.md)).
 
 ## Removed
 

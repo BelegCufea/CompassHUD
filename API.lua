@@ -256,6 +256,11 @@ local function sourceOptionArgs(source, handle, options, defaults)
             width = "full",
             values = values,
         }
+        -- marked like CompassHUD's own experimental options (docs/OPTIONS.md)
+        if option.experimental then
+            arg.arg = { warning = true }
+            arg.desc = WARNING_COLOR .. "Experimental.|r" .. (type(option.desc) == "string" and " " .. option.desc or "")
+        end
         -- hidden while it returns true (e.g. a setting that only matters when another is on;
         -- hideUnusableOptions turns 'disabled' into 'hidden')
         local disabled = protect(source, option.disabled)

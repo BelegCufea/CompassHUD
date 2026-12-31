@@ -201,6 +201,8 @@ steady = {
 },
 ```
 
+- An option of a marker source (`options` of `RegisterMarkerSource`) only needs `experimental = true`: the
+  triangle and the start of the tooltip come from that.
 - `arg = { warning = true }` puts the warning triangle before its name and colors the name.
 - The tooltip starts with "Experimental." in `WARNING_COLOR`, then says what it does and what may go wrong.
 - It is **off by default**.
@@ -345,6 +347,13 @@ Don't set it on lists of textures: these can name other addons.
 ## Checking
 
 - `luacheck .` and `luajit -bl <file>`.
+- `luajit tools/check_options.lua` from the repo's root (about 20 seconds, no game needed). It loads the
+  addon with a stand-in for the game, with and without the other addons and with every on/off on and off,
+  and lists what breaks these rules: a setting without a place, a default or a place in the look lists, a
+  wrong `arg`, a switch below what it hides, a hidden setting the search can't lead to, a mention of an
+  addon that isn't loaded, texts that don't follow the rules. A new `arg` field, or support for another addon,
+  has to be added there too. What it can't judge: the right page, a clear text, whether a button should ask,
+  how it looks.
 - In game, with `General → Debug` on, log in: nothing reported about the layout or the looks.
 - Open the page, turn every switch in the way off and on, and look at what shows.
 - Search for the setting while it is hidden, and follow the steps it gives.
