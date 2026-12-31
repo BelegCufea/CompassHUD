@@ -338,7 +338,7 @@ local function faceTrackedIcon()
 end
 
 function supertrackPOITrack()
-    if not player.uiMapID then return end
+    if not player.uiMapID or not Addon:IsEnabled() then return end
 
     local poi, module = faceTrackedIcon()
     -- a source with its own way of tracking (TomTom: the crazy arrow)

@@ -134,6 +134,8 @@ end
 --   { header, switch }         starts a box; switch = the on/off of it in its title line
 --   { box, switch, hidden, <contents> }   a box that can hold headers of its own
 --   { key = , option = }       one that is defined here
+--   { feature = name, detail, path, switch, caption }   a line that opens another page, with that page's
+--                              on/off ('switch', anywhere on the page; 'caption' = a word before it)
 -- A page or tab with an on/off of its own: switch = its name. One that is taken as it is: whole = the
 -- group, with 'first' and 'last' = contents added before and after it.
 ------------------------------------------------------------------------------------------------
@@ -153,7 +155,33 @@ local function nameBox(member) -- the names of party or raid members
     }
 end
 
+local function trackingKeyText()
+    local key = GetBindingKey("COMPASSHUD_SUPERTRACK")
+    return (key and GetBindingText(key) or "no key yet") .. ": track the marker you face"
+end
+
 local layout = {
+    { key = "Overview", name = "Overview", from = "Settings", switch = "Enabled",
+        { key = "OffNote", option = {
+            type = "description",
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:CompassHUD is off. Your settings are kept.|r",
+            fontSize = "medium",
+            arg = { whileOff = true },
+        } },
+        "Enabled",
+        { feature = "Looks", detail = "try a ready-made look", path = { "Looks" } },
+        { feature = "Move and resize", detail = "size, place and when the compass shows", path = { "Size" }, switch = "Lock", caption = "Locked" },
+        { feature = "Speech", detail = "read aloud the marker you face", path = { "Speech" }, switch = "SpeechEnabled" },
+        { header = "On the compass" },
+        { feature = "Tracked target", detail = "your quest, map pin or waypoint", path = { "TrackedTarget", "Pointers" } },
+        { feature = "Quest area glow", detail = "the compass glows inside a quest's area", path = { "QuestAreas" }, switch = "GlowEnabled" },
+        { feature = "Minimap icons", detail = "flight masters, rares, dungeons, ...", path = { "MinimapIcons" }, switch = "POITrackEnabled" },
+        { feature = "Party", detail = "where your party members are", path = { "Group", "Party" }, switch = "GroupShowParty" },
+        { feature = "Raid", detail = "where your raid members are", path = { "Group", "Raid" }, switch = "GroupShowRaid" },
+        { feature = "Heading", detail = "the direction as a number", path = { "Appearance", "Heading" }, switch = "HeadingEnabled" },
+        { feature = "Tracking key", detail = trackingKeyText, path = { "TrackingKey" } },
+    },
+
     { title = "Compass" },
     { key = "Looks", name = "Looks", whole = "Looks" },
     { key = "Appearance", name = "Appearance", tabs = {
@@ -275,7 +303,7 @@ local layout = {
 
     { title = "More" },
     { key = "General", name = "General", from = "Settings",
-        "Enabled", "Minimap", "Compartment",
+        "Minimap", "Compartment",
         { header = "Performance" },
         "Interval",
         { header = "For troubleshooting" },
@@ -331,6 +359,14 @@ local function place(args, contents, from, order)
             }
             place(box.args, item, item.from or from, 0)
             add(item.key, box)
+        elseif item.feature then
+            -- (the key is the switch's: its get and set read it from there. In Ace3's window it is a
+            -- plain on/off or button.)
+            local option = linkTo(item.feature, type(item.detail) == "string" and item.detail or nil, unpack(item.path))
+            option.arg.opens, option.arg.detail, option.arg.caption = item.path, item.detail, item.caption
+            option.width = "full"
+            if item.switch then option.type, option.func = "toggle", nil end
+            add(item.switch or "To" .. item.path[1], option)
         else
             add(item.key, item.option)
         end
@@ -376,6 +412,29 @@ local function makeGroup(spec, order)
     end
     group.order = order
     return group
+end
+
+-- The setting of that name anywhere in the group
+local function findOption(group, name)
+    if group.args[name] then return group.args[name] end
+    for _, option in pairs(group.args) do
+        local found = option.type == "group" and findOption(option, name)
+        if found then return found end
+    end
+end
+
+-- The on/offs of the 'feature' lines do what the ones on their pages do
+local function connectFeatures(pages)
+    for _, spec in ipairs(layout) do
+        for _, item in ipairs(spec) do
+            if item.feature and item.switch then
+                local option = pages[spec.key].args[item.switch]
+                local original = findOption(pages[item.path[1]], item.switch)
+                option.get, option.set, option.disabled = original.get, original.set, original.disabled
+                option.desc = original.desc
+            end
+        end
+    end
 end
 
 -- Reports the settings the layout doesn't mention: they would be missing from the options
@@ -433,6 +492,8 @@ function buildOptionsLayout(addons)
         end
     end
     pages.TrackingKey.args.ToMinimapIcons.hidden = trackingKeyHasIcons
+    pages.QuestAreas.args.ToRoute.hidden = function() return not glowAvailable() end -- (nothing there then)
+    connectFeatures(pages)
     for name, group in pairs(groups) do reportForgotten(name, group.args) end
     Addon.Options.args = pages
     groups = nil

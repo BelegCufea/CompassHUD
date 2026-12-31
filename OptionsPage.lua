@@ -201,8 +201,11 @@ local function addItems(items, group, path, boxes, inBox)
                 end
             elseif CONTROL_TYPES[kind] then
                 if picture and kind ~= "select" then placePicture() end
+                -- (arg.opens: a line that opens another page, with or without that page's on/off)
+                local opens = type(option.arg) == "table" and option.arg.opens
                 items[#items + 1] = {
-                    kind = "setting", control = kind, option = option, path = optionPath, name = name, picture = picture,
+                    kind = "setting", control = opens and "feature" or kind, option = option, path = optionPath,
+                    name = name, picture = picture, opens = opens or nil, wide = opens and true or nil,
                 }
                 picture = nil
             end
@@ -417,6 +420,14 @@ local function newSetting(item)
         set = function(...) changeOption(item, ...) end,
         done = function() redraw() end,
     }
+    if item.opens then
+        local detail = option.arg.detail
+        setting.detail = type(detail) == "function" and detail() or detail
+        setting.caption = option.arg.caption
+        setting.open = function() FlatUI.openPath(item.opens) end
+        setting.hasSwitch = option.type == "toggle"
+        if not setting.hasSwitch then setting.desc = nil end -- (its detail says the same)
+    end
     if item.unnamed then
         setting.title, setting.name = item.name, ""
     elseif item.more then
@@ -701,7 +712,7 @@ local function makeCard(card, halfWidth)
     for _, item in ipairs(card.items) do
         if item.kind == "setting" or item.kind == "link" then
             item.needed = makeRows(item)
-            if item.needed > halfWidth - 2 * CARD_PADDING then fits = false end
+            if item.wide or item.needed > halfWidth - 2 * CARD_PADDING then fits = false end
         elseif item.kind == "image" and item.picture.width > halfWidth - 2 * CARD_PADDING then
             fits = false
         end
@@ -794,7 +805,7 @@ local function placeCard(card, cardLeft, cardTop, width, columns)
             if buttonLeft then endLine() end
             placeSubtitle()
             -- a setting whose name doesn't fit in one column gets the whole line
-            local wide = columns == 1 or item.needed > columnWidth
+            local wide = columns == 1 or item.wide or item.needed > columnWidth
             if wide and column > 0 then endLine() end
             if column == 0 and lineAbove then
                 local line = acquire("line", content)

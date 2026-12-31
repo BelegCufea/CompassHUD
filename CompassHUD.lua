@@ -176,6 +176,8 @@ end
 -- Both the zone handler and the attribute driver go through this, so neither overrides the other.
 -- Before the driver has set the attribute (nil) the HUD counts as shown.
 function shouldShowHUD()
+    -- (the visibility driver, Edit Mode or a setting may ask while the addon is turned off)
+    if not Addon:IsEnabled() then return false end
     -- always shown while the game's Edit Mode is open, so it can be found and moved (EditMode.lua)
     if editModeActive then return true end
     if Options.HideAtNPC and next(openInteractions) then return false end
@@ -505,7 +507,7 @@ function OnEvent(event, ...)
     burst.pending = true
     C_Timer.After(burst.delay, function()
         burst.pending = false
-        resolveSuperTrackedTarget(event)
+        if Addon:IsEnabled() then resolveSuperTrackedTarget(event) end
     end)
 end
 
@@ -646,6 +648,8 @@ local function applyPixelSize()
 end
 
 function Addon:UpdateHUDSettings()
+    -- (turned off: OnEnable applies the settings when it is turned on again)
+    if not Addon:IsEnabled() then return end
     if Options.SizeMode == "PIXELS" and Options.Width > 0 and Options.Height > 0 then
         applyPixelSize()
     end
@@ -753,6 +757,7 @@ function Addon:RefreshConfig()
     -- setGroupIcons stops early when the new profile hides party/raid markers, so hide the
     -- current ones here; it shows them again on its next pass if they are enabled
     self:HideGroupIcons()
+    self:ApplyEnabled()
     self:UpdateHUDSettings()
     stopFindingOption() -- (OptionsWindow.lua)
     refreshOptionsWindow()
@@ -804,9 +809,7 @@ function Addon:OnEnable()
     end
 
     LSM.RegisterCallback(self, "LibSharedMedia_Registered", onMediaRegistered)
-    self.db.RegisterCallback(self, "OnProfileChanged", "RefreshConfig")
-    self.db.RegisterCallback(self, "OnProfileCopied", "RefreshConfig")
-    self.db.RegisterCallback(self, "OnProfileReset", "RefreshConfig")
+    self:RegisterProfileCallbacks()
 end
 
 -- AceEvent and AceHook drop their own registrations on disable; this cleans up what the addon owns.
@@ -817,6 +820,9 @@ function Addon:OnDisable()
     self:SetVisibility(false)
     -- hand the SuperTracker icon back to the game
     updateSuperTrackedTexture(nil)
+    resetGlow()
+    -- and the quest areas back to Questie (Glow.lua)
+    updateQuestieAreas()
 end
 
 function Addon:OnInitialize()
@@ -824,4 +830,28 @@ function Addon:OnInitialize()
     Options = self.db.profile
     migrateProfile()
     createHUD()
+    if not Options.Enabled then
+        self:SetEnabledState(false) -- (AceAddon then doesn't call OnEnable at login)
+        -- what is needed to turn it on again: the minimap button and a change of the profile
+        self:InitializeDataBroker()
+        self:RegisterProfileCallbacks()
+    end
+end
+
+function Addon:RegisterProfileCallbacks()
+    self.db.RegisterCallback(self, "OnProfileChanged", "RefreshConfig")
+    self.db.RegisterCallback(self, "OnProfileCopied", "RefreshConfig")
+    self.db.RegisterCallback(self, "OnProfileReset", "RefreshConfig")
+end
+
+-- Turns the addon on or off as the profile says (Overview's switch, or another profile)
+function Addon:ApplyEnabled()
+    if Options.Enabled == self:IsEnabled() then return end
+    if Options.Enabled then
+        self:Enable()
+        -- the zone, group and tracked target may have changed meanwhile, and no event tells
+        OnZoneChange("PLAYER_ENTERING_WORLD")
+    else
+        self:Disable()
+    end
 end

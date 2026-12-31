@@ -190,7 +190,7 @@ end
 
 -- Wanted only for the glow: not while that is off
 local function questieAreasWanted()
-    return Options.GlowQuestieAreas and Options.GlowEnabled and glowAvailable() and true or false
+    return Addon:IsEnabled() and Options.GlowQuestieAreas and Options.GlowEnabled and glowAvailable() and true or false
 end
 
 local function applyQuestieAreas(restore)

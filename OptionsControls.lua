@@ -958,6 +958,36 @@ function controls.link(parent)
     return row
 end
 
+-- A line leading to another page, with what it is about (setting.detail) and that page's on/off
+-- (setting.hasSwitch): the switch turns it on and off, the rest of the line opens the page
+function controls.feature(parent)
+    local row = controls.link(parent)
+    local switch = controls.toggle(row)
+    switch:SetPoint("RIGHT", -34, 0)
+    row:SetScript("OnClick", function()
+        GameTooltip:Hide()
+        row.setting.open()
+    end)
+    function row:Fill(setting)
+        self.setting = setting
+        self.text = setting.detail and ("%s   |cff8e9caf%s|r"):format(setting.name, setting.detail) or setting.name
+        self.label:SetText(self.text)
+        self.switchWidth = 0
+        if setting.hasSwitch then
+            switch:Fill({
+                name = setting.caption or "", title = setting.name, desc = setting.desc, get = setting.get, set = setting.set,
+            })
+            switch.label:SetTextColor(unpack(COLORS.dim))
+            self.switchWidth = switch:NeededWidth()
+            switch:SetWidth(self.switchWidth)
+        end
+        switch:SetShown(setting.hasSwitch)
+        self.label:SetPoint("RIGHT", -34 - self.switchWidth, 0)
+    end
+    function row:NeededWidth() return textWidth(self.text) + 40 + self.switchWidth end
+    return row
+end
+
 -- A small picture with a text
 function controls.picture(parent)
     local row = newRow("Frame", parent)

@@ -64,10 +64,14 @@ Addon.Options = {
                     args = {
                         Enabled = {
                             type = "toggle",
-                            name = "Enabled",
+                            name = "CompassHUD on",
+                            desc = "Turned off, the compass and everything it does are gone, for this profile. The minimap button stays, so you can turn it on again.",
                             width = "full",
                             order = 00,
-                            hidden = true,
+                            set = function(_, value)
+                                Addon.db.profile.Enabled = value
+                                Addon:ApplyEnabled()
+                            end,
                         },
                         Lock = {
                             type = "toggle",
@@ -1746,7 +1750,7 @@ SupertrackerOptions = {
                     desc = "Shown in place of the arrival time while you are inside the tracked quest's area.",
                     width = 1.5,
                     order = 76,
-                    disabled = function() return not Addon.db.profile.HereShow end,
+                    disabled = function() return not Addon.db.profile.HereShow or not glowAvailable() end,
                 },
                 AreaDistanceGlyph = {
                     type = "select",
@@ -1763,6 +1767,7 @@ SupertrackerOptions = {
                     sorting = areaDistanceGlyphOrder,
                     width = 1.5,
                     order = 77,
+                    disabled = function() return not glowAvailable() end, -- (the game doesn't tell the area)
                 },
                 AreaDistanceGlyphCustom = {
                     type = "input",
@@ -1770,7 +1775,7 @@ SupertrackerOptions = {
                     desc = "Any text, for example a letter or a character your font has. Shown with \"Custom\" above.",
                     width = 1.5,
                     order = 78,
-                    disabled = function() return Addon.db.profile.AreaDistanceGlyph ~= "CUSTOM" end,
+                    disabled = function() return Addon.db.profile.AreaDistanceGlyph ~= "CUSTOM" or not glowAvailable() end,
                 },
             },
         },

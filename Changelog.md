@@ -1,5 +1,9 @@
 # Unreleased
 
+## New
+
+- **Overview** (`Overview`): the first page of the options, with the main on/offs and a way to every page behind them. Its own switch turns the whole addon off and on, for each profile.
+
 ## Changed
 
 - **The options are sorted into new pages**, by what you want to change: `Looks`, `Appearance`, `Size & visibility`, `Marker settings`, `Tracked target`, `Quest areas & glow`, `Minimap icons`, `Party & raid`, `Speech`, `Tracking key`, `Addons`, `General` and `Profiles`. What changes the most comes first on each page. Your settings stay as they were.
