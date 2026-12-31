@@ -218,6 +218,16 @@ local function joinNames(a, b)
     return a .. PATH_SEPARATOR .. b
 end
 
+-- A border or background list: its color, thickness, ... are hidden with "None"
+local function isFrameTexture(option)
+    return option.dialogControl == "LSM30_Border" or option.dialogControl == "LSM30_Background"
+end
+
+-- Can other settings depend on this one (not on a font or another long list)?
+function isSwitchOption(option)
+    return option.type == "toggle" or option.type == "select" and (not option.dialogControl or isFrameTexture(option))
+end
+
 --   outer  for a box: the last on/off before the page's or tab's first header (it may hide the box)
 --   gates  the known switches in the way, from the outside in: a page's, tab's, box's or header's on/off
 --          (arg.switch), "Use shared marker settings" (arg.shared), and what an option names in
@@ -260,7 +270,7 @@ local function indexGroup(group, path, where, section, outer, gates)
             elseif needs then
                 entry.gates = addGate(gates, groupPath, needs)
             end
-            if option.type == "toggle" or option.type == "select" and not option.dialogControl then
+            if isSwitchOption(option) then
                 switch = entry
                 if not hasHeader then outer = entry end
             end
@@ -482,6 +492,22 @@ local function withValue(values, key, value, ask, ...)
     if ok then return result end
 end
 
+-- The choices of a list worth trying. Of borders and backgrounds "None" and one other: there can be
+-- hundreds, and nothing depends on which one it is.
+local function choicesToTry(list)
+    local choices = readOption("values", list.option, list.path)
+    if type(choices) ~= "table" then return {} end
+    if not isFrameTexture(list.option) then return choices end
+    local tried = { None = choices.None }
+    for choice, text in pairs(choices) do
+        if choice ~= "None" then
+            tried[choice] = text
+            break
+        end
+    end
+    return tried
+end
+
 -- Would the entry be shown with the switch the other way round (a list: with another choice), and
 -- with a second one too?
 local function shownWithSwitched(entry, first, second)
@@ -494,8 +520,7 @@ local function shownWithSwitched(entry, first, second)
     end
     local now = values[key]
     if type(now) == "boolean" then return withValue(values, key, not now, shown) or false end
-    local choices = readOption("values", first.option, first.path)
-    for choice in pairs(type(choices) == "table" and choices or {}) do
+    for choice in pairs(choicesToTry(first)) do
         if withValue(values, key, choice, shown) then return true end
     end
     return false
@@ -514,10 +539,7 @@ function switchEffect(entry, switch)
     if type(values[key]) == "boolean" then
         return withValue(values, key, not values[key], isShown, entry) == false and "hides" or nil
     end
-    if not switch.choices then
-        local choices = readOption("values", switch.option, switch.path)
-        switch.choices = type(choices) == "table" and choices or {}
-    end
+    switch.choices = switch.choices or choicesToTry(switch)
     for choice in pairs(switch.choices) do
         if withValue(values, key, choice, isShown, entry) == false then return "hides" end
     end
@@ -560,6 +582,7 @@ end
 
 -- The one choice of a list that shows the entry, as text; nil if there are several or none
 function openingChoice(entry, list)
+    if isFrameTexture(list.option) then return nil end -- (any but "None")
     local values, key = switchValue(list)
     local choices = values and readOption("values", list.option, list.path)
     local opening

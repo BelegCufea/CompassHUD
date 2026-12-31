@@ -268,8 +268,7 @@ local function nestItems(items)
                 result[#result + 1] = item
             end
             pendingBreak = false
-            if item.option and item.choice == nil and (item.control == "toggle"
-                or item.control == "select" and not item.option.dialogControl) then
+            if item.option and item.choice == nil and isSwitchOption(item.option) then
                 switches[#switches + 1] = item
                 if not title then pageSwitches[#pageSwitches + 1] = item end
             end

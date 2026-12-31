@@ -61,6 +61,8 @@ local UNREACHABLE = {
 }
 -- Sliders whose default is outside them on purpose
 local NOT_SET_YET = { Width = true, Height = true } -- 0 until the size is set in pixels
+-- Settings of a border or background that matter without one too
+local USED_WITHOUT_TEXTURE = { BorderThickness = true } -- part of the compass's size
 local ARG_FIELDS = {
     switch = true, beside = true, whileOff = true, warning = true, wide = true, needs = true, shared = true,
     noSearch = true, findChoices = true, store = true, storeKey = true, section = true, flat = true,
@@ -122,7 +124,8 @@ local function newGame(loaded, forever, report)
     game.hooksecurefunc = nothing
     game.geterrorhandler = function() return function(problem) report("an option's function failed: " .. tostring(problem)) end end
 
-    game.AceGUIWidgetLSMlists = { font = {}, statusbar = {}, border = {}, background = {}, sound = {} }
+    local function media() return { None = "", Example = "Example" } end
+    game.AceGUIWidgetLSMlists = { font = media(), statusbar = media(), border = media(), background = media(), sound = media() }
     game.Settings = {
         RegisterCanvasLayoutCategory = function() return { GetID = function() return 1 end } end,
         RegisterAddOnCategory = nothing, OpenToCategory = nothing,
@@ -394,13 +397,31 @@ local function checkGroups(Addon, list, report)
                 local name = (argOf(option, "section") or "") .. ": " .. entry.name
                 if names[name] then report(entry.at .. ": same name as " .. names[name] .. " beside it: " .. entry.name) end
                 names[name] = entry.key
-                if option.type == "toggle" or option.type == "select" and not option.dialogControl and not argOf(option, "noSearch") then
+                if env.isSwitchOption(option) and not argOf(option, "noSearch") then
                     for before = 1, i - 1 do
                         local other = entries[before]
                         if other.isSetting and env.switchEffect({ option = other.option, path = other.path }, { option = option, path = entry.path }) then
                             report(entry.at .. ": stands below " .. other.key .. ", which it shows or hides")
                         end
                     end
+                end
+            end
+        end
+    end
+end
+
+-- With a border or background "None", what belongs to it (BorderColor, ... of Border) is hidden
+local function isFrameTexture(option)
+    return option.dialogControl == "LSM30_Border" or option.dialogControl == "LSM30_Background"
+end
+local function checkNoTextures(Addon, list, report)
+    for _, texture in ipairs(list) do
+        if isFrameTexture(texture.option) then
+            for _, entry in ipairs(list) do
+                if entry.group == texture.group and entry ~= texture and entry.key:sub(1, #texture.key) == texture.key
+                    and entry.isSetting and not USED_WITHOUT_TEXTURE[entry.key]
+                    and Addon.env.visibleOptionDepth(entry.path) == #entry.path then
+                    report(entry.at .. ": shows while " .. texture.key .. " is \"None\"")
                 end
             end
         end
@@ -515,7 +536,8 @@ end
 
 local problems, where = {}, {} -- the problems in the order found; [problem] = the first player with it
 
--- addons = names; switches = "default", "on" or "off"
+-- addons = names; switches = "default", "on", "off" or NO_TEXTURES
+local NO_TEXTURES = "on, borders and backgrounds None"
 local function checkPlayer(addons, switches, forever)
     local loaded = {}
     for _, name in ipairs(addons) do loaded[name] = true end
@@ -535,11 +557,17 @@ local function checkPlayer(addons, switches, forever)
             -- (the saved values are the defaults' until they are changed: set from the defaults' list)
             local profile = Addon.db.profile
             for key, value in pairs(Addon.Defaults.profile) do
-                if type(value) == "boolean" then profile[key] = switches == "on" end
+                if type(value) == "boolean" then profile[key] = switches ~= "off" end
             end
-            for _, pointer in pairs(profile.Pointers) do setSwitches(pointer, switches == "on") end
+            for _, pointer in pairs(profile.Pointers) do setSwitches(pointer, switches ~= "off") end
         end
         local list = listOptions(Addon)
+        if switches == NO_TEXTURES then
+            for _, entry in ipairs(list) do
+                if isFrameTexture(entry.option) then Addon.db.profile[entry.key] = "None" end
+            end
+            checkNoTextures(Addon, list, report)
+        end
         checkStructure(Addon, list, report)
         checkTexts(Addon, list, report)
         checkGroups(Addon, list, report)
@@ -561,6 +589,7 @@ for _, switches in ipairs({ "default", "on", "off" }) do
     player({}, switches)
     player(names, switches)
 end
+player(names, NO_TEXTURES)
 player({}, "on", true)
 player(names, "on", true)
 for _, name in ipairs(names) do player({ name }, "on") end

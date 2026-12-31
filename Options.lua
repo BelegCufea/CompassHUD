@@ -36,6 +36,16 @@ function addAddonSpeech(key, name, desc, hidden)
 end
 
 -- The choices of "Long names", below and above the compass (longNames, Markers/Common.lua)
+-- 'disabled' for the color, thickness, ... of the border or background (LibSharedMedia) kept in
+-- Options[textureKey]: nothing is drawn with "None". orDisabled: what else disables it.
+local function noTexture(textureKey, orDisabled)
+    return function()
+        return Options[textureKey] == "None" or orDisabled ~= nil and orDisabled()
+    end
+end
+local function noPartyName() return not Options.GroupPartyNameShow end
+local function noRaidName() return not Options.GroupRaidNameShow end
+
 local LONG_NAMES = {
     ONE = "One line",
     LINES = "Separate lines",
@@ -361,6 +371,7 @@ Addon.Options = {
                         BorderColor = {
                             type = "color",
                             order = 40,
+                            disabled = noTexture("Border"),
                             name = "Border color",
                             hasAlpha = true,
                             get = function(info)
@@ -374,10 +385,11 @@ Addon.Options = {
                                 Addon:UpdateHUDSettings()
                             end,
                         },
-                        BorderThickness = {
+                        BorderThickness = { -- (stays with the border "None": it is part of compassSize)
                             type = "range",
                             order = 50,
                             name = "Border thickness",
+                            desc = "Set the thickness in pixels. It adds to the size of the compass, even without a border.",
                             min = 1,
                             max = 24,
                             step = 0.5,
@@ -392,6 +404,7 @@ Addon.Options = {
                         BackgroundColor = {
                             type = "color",
                             order = 70,
+                            disabled = noTexture("Background"),
                             name = "Background color",
                             hasAlpha = true,
                             get = function(info)
@@ -1174,6 +1187,7 @@ Addon.Options = {
                         },
                         HeadingBorderColor = {
                             type = "color",
+                            disabled = noTexture("HeadingBorder"),
                             order = 50,
                             name = "Border color",
                             hasAlpha = true,
@@ -1190,6 +1204,7 @@ Addon.Options = {
                         },
                         HeadingBorderThickness = {
                             type = "range",
+                            disabled = noTexture("HeadingBorder"),
                             order = 60,
                             name = "Border thickness",
                             min = 1,
@@ -1205,6 +1220,7 @@ Addon.Options = {
                         },
                         HeadingBackgroundColor = {
                             type = "color",
+                            disabled = noTexture("HeadingBackground"),
                             order = 80,
                             name = "Background color",
                             hasAlpha = true,
@@ -2444,7 +2460,7 @@ GroupOptions = {
                             min = 1,
                             max = 24,
                             step = 0.5,
-                            disabled = function() return not Addon.db.profile.GroupPartyNameShow end,
+                            disabled = noTexture("GroupPartyNameBorder", noPartyName),
                         },
                         BlankGroupPartyNameBorderColor = { type = "description", order = 49, fontSize = "small",name = "",width = "full", },
                         GroupPartyNameBorderClass = {
@@ -2452,7 +2468,7 @@ GroupOptions = {
                             order = 50,
                             name = "Border in class color",
                             width = 1,
-                            disabled = function() return not Addon.db.profile.GroupPartyNameShow end,
+                            disabled = noTexture("GroupPartyNameBorder", noPartyName),
                         },
                         GroupPartyNameBorderColor = {
                             type = "color",
@@ -2470,7 +2486,7 @@ GroupOptions = {
                                 Addon.db.profile[info[#info]].a = a
                                 Addon:UpdateHUDSettings()
                             end,
-                            disabled = function() return not Addon.db.profile.GroupPartyNameShow or Addon.db.profile.GroupPartyNameBorderClass end,
+                            disabled = noTexture("GroupPartyNameBorder", function() return noPartyName() or Options.GroupPartyNameBorderClass end),
                         },
                         BlankGroupPartyNameBackground = { type = "description", order = 69, fontSize = "small",name = "",width = "full", },
                         GroupPartyNameBackground = {
@@ -2488,7 +2504,7 @@ GroupOptions = {
                             order = 75,
                             name = "Background in class color",
                             width = 1,
-                            disabled = function() return not Addon.db.profile.GroupPartyNameShow end,
+                            disabled = noTexture("GroupPartyNameBackground", noPartyName),
                         },
                         GroupPartyNameBackgroundColor = {
                             type = "color",
@@ -2506,7 +2522,7 @@ GroupOptions = {
                                 Addon.db.profile[info[#info]].a = a
                                 Addon:UpdateHUDSettings()
                             end,
-                            disabled = function() return not Addon.db.profile.GroupPartyNameShow or Addon.db.profile.GroupPartyNameBackgroundClass end,
+                            disabled = noTexture("GroupPartyNameBackground", function() return noPartyName() or Options.GroupPartyNameBackgroundClass end),
                         },
                         BlankGroupPartyNameCornerRadius = { type = "description", order = 84, fontSize = "small",name = "",width = "full", },
                         GroupPartyNameCornerRadius = {
@@ -2624,7 +2640,7 @@ GroupOptions = {
                             min = 1,
                             max = 24,
                             step = 0.5,
-                            disabled = function() return not Addon.db.profile.GroupRaidNameShow end,
+                            disabled = noTexture("GroupRaidNameBorder", noRaidName),
                         },
                         BlankGroupRaidNameBorderColor = { type = "description", order = 249, fontSize = "small",name = "",width = "full", },
                         GroupRaidNameBorderClass = {
@@ -2632,7 +2648,7 @@ GroupOptions = {
                             order = 250,
                             name = "Border in class color",
                             width = 1,
-                            disabled = function() return not Addon.db.profile.GroupRaidNameShow end,
+                            disabled = noTexture("GroupRaidNameBorder", noRaidName),
                         },
                         GroupRaidNameBorderColor = {
                             type = "color",
@@ -2650,7 +2666,7 @@ GroupOptions = {
                                 Addon.db.profile[info[#info]].a = a
                                 Addon:UpdateHUDSettings()
                             end,
-                            disabled = function() return not Addon.db.profile.GroupRaidNameShow or Addon.db.profile.GroupRaidNameBorderClass end,
+                            disabled = noTexture("GroupRaidNameBorder", function() return noRaidName() or Options.GroupRaidNameBorderClass end),
                         },
                         BlankGroupRaidNameBackground = { type = "description", order = 269, fontSize = "small",name = "",width = "full", },
                         GroupRaidNameBackground = {
@@ -2668,7 +2684,7 @@ GroupOptions = {
                             order = 275,
                             name = "Background in class color",
                             width = 1,
-                            disabled = function() return not Addon.db.profile.GroupRaidNameShow end,
+                            disabled = noTexture("GroupRaidNameBackground", noRaidName),
                         },
                         GroupRaidNameBackgroundColor = {
                             type = "color",
@@ -2686,7 +2702,7 @@ GroupOptions = {
                                 Addon.db.profile[info[#info]].a = a
                                 Addon:UpdateHUDSettings()
                             end,
-                            disabled = function() return not Addon.db.profile.GroupRaidNameShow or Addon.db.profile.GroupRaidNameBackgroundClass end,
+                            disabled = noTexture("GroupRaidNameBackground", function() return noRaidName() or Options.GroupRaidNameBackgroundClass end),
                         },
                         BlankGroupRaidNameCornerRadius = { type = "description", order = 284, fontSize = "small",name = "",width = "full", },
                         GroupRaidNameCornerRadius = {

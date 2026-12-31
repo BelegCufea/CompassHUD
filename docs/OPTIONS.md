@@ -180,6 +180,8 @@ are hidden. For that to work:
   `arg = { store = "<table>", storeKey = <key> }`, as the minimap icon filters have.
 - A setting that should stay beside its switch instead of under it gets `arg = { flat = true }`, and
   `arg.section` to say what it belongs to.
+- What belongs to a border or background is hidden while that is "None": `disabled = noTexture("Border")`
+  (`Options.lua`). Border and background lists count as switches; fonts and other long lists don't.
 - A child can have children. Two levels are enough; with more, make a box or a tab.
 
 If the setting depends on something else than a switch near it, see [The search](#the-search).
