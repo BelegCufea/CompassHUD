@@ -1351,11 +1351,11 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
             PolestarHidePin = {
                 type = "toggle",
                 order = 25,
-                name = "Hide the map pin pointer of Polestar's pin |cnRED_FONT_COLOR:(experimental)|r",
-                desc = "When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. "
+                name = "Hide the map pin's pointer",
+                desc = WARNING_COLOR .. "Experimental.|r When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. "
                     .. (withWaypointUI and "The pin is also recognized by the Polestar mark WaypointUI keeps on it. Otherwise, after" or "After")
                     .. " a reload, the pin counts as Polestar's when it lies right at Polestar's destination or at the end of the leg under way."
-                    .. (withWaypointUI and "\n\n|cnRED_FONT_COLOR:Not together with WaypointUI's \"Track Polestar Waypoints\" (WaypointUI settings → Extensions → Polestar):|r WaypointUI then sets its own map pin at Polestar's target, which this option doesn't recognize as Polestar's, so you may see two pointers to the same place." or ""),
+                    .. (withWaypointUI and "\n\n" .. WARNING_COLOR .. "Not together with WaypointUI's \"Track Polestar Waypoints\" (WaypointUI settings → Extensions → Polestar):|r WaypointUI then sets its own map pin at Polestar's target, which this option doesn't recognize as Polestar's, so you may see two pointers to the same place." or ""),
                 width = "full",
                 get = function() return Options.PolestarHidePin end,
                 set = function(_, value)
@@ -1368,8 +1368,8 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
             steady = {
                 type = "toggle",
                 order = 26,
-                name = "Steadier direction |cnRED_FONT_COLOR:(experimental)|r",
-                desc = "Polestar's arrow aims at single points ahead on the path, and when that point jumps, the arrow sways, sometimes even on a straight road. With this on, the pointer points where the walking path leads over the next yards (see Look ahead). Where there is no path to follow, small wobbles of Polestar's direction are smoothed out instead. Polestar's own arrow is not changed.",
+                name = "Steadier direction",
+                desc = WARNING_COLOR .. "Experimental.|r Polestar's arrow aims at single points ahead on the path, and when that point jumps, the arrow sways, sometimes even on a straight road. With this on, the pointer points where the walking path leads over the next yards (see Look ahead). Where there is no path to follow, small wobbles of Polestar's direction are smoothed out instead. Polestar's own arrow is not changed.",
                 width = "full",
             },
             lookAhead = {

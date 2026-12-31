@@ -42,7 +42,8 @@ end
 
 ------------------------------------------------------------------------------------------------
 -- The page's list of items. Only data, no frames: what drawPage places from top to bottom.
---   { kind = "title", text, switch }  starts a card; switch = the on/off in its line (a setting item)
+--   { kind = "title", text, switch, wide }  starts a card; switch = the on/off in its line (a setting
+--                                     item), wide = never beside another card (a group's arg.wide)
 --   { kind = "subtitle", text, switch }  a heading inside a card
 --   { kind = "text", text }           an explanation
 --   { kind = "image", texture, coords, width, height }
@@ -156,6 +157,7 @@ local function addItems(items, group, path, boxes, inBox)
                         items[#items + 1] = {
                             kind = boxes > 0 and "subtitle" or "title", text = name,
                             switch = titleSwitch(option, option.args, optionPath, name),
+                            wide = type(option.arg) == "table" and option.arg.wide or nil,
                         }
                     end
                     addItems(items, option, optionPath, boxes + (titled and 1 or 0), true)
@@ -640,7 +642,7 @@ local function readBlocks(items)
         local kind = item.kind
         if kind == "title" then
             finish()
-            card = { title = item.text ~= "" and item.text or nil, switch = item.switch, size = item.size, items = {} }
+            card = { title = item.text ~= "" and item.text or nil, switch = item.switch, size = item.size, wide = item.wide, items = {} }
         elseif kind == "endCard" then
             finish()
         elseif kind == "tabs" then
@@ -708,7 +710,7 @@ end
 -- Makes a card's rows, and decides whether it can stand beside another one: it has a title, not too
 -- many settings (the hidden ones count, so a switch doesn't move the cards), and each fits.
 local function makeCard(card, halfWidth)
-    local fits = card.title ~= nil and (card.size or 0) <= HALF_CARD_SETTINGS
+    local fits = card.title ~= nil and not card.wide and (card.size or 0) <= HALF_CARD_SETTINGS
     for _, item in ipairs(card.items) do
         if item.kind == "setting" or item.kind == "link" then
             item.needed = makeRows(item)

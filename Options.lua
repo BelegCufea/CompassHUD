@@ -9,17 +9,15 @@ local string = string
 local Const = Addon.CONST
 local AceDBOptions      = LibStub("AceDBOptions-3.0")
 local AceConfig         = LibStub("AceConfig-3.0")
-local AceConfigDialog   = LibStub("AceConfigDialog-3.0")
 local AceConfigRegistry = LibStub("AceConfigRegistry-3.0")
 
--- Speech tab -> What to read out: only the compass's own things (the minimap icons add theirs in
--- registerMarkerSource, Markers/Common.lua). Those of other addons are on their addon's page.
+-- Speech page -> What to read out: the compass's own things (the minimap icons add theirs in
+-- registerMarkerSource, Markers/Common.lua) and those of the loaded addons (addAddonSpeech)
 speechSourceArgs = {
     SpeechSourcesDesc = {
         type = "description",
         order = 1,
-        name = "Of everything selected here, the one closest to the direction you are facing is read out. Icons are only read out while they are shown. The pages under Addons have their own \"Use text to speech\".",
-        hidden = function() return not anyAddonPage() end,
+        name = "Of everything selected here, the one closest to the direction you are facing is read out. Icons are only read out while they are shown.",
         width = "full",
     },
     SpeechSupertracked = {
@@ -30,6 +28,13 @@ speechSourceArgs = {
         width = 1,
     },
 }
+
+-- Something of another addon in that list (A to Z, below our own): the same setting as the "Use text to
+-- speech" on the addon's page
+--   hidden  function() -> whether the addon isn't loaded (optional)
+function addAddonSpeech(key, name, desc, hidden)
+    speechSourceArgs[key] = { type = "toggle", order = 100, name = name, desc = desc, hidden = hidden, width = 1 }
+end
 
 -- The choices of "Long names", below and above the compass (longNames, Markers/Common.lua)
 local LONG_NAMES = {
@@ -811,7 +816,7 @@ Addon.Options = {
                                 PointerLongNames = {
                                     type = "select",
                                     order = 60,
-                                    name = "Long names below the compass",
+                                    name = "Long names below",
                                     desc = "For pointers and markers whose texts are below the compass.\n\n" .. LONG_NAMES_DESC,
                                     width = 1.5,
                                     values = LONG_NAMES,
@@ -820,7 +825,7 @@ Addon.Options = {
                                 PointerLongNamesAbove = {
                                     type = "select",
                                     order = 65,
-                                    name = "Long names above the compass",
+                                    name = "Long names above",
                                     desc = "For pointers and markers whose texts are above the compass. One line fits best when the compass is at the top of the screen.\n\n" .. LONG_NAMES_DESC,
                                     width = 1.5,
                                     values = LONG_NAMES,
@@ -1000,7 +1005,7 @@ Addon.Options = {
                                         CompassCustomDegreesSpan = {
                                             type = "range",
                                             order = 18,
-                                            name = "Interval between degrees",
+                                            name = "Degrees interval",
                                             min = 5,
                                             max = 90,
                                             softMin = 5,
@@ -1271,7 +1276,7 @@ Addon.Options = {
                         HeadingFontPositionV = {
                             type = "range",
                             order = 130,
-                            name = "Vertical text adjustment",
+                            name = "Vertical adjustment",
                             width = 3/2,
                             min = -64,
                             max = 64,
@@ -1280,7 +1285,7 @@ Addon.Options = {
                         HeadingFontPositionH = {
                             type = "range",
                             order = 140,
-                            name = "Horizontal text adjustment",
+                            name = "Horizontal adjustment",
                             width = 3/2,
                             min = -64,
                             max = 64,
@@ -1305,7 +1310,7 @@ Addon.Options = {
                         SpeechUnavailable = {
                             type = "description",
                             order = 9,
-                            name = "|cnPURE_RED_COLOR:Text to speech isn't available in this game version.|r",
+                            name = WARNING_COLOR .. "Text to speech isn't available in this game version.|r",
                             fontSize = "medium",
                             width = "full",
                             hidden = function() return speechAvailable() end,
@@ -1420,7 +1425,7 @@ Addon.Options = {
                         GlowUnavailable = {
                             type = "description",
                             order = 9,
-                            name = "|cnPURE_RED_COLOR:The glow isn't available in this game version: it can't tell when you are inside a quest's area.|r",
+                            name = WARNING_COLOR .. "The glow isn't available in this game version: it can't tell when you are inside a quest's area.|r",
                             fontSize = "medium",
                             width = "full",
                             hidden = function() return glowAvailable() end,
@@ -1461,7 +1466,8 @@ Addon.Options = {
                             order = 30,
                             name = "Tracked quest",
                             inline = true,
-                            hidden = function() return not Options.GlowEnabled end,
+                            arg = { needs = { "QuestAreas", "GlowBox", "GlowEnabled" } }, -- (for the search)
+                            hidden = function() return not Options.GlowEnabled or not glowAvailable() end,
                             args = {
                                 GlowSuperColor = {
                                     type = "color",
@@ -1516,8 +1522,8 @@ Addon.Options = {
                             order = 40,
                             name = "Other watched quests",
                             inline = true,
-                            arg = { switch = "GlowWatched" },
-                            hidden = function() return not Options.GlowEnabled end,
+                            arg = { switch = "GlowWatched", needs = { "QuestAreas", "GlowBox", "GlowEnabled" } },
+                            hidden = function() return not Options.GlowEnabled or not glowAvailable() end,
                             args = {
                                 GlowWatched = {
                                     type = "toggle",
@@ -1754,7 +1760,7 @@ SupertrackerOptions = {
                 },
                 AreaDistanceGlyph = {
                     type = "select",
-                    name = "Sign before the distance inside a quest area",
+                    name = "Sign before the distance",
                     desc = "Outside a quest's area the distance is to the edge of the area (like the game's own arrow). Inside it is to the quest's place in the middle of the area, and this sign stands before it, so the jump at the edge is not taken for a mistake.",
                     values = function()
                         local values = {}
@@ -2086,7 +2092,7 @@ GroupOptions = {
                 },
                 GroupAlert = {
                     type = "description",
-                    name = "|cnPURE_RED_COLOR:Not in instances (dungeons, raids, delves): the compass is hidden there.|r",
+                    name = WARNING_COLOR .. "Not in instances (dungeons, raids, delves): the compass is hidden there.|r",
                     fontSize = "medium",
                     image = "Interface/EncounterJournal/UI-EJ-WarningTextIcon",
                     order = 1,
@@ -2879,8 +2885,8 @@ local function sharedSettingsSummary()
     return table.concat(lines, "\n")
 end
 
-local function editSharedSettings(info)
-    openOptionsPage(info, { "Markers", "Shared" }) -- (OptionsLayout.lua)
+local function editSharedSettings()
+    FlatUI.openPath({ "Markers", "Shared" }) -- (OptionsLayout.lua)
 end
 
 -- Copies the shared settings to a source's own ones: every setting on its two tabs
@@ -3086,7 +3092,7 @@ local function minimapIconsOptionsPage()
         },
         POITrackAlert = {
             type = "description",
-            name = "|cnPURE_RED_COLOR:Be aware that this option will eat your FPS!|r",
+            name = WARNING_COLOR .. "Be aware that this option will eat your FPS!|r",
             fontSize = "medium",
             image = "Interface/EncounterJournal/UI-EJ-WarningTextIcon",
             order = 1,
@@ -3386,54 +3392,77 @@ function Addon:ConstructDefaultsAndOptions()
         if (a >= 0) ~= (b >= 0) then return a >= 0 end -- the quest types first
         return math.abs(a) < math.abs(b)
     end)
-    local function presetPreview()
-        local inProgress, turnIn = {}, {}
-        for i, k in ipairs(presetTypes) do
-            local atlasID, atlasAltID = presetTextures(texturePreset, k)
-            inProgress[i], turnIn[i] = ("|A:%s:24:24|a"):format(atlasID), ("|A:%s:24:24|a"):format(atlasAltID)
+    -- a preset's icons, each one once (many kinds have the same)
+    local function presetIcons(presetName, turnIn)
+        local icons, seen = {}, {}
+        for _, k in ipairs(presetTypes) do
+            local atlasID, atlasAltID = presetTextures(presetName, k)
+            if turnIn then atlasID = atlasAltID end
+            if not seen[atlasID] then
+                seen[atlasID] = true
+                icons[#icons + 1] = ("|A:%s:24:24|a"):format(atlasID)
+            end
         end
-        return table.concat(inProgress, " ") .. "  in progress\n" .. table.concat(turnIn, " ") .. "  ready to turn in"
+        return table.concat(icons, " ")
+    end
+    local function presetInUse(presetName)
+        for _, k in ipairs(presetTypes) do
+            local pointer = Options.Pointers[questPointerIdent .. k]
+            local atlasID, atlasAltID = presetTextures(presetName, k)
+            if pointer.atlasID ~= atlasID or pointer.atlasAltID ~= atlasAltID then return false end
+        end
+        return true
     end
 
-    -- presets
-    pointersOptionsArgs["Presets"] = {
-        type = "group",
-        order = 0,
-        name = "Icon presets",
-        inline = true,
-        args = {
-            PointersPreset = {
-                type = "select",
-                order = 10,
-                name = "Icons for all kinds of targets",
-                desc = "A set of icons for all of them at once. \"Use these icons\" replaces the icons you chose for single kinds below.",
-                values = function()
-                    local val = {}
-                    for k, _ in pairs(texturePresets) do
-                        val[k] = k
-                    end
-                    return val
-                end,
-                get = function()
-                    return texturePreset
-                end,
-                set = function(_, value)
-                    texturePreset = value
-                    AceConfigRegistry:NotifyChange(Const.METADATA.NAME)
-                end,
-            },
-            Set = {
-                type = "execute",
-                order = 20,
-                name = "Use these icons",
-                func = function()
-                    applyTexturePreset(texturePreset)
-                    Addon:UpdateHUDSettings()
-                end
-            },
-            Preview = { type = "description", order = 30, name = presetPreview, width = "full" },
+    -- presets: a box for each on a tab of their own
+    local presetArgs = {
+        PresetsDesc = {
+            type = "description",
+            order = 1,
+            name = "A set of icons for all kinds of targets at once. It replaces the icons you chose for single kinds.",
+            fontSize = "medium",
         },
     }
+    SupertrackerOptions.args.Presets = { type = "group", name = "Icon presets", args = presetArgs }
+    for presetName in pairs(texturePresets) do
+        local inProgress, turnIn = presetIcons(presetName), presetIcons(presetName, true)
+        presetArgs[presetName] = {
+            type = "group",
+            inline = true,
+            order = presetName == defaultTexturePreset and 10 or 20, -- (then A to Z)
+            name = presetName,
+            args = {
+                InProgress = {
+                    type = "description",
+                    order = 10,
+                    name = (inProgress == turnIn and "In progress and ready to turn in" or "In progress") .. "\n" .. inProgress,
+                },
+                TurnIn = {
+                    type = "description",
+                    order = 20,
+                    name = "Ready to turn in\n" .. turnIn,
+                    hidden = inProgress == turnIn,
+                },
+                InUse = {
+                    type = "description",
+                    order = 25,
+                    name = "|cffd9b45bIn use|r", -- (the window's gold)
+                    hidden = function() return not presetInUse(presetName) end,
+                },
+                Use = {
+                    type = "execute",
+                    order = 30,
+                    name = "Use these icons",
+                    hidden = function() return presetInUse(presetName) end,
+                    desc = "Gives all kinds of targets these icons. It replaces the icons you chose for single kinds.",
+                    func = function()
+                        applyTexturePreset(presetName)
+                        Addon:UpdateHUDSettings()
+                    end,
+                },
+            },
+        }
+    end
     for k, v in pairs(questPointers) do
         -- the options below read and write this pointer type's settings directly, not by their place
         -- in the tree, so they can be shown elsewhere too (the Shortest Path and Polestar pages)
@@ -4092,6 +4121,8 @@ function Addon:ConstructDefaultsAndOptions()
         hidden = tomTomPage.hidden,
         args = { Waypoints = tomTomPage, Pointers = arrowOptions },
     }
+    speechSourceArgs.SpeechTomTom.name = "TomTom waypoints"
+    addAddonSpeech("SpeechTomTomArrow", "TomTom crazy arrow", "The crazy arrow's waypoint.", tomTomPage.hidden)
     tomTomPage.name, tomTomPage.order = "Waypoints", 10
     -- the Shortest Path pointer's settings: on its own page under Tracking, like TomTom's
     local spfKey = questPointerIdent .. shortestPath
@@ -4110,6 +4141,7 @@ function Addon:ConstructDefaultsAndOptions()
     end
     TrackingOption.args.Polestar = polestarOptionsPage(polestarKey, polestarOptions,
         polestarPages.PolestarLegEnd, polestarPages.PolestarDestination, polestarPages.PolestarIcons)
+    addAddonSpeech("SpeechPolestar", "Polestar arrow", "Where the Polestar pointer leads.", TrackingOption.args.Polestar.hidden)
     TrackingOption.args.WaypointUI = WaypointUIOptions -- (Markers/WaypointUI.lua)
     -- sources registered through the public interface (API.lua) bring their own page
     for _, source in ipairs(markerModules) do
@@ -4162,51 +4194,7 @@ function Addon:ConstructDefaultsAndOptions()
     hideUnusableOptions(self.Options)
     addProfilesPage(AceDBOptions:GetOptionsTable(self.db))
 
+    -- (registered for its change messages, NotifyChange; our own window draws them, OptionsWindow.lua)
     AceConfig:RegisterOptionsTable(Const.METADATA.NAME, self.Options)
-    -- the window the minimap button, the addon compartment and Edit Mode open (Ace3's default is
-    -- 700x500): roomier for the many options, still well inside a 1920x1080 screen at UI scale 1
-    -- (about 1365x768 UI units)
-    AceConfigDialog:SetDefaultSize(Const.METADATA.NAME, 1000, 680)
-    -- the game's settings: the first page is the addon's own entry there, the others are below it
-    local path = {}
-    for i, key in ipairs((sortedOptionKeys(self.Options.args, path))) do
-        local name = self.Options.args[key].name
-        if i == 1 then
-            local _, categoryID = AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, nil, nil, key)
-            Addon.categoryID = categoryID
-        else
-            AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, name, Const.METADATA.NAME, key)
-        end
-    end
-end
-
--- Opening the options: the only place that knows the window and the pages' places in it.
--- (methods of Addon: databroker.lua is outside the shared environment)
-
--- pages other files open: name = the group keys leading to it
-local optionsPages = {
-    position = { "Size" },
-}
-
--- Opens the movable options window, on a page of optionsPages if given
-function Addon:OpenOptions(page)
-    AceConfigDialog:Open(Const.METADATA.NAME)
-    local path = optionsPages[page]
-    if path then
-        AceConfigDialog:SelectGroup(Const.METADATA.NAME, unpack(path))
-    end
-end
-
--- The movable window: closes it when it is open
-function Addon:ToggleOptions()
-    if AceConfigDialog.OpenFrames[Const.METADATA.NAME] then
-        AceConfigDialog:Close(Const.METADATA.NAME)
-    else
-        self:OpenOptions()
-    end
-end
-
--- The options in the game's settings
-function Addon:OpenGameSettings()
-    Settings.OpenToCategory(self.categoryID)
+    self:AddToGameSettings()
 end

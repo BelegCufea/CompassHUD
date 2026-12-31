@@ -735,11 +735,107 @@ function controls.select(parent)
     return row
 end
 
+-- A box with a long text, to copy or to paste (one for all, over the window like the question box)
+--   spec  title, note   texts
+--         text          a text to copy: selected, and typing doesn't change it
+--         button, done  without 'text': the button's label and done(text) -> why it can't be used, or
+--                       nil when it was
+local textDialog
+function FlatUI.textDialog(spec)
+    if not textDialog then
+        textDialog = CreateFrame("Frame", nil, FlatUI.root)
+        textDialog:SetAllPoints()
+        textDialog:EnableMouse(true)
+        fill(textDialog, "BACKGROUND", { 0, 0, 0 }, 0.5):SetAllPoints()
+        local box = CreateFrame("Frame", nil, textDialog, "BackdropTemplate")
+        FlatUI.backdrop(box, COLORS.card, COLORS.gold)
+        box:SetPoint("CENTER")
+        box:SetSize(540, 320)
+        textDialog.title = newText(box, 14, COLORS.gold)
+        textDialog.title:SetPoint("TOPLEFT", 20, -16)
+        textDialog.note = newText(box, 12, COLORS.dim)
+        textDialog.note:SetWordWrap(true)
+        textDialog.note:SetPoint("TOPLEFT", 20, -40)
+        textDialog.note:SetWidth(500)
+
+        local field = CreateFrame("Frame", nil, box, "BackdropTemplate")
+        fieldBorder(field)
+        field:SetPoint("TOPLEFT", 20, -78)
+        field:SetPoint("BOTTOMRIGHT", -20, 54)
+        field:EnableMouse(true)
+        local scroll = FlatUI.scrollFrame(field, 40, 10)
+        scroll:SetPoint("TOPLEFT", 8, -8)
+        scroll:SetPoint("BOTTOMRIGHT", -18, 8)
+        scroll.content:SetWidth(474)
+        local edit = CreateFrame("EditBox", nil, scroll.content)
+        edit:SetPoint("TOPLEFT")
+        edit:SetWidth(474)
+        edit:SetMultiLine(true)
+        edit:SetAutoFocus(false)
+        edit:SetFont((GameFontHighlight:GetFont()), 12, "")
+        edit:SetTextColor(unpack(COLORS.text))
+        edit:SetScript("OnEscapePressed", function() textDialog:Hide() end)
+        edit:SetScript("OnEditFocusGained", function() useField(field, true) end)
+        edit:SetScript("OnEditFocusLost", function() useField(field, false) end)
+        edit:SetScript("OnTextChanged", function(_, byPlayer)
+            if byPlayer and textDialog.shownText then
+                edit:SetText(textDialog.shownText)
+                edit:HighlightText()
+            end
+        end)
+        edit:SetScript("OnSizeChanged", function(_, _, height)
+            scroll.content:SetHeight(math.max(1, height))
+            scroll:UpdateScrollChildRect()
+            scroll:ScrollTo(scroll:GetVerticalScroll())
+        end)
+        -- (y: the top of the cursor's line, below 0)
+        edit:SetScript("OnCursorChanged", function(_, _, y, _, height)
+            local top, view = scroll:GetVerticalScroll(), scroll:GetHeight()
+            if -y < top then
+                scroll:ScrollTo(-y)
+            elseif -y + height > top + view then
+                scroll:ScrollTo(-y + height - view)
+            end
+        end)
+        field:SetScript("OnMouseDown", function() edit:SetFocus() end)
+        textDialog.edit = edit
+
+        textDialog.close = FlatUI.button(box)
+        textDialog.close:SetPoint("BOTTOMRIGHT", -20, 14)
+        textDialog.close:SetScript("OnClick", function() textDialog:Hide() end)
+        textDialog.use = FlatUI.button(box)
+        textDialog.use:SetPoint("RIGHT", textDialog.close, "LEFT", -8, 0)
+        textDialog:SetScript("OnHide", function() textDialog:Hide() end)
+    end
+    textDialog:SetFrameLevel(FlatUI.root:GetFrameLevel() + 400)
+    textDialog.title:SetText(spec.title)
+    textDialog.note:SetText(spec.note)
+    textDialog.shownText = spec.text
+    textDialog.edit:SetText(spec.text or "")
+    textDialog.close:SetLabel(spec.text and "Close" or "Cancel")
+    textDialog.use:SetShown(spec.done ~= nil)
+    if spec.done then
+        textDialog.use:SetLabel(spec.button)
+        textDialog.use:SetScript("OnClick", function()
+            local problem = spec.done(textDialog.edit:GetText())
+            if problem then
+                textDialog.note:SetText(WARNING_COLOR .. problem .. "|r")
+            else
+                textDialog:Hide()
+            end
+        end)
+    end
+    textDialog:Show()
+    textDialog.edit:SetFocus()
+    if spec.text then textDialog.edit:HighlightText() end
+end
+
 -- Closes everything that would still change a setting later: when the profile changes (the answer
 -- would go into the new profile) and when the window closes
 function cancelOptionDialogs()
     FlatUI.closeColorPicker()
     if question then question:Hide() end
+    if textDialog then textDialog:Hide() end
     StaticPopup_Hide(copyPointersDialogName)
     closeList()
 end

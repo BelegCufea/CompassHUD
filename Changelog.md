@@ -6,19 +6,20 @@
 
 ## Changed
 
+- **A new options window**: with a search over all settings, a back button and a color picker of its own. A click on the minimap button, the AddOn compartment entry or the compass in Edit Mode opens it; the game's settings only have a button for it.
 - **The options are sorted into new pages**, by what you want to change: `Looks`, `Appearance`, `Size & visibility`, `Marker settings`, `Tracked target`, `Quest areas & glow`, `Minimap icons`, `Party & raid`, `Speech`, `Tracking key`, `Addons`, `General` and `Profiles`. What changes the most comes first on each page. Your settings stay as they were.
 - **Clearer names**: many options have a new name, e.g. `Track the marker you face` for the supertrack keybind.
 - **Tracking key** (`Tracking key`): the key that tracks the marker you are facing has a page of its own. It only tracks what is in front of you now, not something beside or behind you; `Facing angle` sets how far to the side still counts.
-- **Everything about another addon is on its own page** (`Addons`), and nothing mentions an addon you don't have loaded. Text to speech and the tracking key for an addon's icons are turned on there.
+- **Everything about another addon is on its own page** (`Addons`), and nothing mentions an addon you don't have loaded. The tracking key and text to speech for an addon's icons are turned on there; text to speech also on the `Speech` page.
 - **Questie** (`Addons → Questie`): two tabs, `Minimap icons` and `Quest areas`. `Keep the game's quest areas on for the glow` is on the second one, works without the icons, and is only in effect while the glow is on.
 - **Look and texts** (`Minimap icons` and the icons under `Addons`): a tab of its own for `Use shared marker settings`. While it is on, you see what the shared settings are, with a button to edit them. Turn it off, and the page's own settings show up right below; `Copy the shared settings` starts them from the shared ones.
 - **What is off shows no settings**: a page or tab with its own on/off (each pointer, `Heading`, `Minimap icons`, `Party`, `Speech`, ...) has it at the top, and nothing else shows while it is off. The same goes for groups like `Distance` and `Shadow`.
 - **TomTom** (`Addons → TomTom`): `Waypoints` and `Crazy arrow` are two tabs, each with its own on/off.
 - **Polestar's pages** (`Addons → Polestar`): the settings are sorted into groups.
-- **Icon presets** (`Tracked target → Pointers`): `Use these icons` (was `Set`) no longer changes the TomTom, Polestar and Shortest Path pointers.
+- **Icon presets** (`Tracked target → Icon presets`): on a tab of their own, each with its icons and `Use these icons` (was `Set`), which no longer changes the TomTom, Polestar and Shortest Path pointers.
 - **Shortest Path's pin and Polestar's arrow as textures**: offered only for their own pointers. Where you chose one before, it stays.
 - **Copy settings from** (`Tracked target → Pointers`, each kind): now at the top of the page, one for everything. It asks whether to copy the textures, the texts or both.
-- *For addon authors*: a marker source's text to speech switch is only on its own page, where `speech.name` and `speech.desc` are its label and description; an option can start a group with `section` ([docs/API.md](docs/API.md)).
+- *For addon authors*: a marker source's text to speech switch is on its own page and on the `Speech` page under the source's name, with `speech.name` added in brackets; an option can start a group with `section` ([docs/API.md](docs/API.md)).
 
 ## Removed
 

@@ -984,8 +984,8 @@ end
 --   defaults     the source's setting defaults that differ from markerSourceDefaults, or that only
 --                it has, by name without the prefix (e.g. { Radius = 150, Supertrack = false })
 --   speech       { default, name, desc, order }: whether it can be read out, setting Speech<prefix>
---                or speechOption (optional). With a name its toggle is on the Speech tab (What to
---                read out); those of other addons have it only on their own page.
+--                or speechOption (optional). With a name its toggle is on the Speech page (What to
+--                read out); those of other addons get it from API.lua, there and on their own page.
 --   supertrack   function(node) -> true when it tracked the node its own way (optional; else the
 --                supertrack keybinding uses the game's tracking, see supertrackPOITrack)
 --   title, bypassesRadius, staysOnHUD  optional, see markerTitle and drawMarkerNodes

@@ -132,7 +132,8 @@ mapPin = -100
 selectedPin = -110
 
 defaultTexturePreset = "Classic"
-texturePreset = defaultTexturePreset
+-- warnings in the options, up to |r: the game's reds are hard to read on the window's navy
+WARNING_COLOR = "|cffffa07a"
 questPointerIdent = "pointer_"
 
 -- some predefined textures fo poiners (not used in texturePresets)

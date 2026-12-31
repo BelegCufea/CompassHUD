@@ -1035,67 +1035,28 @@ end
 
 local importedLook -- the look imported last ("Your own look" shows Keep/Revert while it is tried)
 
--- The export and import windows: a movable window with a large text box (AceGUI).
-local AceGUI = LibStub("AceGUI-3.0")
-local shareWindow
-
-local function closeShareWindow()
-    if shareWindow then
-        -- (OnClose releases it)
-        shareWindow:Hide()
-    end
-end
-
-local function openShareWindow(title, status)
-    closeShareWindow()
-    local window = AceGUI:Create("Frame")
-    window:SetTitle(title)
-    window:SetStatusText(status)
-    window:SetLayout("Fill")
-    window:SetWidth(520)
-    window:SetHeight(300)
-    window:EnableResize(false)
-    local box = AceGUI:Create("MultiLineEditBox")
-    box:SetLabel("")
-    window:AddChild(box)
-    window:SetCallback("OnClose", function(widget)
-        if shareWindow == widget then shareWindow = nil end
-        -- AceGUI reuses its widgets (also for other addons): give the button its own label back
-        box.button:SetText(ACCEPT)
-        AceGUI:Release(widget)
-    end)
-    shareWindow = window
-    return window, box
-end
-
--- Your current look as text, selected for copying.
+-- Your current look as text, selected for copying (FlatUI.textDialog, OptionsControls.lua).
 local function showExportWindow()
-    local text = exportLook()
-    local _, box = openShareWindow("CompassHUD: your look", "Ctrl+C to copy, then share or keep it. Only the look, never size, position or what the compass shows.")
-    box:DisableButton(true)
-    box:SetText(text)
-    -- whatever is typed into it, the box keeps showing the look
-    box:SetCallback("OnTextChanged", function(widget) widget:SetText(text); widget:HighlightText() end)
-    box:SetFocus()
-    box:HighlightText()
+    FlatUI.textDialog({
+        title = "Your look",
+        note = "Ctrl+C to copy, then share or keep it. Only the look, never size, position or what the compass shows.",
+        text = exportLook(),
+    })
 end
 
 -- A box to paste a shared look into; Try tries it like the other looks.
 local function showImportWindow()
-    local window, box = openShareWindow("CompassHUD: use a shared look", "Paste a look (Ctrl+V), then Try.")
-    box.button:SetText("Try")
-    box:DisableButton(false)
-    box:SetCallback("OnEnterPressed", function(_, _, text)
-        local look, result = importLook(text)
-        if not look then
-            window:SetStatusText("|cnRED_FONT_COLOR:" .. result .. "|r")
-            return
-        end
-        importedLook = look
-        closeShareWindow()
-        tryLook(look)
-    end)
-    box:SetFocus()
+    FlatUI.textDialog({
+        title = "Use a shared look",
+        note = "Paste a look (Ctrl+V), then Try.",
+        button = "Try",
+        done = function(text)
+            local look, result = importLook(text)
+            if not look then return result end
+            importedLook = look
+            tryLook(look)
+        end,
+    })
 end
 
 ------------------------------------------------------------------------------------------------

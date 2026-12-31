@@ -55,7 +55,7 @@ While influenced by their ideas, I wrote my own code from scratch—avoiding too
 
 ## Configuration
 
-Find the `CompassHUD` addon in the `Options` -> `AddOns` section of the game menu. It has the main page and the `Supertracker`, `Tracking` and `Profiles` subpages. The AddOns compartment entry (and the optional minimap button) opens the settings too: left-click in a window you can drag away from the compass, right-click in the game's settings.
+Click the AddOns compartment entry or the optional minimap button to open the options window, and click again to close it. The game menu has a button for it too, under `Options` -> `AddOns` -> `CompassHUD`.
 
 Most settings have a tooltip with more details when you hover over them.
 

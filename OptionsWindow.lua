@@ -1,6 +1,6 @@
--- The options in a window of our own (prototype, Shift-click on the minimap button): pages on the
--- left, a search over all settings above them. The page itself is drawn by OptionsPage.lua, from the
--- same options table as the other two places (the movable Ace3 window and the game's settings).
+-- The options window (minimap button, addon compartment, Edit Mode, the button in the game's settings):
+-- pages on the left, a search over all settings above them. The page itself is drawn by
+-- OptionsPage.lua from the options table (Addon.Options).
 local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
@@ -700,14 +700,21 @@ function isOptionsWindowShown()
     return window ~= nil and window:IsShown()
 end
 
--- (a method of Addon: databroker.lua is outside the shared environment)
-function Addon:ToggleOptionsWindow()
-    if window and window:IsShown() then
-        window:Hide()
-        return
-    end
+-- Opening the options (methods of Addon: databroker.lua is outside the shared environment)
+
+-- pages other files open: name = the group keys leading to it
+local optionsPages = {
+    position = { "Size" },
+}
+
+-- Opens the window, on a page of optionsPages if given, else on the one shown last
+function Addon:OpenOptions(page)
     if not window then createWindow() end
     window:Show()
+    if optionsPages[page] then
+        openPath(optionsPages[page])
+        return
+    end
     if currentPath then
         openPath(currentPath)
         return
@@ -720,4 +727,38 @@ function Addon:ToggleOptionsWindow()
             return
         end
     end
+end
+
+-- Opens the window, or closes it when it is open
+function Addon:ToggleOptions()
+    if isOptionsWindowShown() then
+        window:Hide()
+    else
+        self:OpenOptions()
+    end
+end
+
+-- The addon's entry in the game's settings: only a button that opens the window
+function Addon:AddToGameSettings()
+    local frame = CreateFrame("Frame")
+    frame:Hide()
+    -- (the game's settings call these on every page)
+    local function nothing() end
+    frame.OnCommit, frame.OnDefault, frame.OnRefresh = nothing, nothing, nothing
+    local title = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
+    title:SetPoint("TOPLEFT", 16, -16)
+    title:SetText(APP_NAME)
+    local text = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12)
+    text:SetText("The options are in a window of their own.")
+    local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    button:SetSize(180, 26)
+    button:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -14)
+    button:SetText("Open the options")
+    button:SetScript("OnClick", function()
+        -- (in combat an addon can't close the game's settings: the window opens in front of them)
+        if not InCombatLockdown() then HideUIPanel(SettingsPanel) end
+        self:OpenOptions()
+    end)
+    Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(frame, APP_NAME))
 end

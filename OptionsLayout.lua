@@ -12,22 +12,6 @@ setfenv(1, Addon.env)
 local pairs, ipairs, type, unpack, error = pairs, ipairs, type, unpack, error
 local table = table
 
-local AceConfigDialog = LibStub("AceConfigDialog-3.0")
-local APP_NAME = Addon.CONST.METADATA.NAME
-
-------------------------------------------------------------------------------------------------
--- Going to another page
-------------------------------------------------------------------------------------------------
-
--- Opens a page in the window the button was clicked in
-function openOptionsPage(info, path)
-    if info.uiName == "CompassHUD" then -- our own window (readOption)
-        FlatUI.openPath(path)
-    else
-        AceConfigDialog:SelectGroup(APP_NAME, unpack(path))
-    end
-end
-
 -- A button that opens another page
 local function linkTo(name, desc, ...)
     local path = { ... }
@@ -36,7 +20,7 @@ local function linkTo(name, desc, ...)
         name = name,
         desc = desc,
         arg = { noSearch = true },
-        func = function(info) openOptionsPage(info, path) end,
+        func = function() FlatUI.openPath(path) end,
     }
 end
 
@@ -62,12 +46,11 @@ local function trackedPointerType()
     return key and Addon:GetPointerTypes()[key] and key or nil
 end
 
--- Which of the pointer types is shown below (only in our own window: Ace3's has a list of its own)
+-- Which of the pointer types is shown below
 local pointerChooser = {
     type = "group",
     inline = true,
-    name = "One kind of target",
-    hidden = function(info) return info.uiName ~= "CompassHUD" end,
+    name = "", -- (its one setting says it)
     args = {
         Kind = {
             type = "select",
@@ -107,6 +90,7 @@ local pointerChooser = {
             end,
             func = function() choosePointerType(trackedPointerType()) end,
         },
+        ToPresets = linkTo("Icon presets for all kinds", "Ready-made sets of icons for all kinds of targets at once.", "TrackedTarget", "Presets"),
     },
 }
 
@@ -132,10 +116,12 @@ end
 --   "Name"                     the setting (or group) of that name in the group 'from'
 --   "Group/Name"               one in another group (see 'groups' below)
 --   { header, switch }         starts a box; switch = the on/off of it in its title line
---   { box, switch, hidden, <contents> }   a box that can hold headers of its own
+--   { box, switch, hidden, wide, <contents> }   a box that can hold headers of its own; wide = always
+--                              the page's whole width
 --   { key = , option = }       one that is defined here
 --   { feature = name, detail, path, switch, caption }   a line that opens another page, with that page's
 --                              on/off ('switch', anywhere on the page; 'caption' = a word before it)
+-- firstTab = the tab a page opens on, when that isn't its first one.
 -- A page or tab with an on/off of its own: switch = its name. One that is taken as it is: whole = the
 -- group, with 'first' and 'last' = contents added before and after it.
 ------------------------------------------------------------------------------------------------
@@ -242,7 +228,9 @@ local layout = {
         },
         { key = "Shared", name = "Shared icons", whole = "Shared" },
     } },
-    { key = "TrackedTarget", name = "Tracked target", tabs = {
+    -- (the presets come first as they change all kinds, but the page opens on the single ones)
+    { key = "TrackedTarget", name = "Tracked target", firstTab = "Pointers", tabs = {
+        { key = "Presets", name = "Icon presets", whole = "Presets" },
         { key = "Pointers", name = "Pointers", whole = "Pointers" },
         { key = "Route", name = "Route & arrival", from = "Target",
             { header = "Navigation" },
@@ -255,11 +243,10 @@ local layout = {
     } },
     { key = "QuestAreas", name = "Quest areas & glow", from = "Glow",
         "GlowUnavailable",
-        { box = "Glow inside quest areas", key = "GlowBox", switch = "GlowEnabled", hidden = function() return not glowAvailable() end,
-            "GlowDesc", "GlowSuper", "GlowOther",
-            { header = "Easing off" },
-            "GlowEaseAfter", "GlowEaseTo",
+        { box = "Glow inside quest areas", key = "GlowBox", switch = "GlowEnabled", wide = true, hidden = function() return not glowAvailable() end,
+            "GlowDesc", "GlowEaseAfter", "GlowEaseTo",
         },
+        "GlowSuper", "GlowOther", -- (side by side)
         { header = "Texts inside a quest area" },
         "Target/HereAreaText", "Target/AreaDistanceGlyph", "Target/AreaDistanceGlyphCustom",
         { header = "Related" },
@@ -354,14 +341,13 @@ local function place(args, contents, from, order)
         elseif item.box then
             local box = {
                 type = "group", inline = true, name = item.box, hidden = item.hidden,
-                arg = item.switch and { switch = item.switch:match("([^/]+)$") } or nil,
+                arg = { switch = item.switch and item.switch:match("([^/]+)$"), wide = item.wide },
                 args = {},
             }
             place(box.args, item, item.from or from, 0)
             add(item.key, box)
         elseif item.feature then
-            -- (the key is the switch's: its get and set read it from there. In Ace3's window it is a
-            -- plain on/off or button.)
+            -- (the key is the switch's: its get and set read it from there)
             local option = linkTo(item.feature, type(item.detail) == "string" and item.detail or nil, unpack(item.path))
             option.arg.opens, option.arg.detail, option.arg.caption = item.path, item.detail, item.caption
             option.width = "full"
@@ -405,6 +391,7 @@ local function makeGroup(spec, order)
         if spec.switch then group.arg = { switch = spec.switch:match("([^/]+)$") } end
         if spec.tabs then
             group.childGroups = "tab"
+            if spec.firstTab then group.arg = { firstTab = spec.firstTab } end
             for i, tab in ipairs(spec.tabs) do group.args[tab.key] = makeGroup(tab, i * ORDER_STEP) end
         else
             place(group.args, spec, spec.from, 0)
@@ -461,6 +448,7 @@ function buildOptionsLayout(addons)
         Settings = tabs.Settings, Looks = tabs.Looks, Display = tabs.Display, CompassHUD = tabs.CompassHUD,
         Heading = tabs.Heading, Speech = tabs.Speech, Glow = tabs.Glow, Font = tabs.Display.args.PointerFontGroup,
         Target = SupertrackerOptions.args.General, Pointers = SupertrackerOptions.args.Pointers,
+        Presets = SupertrackerOptions.args.Presets,
         GroupSettings = GroupOptions.args.Settings, GroupIcons = GroupOptions.args.GroupMarkers,
         Party = GroupOptions.args.GroupTexts.args.Party, Raid = GroupOptions.args.GroupTexts.args.Raid,
         Shared = SharedMarkerOptions, Key = SupertrackKeybindOptions, MinimapIcons = POITrackOptions,

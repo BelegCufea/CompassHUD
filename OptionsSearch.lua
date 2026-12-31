@@ -202,9 +202,11 @@ end
 --   outer  for a box: the last on/off before the page's or tab's first header (it may hide the box)
 --   gates  the known switches in the way, from the outside in: a page's, tab's, box's or header's on/off
 --          (arg.switch), "Use shared marker settings" (arg.shared), and what an option names in
---          arg.needs: a setting next to it, or the path of one elsewhere
+--          arg.needs: a setting next to it, or the path of one elsewhere (a box: always a path)
 local function indexGroup(group, path, where, section, outer, gates)
     local groupPath = { unpack(path) }
+    -- (a box may name a switch elsewhere, by its path: both quest glows do)
+    if argOf(group, "needs") then gates = addGate(gates, {}, table.concat(group.arg.needs, PATH_KEY)) end
     if argOf(group, "switch") then gates = addGate(gates, groupPath, group.arg.switch) end
     local boxGates = gates
     local keys, names = sortedOptionKeys(group.args, path)

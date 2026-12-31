@@ -365,29 +365,33 @@ function API.RegisterMarkerSource(def)
     end
     source.defaults = defaults
     local speech = type(def.speech) == "table" and def.speech or {}
-    -- (no name here: its toggle is only on its own page, below, not on the Speech tab)
+    -- (no name here: its toggles are made below)
     source.speech = { default = speech.default and true or false }
 
     registerMarkerSource(source)
     source.throttle = math.huge -- scan on the first update
 
+    -- (not hidden when the source failed: its page may hold more, e.g. TomTom's crazy arrow tab)
+    local function unavailable()
+        if not def.isAvailable then return false end
+        local ok, available = pcall(def.isAvailable)
+        return ok and not available
+    end
+    local speechName = type(speech.name) == "string" and speech.name or nil
+    local speechDesc = type(speech.desc) == "string" and speech.desc or nil
     source.optionsPage = markerModuleOptions(id, {
         name = name,
         order = 1100,
         description = type(def.description) == "string" and def.description or "",
-        -- (not hidden when the source failed: its page may hold more, e.g. TomTom's crazy arrow tab)
-        hidden = function()
-            if not def.isAvailable then return false end
-            local ok, available = pcall(def.isAvailable)
-            return ok and not available
-        end,
+        hidden = unavailable,
         enabledDesc = def.enabledDesc,
         what = type(def.what) == "string" and def.what or "marker",
         titleHeader = type(def.titleHeader) == "string" and def.titleHeader or "Name",
         extraArgs = extraArgs,
-        speechName = type(speech.name) == "string" and speech.name or nil,
-        speechDesc = type(speech.desc) == "string" and speech.desc or nil,
+        speechName = speechName,
+        speechDesc = speechDesc,
     })
+    addAddonSpeech(markerSpeechOption(source), name .. (speechName and " (" .. speechName .. ")" or ""), speechDesc or "Its icons on the compass.", unavailable)
 
     -- registered after CompassHUD set up its settings (another addon): add them now
     if Addon.db then
