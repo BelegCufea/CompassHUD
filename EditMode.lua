@@ -5,7 +5,6 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local AceConfigDialog = LibStub("AceConfigDialog-3.0")
 local EventRegistry = EventRegistry
 
 local overlay
@@ -15,12 +14,6 @@ local COLOR_HOVER = { r = 0.45, g = 0.75, b = 1, fill = 0.45 }
 local function setOverlayColor(color)
     overlay:SetBackdropColor(color.r, color.g, color.b, color.fill)
     overlay:SetBackdropBorderColor(color.r, color.g, color.b, 1)
-end
-
-local function openOptions()
-    local name = Addon.CONST.METADATA.NAME
-    AceConfigDialog:Open(name)
-    AceConfigDialog:SelectGroup(name, "Tabs", "Settings")
 end
 
 local function createOverlay()
@@ -64,7 +57,7 @@ local function createOverlay()
         if self.dragged then
             self.dragged = false
         elseif button == "LeftButton" then
-            openOptions()
+            Addon:OpenOptions("position")
         end
     end)
     overlay:Hide()

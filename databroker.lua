@@ -2,20 +2,9 @@ local Addon = select(2, ...)
 local ADDON_NAME = ...
 
 local LibDataBroker = LibStub("LibDataBroker-1.1")
-local AceConfigDialog = LibStub("AceConfigDialog-3.0")
 
 local ldbLabelText = "A compass tape for your UI"
 
--- The options in AceConfig's own window, which can be dragged away from the compass; closes it
--- when it is open.
-local function toggleOptionsWindow()
-    local name = Addon.CONST.METADATA.NAME
-    if AceConfigDialog.OpenFrames[name] then
-        AceConfigDialog:Close(name)
-    else
-        AceConfigDialog:Open(name)
-    end
-end
 local settings = {
     type = "data source",
     label = ADDON_NAME,
@@ -35,9 +24,9 @@ local settings = {
     end,
     OnClick = function(self, button)
         if button == "RightButton" then
-            Settings.OpenToCategory(Addon.categoryID)
+            Addon:OpenGameSettings()
         else
-            toggleOptionsWindow()
+            Addon:ToggleOptions()
         end
     end,
 }

@@ -1796,15 +1796,7 @@ SupertrackerOptions = {
             type = "group",
             order = 100,
             name = "Pointers",
-            -- (Pointers > pointer type > Textures/Texts > setting)
-            get = function(info)
-                return Addon.db.profile.Pointers[info[#info-2]][info[#info]]
-            end,
-            set = function(info, value)
-                Addon.db.profile.Pointers[info[#info-2]][info[#info]] = value
-                Addon:UpdateHUDSettings()
-            end,
-            args = {},
+            args = {}, -- a group per pointer type, with its own get and set (ConstructDefaultsAndOptions)
         },
     },
 }
@@ -3034,22 +3026,32 @@ function Addon:GetPointerTypes()
     return pointerTypes
 end
 
-function Addon:CopyPointerSettings(from, to, what)
-    local optionNames = {}
-    for _, pointer in pairs(Addon.Options.args.Supertracker.args.Pointers.args) do
-        if pointer.args.Textures then
-            for option, _ in pairs(pointer.args[what].args) do
-                optionNames[option] = true
-            end
-            break
-        end
+-- What "Copy ... setting from" copies from another pointer type: the settings every type has, not
+-- whether it is on, nor its map/reward texture, nor the ones only Shortest Path or Polestar has.
+local COPIED_POINTER_FIELDS = {
+    Textures = {
+        "stRetexture", "pointerOffset",
+        "atlasID", "textureScale", "textureRotate",
+        "atlasAltID", "textureAltScale", "textureAltRotate",
+    },
+    Texts = { "showDistance", "showTTA", "showQuest" },
+}
+for _, text in ipairs({ "distance", "tta", "quest" }) do
+    for _, suffix in ipairs({ "Offset", "CustomFont", "Font", "FontSize", "FontFlags", "FontColor" }) do
+        table.insert(COPIED_POINTER_FIELDS.Texts, text .. suffix)
     end
+end
+
+--   what  "Textures" or "Texts"
+function Addon:CopyPointerSettings(from, to, what)
     local dialog = StaticPopupDialogs[copyPointersDialogName]
     dialog.OnAccept =  function ()
-        for k, v in pairs(Addon.db.profile.Pointers[from]) do
-            if k ~= "name" and k ~= "value" and k ~= "enabled" and k ~= "worldmapTexture" and optionNames[k] then
+        local source, target = Addon.db.profile.Pointers[from], Addon.db.profile.Pointers[to]
+        for _, field in ipairs(COPIED_POINTER_FIELDS[what]) do
+            local value = source[field]
+            if value ~= nil then
                 -- copy tables (colors), so the two pointer types can be edited independently afterwards
-                Addon.db.profile.Pointers[to][k] = type(v) == "table" and CopyTable(v) or v
+                target[field] = type(value) == "table" and CopyTable(value) or value
             end
         end
         AceConfigRegistry:NotifyChange(Const.METADATA.NAME)
@@ -3193,11 +3195,11 @@ function Addon:ConstructDefaultsAndOptions()
     local pointersDefaults = {}
     local pointersOptionsArgs = {}
 
+    local previews = {} -- the args of the Presets page's Preview box
     -- Fills the preview rows of the Presets page for the selected texture preset.
     -- Built when the preset changes (and once at start), not in the option's get, so reading
     -- the setting does not itself request another options refresh.
     local function buildPresetPreviews()
-        local previews = Addon.Options.args.Supertracker.args.Pointers.args.Presets.args.Preview.args
         wipe(previews)
         for k, v in pairs(questPointers) do
             local preset = texturePresets[texturePreset][k]
@@ -3292,7 +3294,7 @@ function Addon:ConstructDefaultsAndOptions()
                 order = 30,
                 name = "Preview",
                 inline = true,
-                args = {},
+                args = previews,
             },
         },
     }
@@ -3385,16 +3387,23 @@ function Addon:ConstructDefaultsAndOptions()
             order = k+10,
             childGroups = "tab",
             name = v,
-            icon = function(info)
-                local atlasID = Addon.db.profile[info[#info-1]][info[#info]].atlasID
+            get = function(info)
+                return Addon.db.profile.Pointers[pointerKey][info[#info]]
+            end,
+            set = function(info, value)
+                Addon.db.profile.Pointers[pointerKey][info[#info]] = value
+                Addon:UpdateHUDSettings()
+            end,
+            icon = function()
+                local atlasID = Addon.db.profile.Pointers[pointerKey].atlasID
                 if atlasID then
                     local texture = getAtlasTexture(atlasID)
                     return texture or "Interface\\Icons\\INV_Misc_QuestionMark"
                 end
                 return "Interface\\Icons\\INV_Misc_QuestionMark"
             end,
-            iconCoords = function(info)
-                local atlasID = Addon.db.profile[info[#info-1]][info[#info]].atlasID
+            iconCoords = function()
+                local atlasID = Addon.db.profile.Pointers[pointerKey].atlasID
                 if atlasID then
                     return getAtlasCoords(atlasID)
                 end
@@ -3427,8 +3436,8 @@ function Addon:ConstructDefaultsAndOptions()
             get = function()
                 return ""
             end,
-            set = function(info, value)
-                Addon:CopyPointerSettings(value, pointerKey, info[#info-1])
+            set = function(_, value)
+                Addon:CopyPointerSettings(value, pointerKey, "Textures")
             end
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.headerCombined = {
@@ -3626,8 +3635,8 @@ function Addon:ConstructDefaultsAndOptions()
             get = function()
                 return ""
             end,
-            set = function(info, value)
-                Addon:CopyPointerSettings(value, pointerKey, info[#info-1])
+            set = function(_, value)
+                Addon:CopyPointerSettings(value, pointerKey, "Texts")
             end
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.headerDistance = {
@@ -3858,8 +3867,7 @@ function Addon:ConstructDefaultsAndOptions()
     self.db = LibStub("AceDB-3.0"):New(ADDON_NAME .. "DB", self.Defaults, true)
     SupertrackerOptions.args.Pointers.args = pointersOptionsArgs
     -- The TomTom pointer's settings live on the TomTom page (Crazy arrow tab), next to the
-    -- waypoints. Its options read and write Options.Pointers[<pointer type>] by their place in the
-    -- tree (two levels up), so the tab keeps the key "Pointers" and the pointer type's key.
+    -- waypoints.
     local arrowKey = questPointerIdent .. tomTom
     local arrowOptions = pointersOptionsArgs[arrowKey]
     pointersOptionsArgs[arrowKey] = nil
@@ -3875,8 +3883,6 @@ function Addon:ConstructDefaultsAndOptions()
         type = "group",
         order = 30,
         name = "Crazy arrow",
-        get = SupertrackerOptions.args.Pointers.get,
-        set = SupertrackerOptions.args.Pointers.set,
         args = {
             ArrowDescription = {
                 type = "description",
@@ -3985,4 +3991,35 @@ function Addon:ConstructDefaultsAndOptions()
     AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Supertracker", Const.METADATA.NAME, "Supertracker")
     AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Tracking",Const.METADATA.NAME, "TrackingIntegrations")
     AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Profiles", Const.METADATA.NAME, "Profiles")
+end
+
+-- Opening the options: the only place that knows the window and the pages' places in it.
+-- (methods of Addon: databroker.lua is outside the shared environment)
+
+-- pages other files open: name = the group keys leading to it
+local optionsPages = {
+    position = { "Tabs", "Settings" },
+}
+
+-- Opens the movable options window, on a page of optionsPages if given
+function Addon:OpenOptions(page)
+    AceConfigDialog:Open(Const.METADATA.NAME)
+    local path = optionsPages[page]
+    if path then
+        AceConfigDialog:SelectGroup(Const.METADATA.NAME, unpack(path))
+    end
+end
+
+-- The movable window: closes it when it is open
+function Addon:ToggleOptions()
+    if AceConfigDialog.OpenFrames[Const.METADATA.NAME] then
+        AceConfigDialog:Close(Const.METADATA.NAME)
+    else
+        self:OpenOptions()
+    end
+end
+
+-- The options in the game's settings
+function Addon:OpenGameSettings()
+    Settings.OpenToCategory(self.categoryID)
 end
