@@ -71,9 +71,8 @@ local source
 source = CompassHUD.RegisterMarkerSource({
     id = "TomTom",
     name = "TomTom",
-    description = "Shows your TomTom waypoints on the current map. The crazy arrow's waypoint is shown as the TomTom pointer instead. The supertracker keybinding makes the waypoint you face the crazy arrow's target, or clears the arrow when you face its waypoint.",
+    description = "Shows your TomTom waypoints on the current map. The crazy arrow's waypoint is shown as the TomTom pointer instead. The tracking key makes the waypoint you face the crazy arrow's target, or clears the arrow when you face its waypoint.",
     what = "waypoint",
-    titleHeader = "Waypoint name",
     isAvailable = tomTomLoaded,
     defaults = {
         Radius = 0, -- waypoints are few and set on purpose: the whole zone

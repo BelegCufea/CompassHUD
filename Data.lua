@@ -67,7 +67,7 @@ StaticPopupDialogs[copyPointersDialogName] = {
     -- (what each does: OnButton1 to 3, set there; the game closes the popup afterwards)
     selectCallbackByIndex = true,
     button1 = "Both",
-    button2 = "Textures",
+    button2 = "Icon",
     button3 = "Texts",
     button4 = "Cancel",
     OnButton4 = function() end,

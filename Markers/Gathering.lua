@@ -94,7 +94,6 @@ CompassHUD.RegisterMarkerSource({
     name = USED_ADDON,
     description = "Shows gathering nodes from " .. USED_ADDON .. ". Which node types is decided by " .. USED_ADDON .. "'s own settings.",
     what = "node",
-    titleHeader = "Node name",
     -- GatherMate2 if loaded, else GatherLite
     isAvailable = function() return (GatherMate2 or GatherLite) and true or false end,
     -- full opacity (1/1, no fading) keeps the look from before the option existed; texts only on

@@ -24,7 +24,7 @@ speechSourceArgs = {
     SpeechSupertracked = {
         type = "toggle",
         order = 10,
-        name = "Supertracked target",
+        name = "Tracked target",
         desc = "The quest, map pin, POI or vignette you are tracking.",
         width = 1,
     },
@@ -37,7 +37,7 @@ local LONG_NAMES = {
     WRAP = "Separate lines, wrap long ones",
 }
 local LONG_NAMES_SORTING = { "ONE", "LINES", "WRAP" }
-local LONG_NAMES_DESC = "|cnNORMAL_FONT_COLOR:One line:|r the whole name on one line, the next stop or route step in brackets after it. Cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines:|r the quest, what to do and the next stop on a line each. Each line is cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines, wrap long ones:|r a line longer than the max title width continues on the next one. Needs a max title width."
+local LONG_NAMES_DESC = "|cnNORMAL_FONT_COLOR:One line:|r the whole name on one line, the next stop or route step in brackets after it. Cut off with \"...\" at the maximum name width.\n\n|cnNORMAL_FONT_COLOR:Separate lines:|r the quest, what to do and the next stop on a line each. Each line is cut off with \"...\" at the maximum name width.\n\n|cnNORMAL_FONT_COLOR:Separate lines, wrap long ones:|r a line longer than the maximum name width continues on the next one. Needs a maximum name width."
 
 Addon.Options = {
     type = "group",
@@ -170,8 +170,8 @@ Addon.Options = {
                         },
                         IconScale = {
                             type = "range",
-                            name = "Marker scale",
-                            desc = "Size of all markers on the compass (supertracker pointers, minimap icons, party/raid members, gathering nodes) and their texts. Separate from the compass size; each marker type has its own scale on top of this.",
+                            name = "Marker size",
+                            desc = "Size of all markers on the compass (pointers, minimap icons, party and raid members, icons of other addons) and their texts. Separate from the compass size; each kind of marker has its own scale on top of this.",
                             order = 55,
                             min = 0.01,
                             max = 5,
@@ -183,7 +183,7 @@ Addon.Options = {
                         ResetSize = {
                             type = "execute",
                             name = "Reset size",
-                            desc = "Sets Scale, Width, Height and Marker scale back to their defaults (100%, Size by: Scale).",
+                            desc = "Sets Scale, Width, Height and Marker size back to their defaults (100%, Size by: Scale).",
                             order = 60,
                             confirm = true,
                             confirmText = "Reset the compass and marker size to the defaults?",
@@ -200,7 +200,7 @@ Addon.Options = {
                         SizeMode = {
                             type = "select",
                             name = "Size by",
-                            desc = "Scale: width and height in percent of the default size.\nPixels: exact width and height of the compass, border included (before the overall Scale).\nThe markers keep their own size (Marker scale) either way.",
+                            desc = "Scale: width and height in percent of the default size.\nPixels: exact width and height of the compass, border included (before the overall Scale).\nThe markers keep their own size (Marker size) either way.",
                             order = 70,
                             values = { SCALE = "Scale", PIXELS = "Pixels" },
                             sorting = { "SCALE", "PIXELS" },
@@ -264,7 +264,8 @@ Addon.Options = {
                         BlankStrata = { type = "description", order = 99, fontSize = "small",name = "",width = "full", },
                         Strata = {
                             type = "select",
-                            name = "Strata",
+                            name = "Layer",
+                            desc = "What the compass is in front of and behind: windows on a higher layer cover it.",
                             order = 100,
                             values = function()
                                 return getStrateLevels()
@@ -274,7 +275,8 @@ Addon.Options = {
                         },
                         Level  = {
                             type = "range",
-                            name = "Position in Strata",
+                            name = "Order within layer",
+                            desc = "Among the windows on the same layer. A higher number brings the compass forward.",
                             order = 101,
                             min = 0,
                             max = 900,
@@ -287,7 +289,7 @@ Addon.Options = {
                         Visibility = {
                             type = "input",
                             order = 500,
-                            name = "Visibility State",
+                            name = "When the compass shows",
                             desc = "This works like a macro, you can run different situations to get the compass to show/hide differently.\nExample: '[petbattle][combat] hide;show' to hide in combat and during pet battles.",
                             width = "full",
                         },
@@ -295,20 +297,22 @@ Addon.Options = {
                             type = "toggle",
                             order = 501,
                             name = "Hide while an NPC window is open",
-                            desc = "Hide the compass while you use an auction house, merchant, bank, mailbox, trainer or another window opened by talking to an NPC or using an object (talking to an NPC counts too). The macro conditions of the Visibility State can't tell when such a window is open.",
+                            desc = "Hide the compass while you use an auction house, merchant, bank, mailbox, trainer or another window opened by talking to an NPC or using an object (talking to an NPC counts too). The macro conditions of \"When the compass shows\" can't tell when such a window is open.",
                             width = "full",
                         },
                         Center = {
                             type = "execute",
                             order = 510,
-                            name = "Center HUD horizontally",
+                            name = "Center horizontally",
+                            desc = "Moves the compass to the middle of the screen, at the height it has now.",
                             width = 3/2,
                             func = function() Addon:ResetPosition(true, false) end
                         },
                         Reset = {
                             type = "execute",
                             order = 520,
-                            name = "Reset HUD position",
+                            name = "Reset position",
+                            desc = "Moves the compass to the top middle of the screen.",
                             width = 3/2,
                             func = function() Addon:ResetPosition(true, true) end
                         },
@@ -690,14 +694,14 @@ Addon.Options = {
                                 EdgeFadeMarkers = {
                                     type = "toggle",
                                     order = 63,
-                                    name = "Tracking",
-                                    desc = "Minimap icons and every other marker of the pages under Tracking.",
+                                    name = "Other markers",
+                                    desc = "Minimap icons and the icons of other addons.",
                                     disabled = function() return not Options.EdgeFade end,
                                 },
                                 EdgeFadePointers = {
                                     type = "toggle",
                                     order = 64,
-                                    name = "Supertracker",
+                                    name = "Pointers",
                                     desc = "The pointer to the tracked quest, map pin or waypoint, and every other pointer.",
                                     disabled = function() return not Options.EdgeFade end,
                                 },
@@ -711,7 +715,7 @@ Addon.Options = {
                                     type = "toggle",
                                     order = 70,
                                     name = "Also markers held at the edge",
-                                    desc = "Supertracker pointers and party/raid members that stay at the edge while their target is outside the field of view. Off: they keep their full opacity, so they stay easy to see.",
+                                    desc = "Pointers and party/raid members that stay at the edge while their target is outside the field of view. Off: they keep their full opacity, so they stay easy to see.",
                                     width = "full",
                                     disabled = function() return not Options.EdgeFade end,
                                 },
@@ -720,13 +724,13 @@ Addon.Options = {
                         PointerFontGroup = {
                             type = "group",
                             order = 90,
-                            name = "Pointer font",
+                            name = "Default marker font",
                             inline = true,
                             args = {
                                 PointerFontDesc = {
                                     type = "description",
                                     order = 1,
-                                    name = "|cnACCOUNT_WIDE_FONT_COLOR:Default font for all pointer texts (supertracker, minimap tracking, party/raid names, gathering nodes). Texts with their own custom font enabled keep using it. Party/raid names keep their own color setting.|r",
+                                    name = "|cnACCOUNT_WIDE_FONT_COLOR:For the texts of every marker on the compass. A text with a custom font of its own keeps it, and party and raid names keep their own color.|r",
                                     fontSize = "medium",
                                     width = "full",
                                 },
@@ -791,7 +795,7 @@ Addon.Options = {
                                 PointerTitleMaxWidth = {
                                     type = "range",
                                     order = 70,
-                                    name = "Max title width",
+                                    name = "Maximum name width",
                                     desc = "How wide a line of a pointer's or marker's name may be, below and above the compass. What happens to a longer one is set with \"Long names\". 0 = no limit.",
                                     width = 1.5,
                                     min = 0,
@@ -824,7 +828,7 @@ Addon.Options = {
                 CompassHUD = {
                     type = "group",
                     order = 30,
-                    name = "Custom HUD",
+                    name = "Directions",
                     args = {
                         CustomCompass = {
                             type = "group",
@@ -1143,7 +1147,7 @@ Addon.Options = {
                         HeadingStrataLevel = {
                             type = "range",
                             order = 35,
-                            name = "Strata level finetuning",
+                            name = "Order within layer",
                             desc = "Positive number will bring the heading in foreground, negative to background.",
                             min = -100,
                             max = 100,
@@ -1449,7 +1453,7 @@ Addon.Options = {
                         GlowSuper = {
                             type = "group",
                             order = 30,
-                            name = "Supertracked quest",
+                            name = "Tracked quest",
                             inline = true,
                             hidden = function() return not Options.GlowEnabled end,
                             args = {
@@ -1519,7 +1523,7 @@ Addon.Options = {
                                 GlowOtherSame = {
                                     type = "toggle",
                                     order = 5,
-                                    name = "Same as Supertracked",
+                                    name = "Same as for the tracked quest",
                                     width = "full",
                                     disabled = function() return not Options.GlowWatched end,
                                 },
@@ -1586,7 +1590,7 @@ Addon.Options = {
 SupertrackerOptions = {
     type = "group",
     order = 10,
-    name = "Supertracker",
+    name = "Tracked target",
     childGroups = "tab",
     args = {
         General = {
@@ -1603,15 +1607,15 @@ SupertrackerOptions = {
             args = {
                 PointerStay = {
                     type = "toggle",
-                    name = "Pointers stay on HUD",
-                    desc = "When pointers go beyond the boundaries of the compass HUD, they will transform into sideways arrows, remaining positioned at the edge of the HUD.",
+                    name = "Pointers stay at the compass's edge",
+                    desc = "A pointer whose target is outside the compass stays at the edge on the side where the target lies.",
                     width = 1.5,
                     order = 50,
                 },
                 StayArrow = {
                     type = "toggle",
-                    name = "Pointer Out-of-HUD indicator",
-                    desc = "Show a small indicator that the pointer is out of the HUD boundaries. Only show this for textures that don't have Edge rotation enabled.",
+                    name = "Arrow at the edge",
+                    desc = "A small arrow next to a marker that stays at the edge, toward the side where its target lies. Only for icons without Edge rotation: the others turn sideways themselves.",
                     width = 1.5,
                     order = 60,
                     -- (also for markers that stay at the edge, e.g. Polestar's leg end)
@@ -1949,9 +1953,9 @@ local poiTrackFilterArgs = {
                 type = "select",
                 order = 5,
                 name = "Icon",
-                desc = "Like the supertracker: the icons of your supertracker pointer settings for each quest type.\nGame quest icons: the game's quest marks.",
+                desc = "Like the tracked target: the icons you set for each quest type's pointer.\nGame quest icons: the game's quest marks.",
                 width = 1.0,
-                values = { pointer = "Like the supertracker", game = "Game quest icons" },
+                values = { pointer = "Like the tracked target", game = "Game quest icons" },
                 sorting = { "pointer", "game" },
             },
         },
@@ -1964,19 +1968,19 @@ local poiTrackFilterArgs = {
 SupertrackKeybindOptions = {
     type = "group",
     order = 30,
-    name = "Supertrack keybind",
+    name = "Tracking key",
     args = {
         POITrackWaypointNote = {
             type = "description",
             order = 9,
-            name = "|cnACCOUNT_WIDE_FONT_COLOR:The keybind tracks the minimap icon or marker you are facing, as if you had clicked it on the world map. When the game can't track it itself, a map waypoint is set there instead. Pressed again, it stops tracking it.|r\n\n",
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:The key tracks the minimap icon or marker you are facing, as if you had clicked it on the world map. When the game can't track it itself, a map pin is set there instead. Pressed again, it stops tracking it.|r\n\n",
             fontSize = "medium",
         },
         POITrackKeyBinding = {
             order = 10,
             type = "keybinding",
-            name = "Keybind (" .. BINDING_NAME_COMPASSHUD_SUPERTRACK .. ")",
-            desc = "Toggles the minimap icon or marker you are facing as a waypoint.",
+            name = "Key: " .. BINDING_NAME_COMPASSHUD_SUPERTRACK,
+            desc = "Press it to track the minimap icon or marker you are facing, press it again to stop.",
             width = "full",
             get = function()
                 return GetBindingKey("COMPASSHUD_SUPERTRACK")
@@ -2002,37 +2006,37 @@ SupertrackKeybindOptions = {
         SupertrackSourcesDesc = {
             type = "description",
             order = 20,
-            name = "The marker closest to the direction you are facing is tracked. Minimap icons always count while they are shown; other markers when their own page under Tracking has \"Use supertracker keybinding\" on.",
+            name = "The marker closest to the direction you are facing is tracked. Minimap icons always count while they are shown; other markers when \"Track with the key\" is on on their own page.",
             width = "full",
         },
         HeaderPOITrackTexture = {
             type = "header",
             order = 108,
-            name = "Map waypoint texture"
+            name = "Pins made with this key"
         },
         POITrackTextureNote = {
             type = "description",
             order = 109,
-            name = "|cnACCOUNT_WIDE_FONT_COLOR:Only for a map waypoint set by the keybind.\nOtherwise, the settings in Supertracker for the relevant pointer category are applied.|r\n\n",
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:Only for a map pin the key sets. Everything else you track looks as set for its pointer type.|r\n\n",
             fontSize = "medium",
         },
         POITrackWorldmapTexture = {
             type = "toggle",
             order = 110,
-            name = "Icon texture",
-            desc = "The supertracker pointer of the waypoint uses the icon's or marker's texture instead of the default diamond.",
+            name = "Use the marker's own icon",
+            desc = "The pin's pointer on the compass shows the icon of the marker you tracked instead of the default diamond.",
         },
         POITrackSTRetexture = {
             type = "toggle",
             order = 120,
-            name = "Retexture Waypoint",
-            desc = "The game's waypoint diamond in the world is re-textured like the pointer (with the icon's or marker's texture while Icon texture is on).",
+            name = "Use this icon on the waypoint diamond",
+            desc = "The game's own mark for the pin in the world shows the same icon as the pointer.",
         },
         POITrackWaypointRoundIcons = {
             type = "toggle",
             order = 130,
             name = "Round icons",
-            desc = "With Icon texture on, a square game icon (an item, spell or reward, e.g. a rare's loot) is shown round with a ring on the pointer and the game's diamond.",
+            desc = "With the marker's own icon, a square game icon (an item, spell or reward, e.g. a rare's loot) is shown round with a ring on the pointer and the game's diamond.",
             disabled = function() return not Options.POITrackWorldmapTexture end,
         },
     },
@@ -2065,7 +2069,7 @@ GroupOptions = {
                 GroupShowParty = {
                     type = "toggle",
                     name = "Show markers for party members",
-                    desc = "Show markers for party members on the compass HUD.",
+                    desc = "Show markers for party members on the compass.",
                     width = "full",
                     order = 10,
                     set = function(info, value)
@@ -2091,7 +2095,7 @@ GroupOptions = {
                 GroupShowRaid = {
                     type = "toggle",
                     name = "Show markers for raid members",
-                    desc = "Show markers for raid members on the compass HUD.",
+                    desc = "Show markers for raid members on the compass.",
                     width = "full",
                     order = 20,
                     set = function(info, value)
@@ -2116,8 +2120,8 @@ GroupOptions = {
                 BlankGroupStayArrow = { type = "description", order = 29, fontSize = "small",name = "",width = "full", },
                 GroupStay = {
                     type = "toggle",
-                    name = "Group markers stay on HUD",
-                    desc = "Show markers on the edge of compass if they are out of the HUD bounderies. ",
+                    name = "Party and raid stay at the compass's edge",
+                    desc = "A member outside the compass stays at its edge, on the side where they are.",
                     width = "full",
                     order = 30,
                 },
@@ -2138,7 +2142,7 @@ GroupOptions = {
         GroupMarkers = {
             type = "group",
             order = 100,
-            name = "Textures",
+            name = "Member icons",
             args = {
                 HeaderGroupTexture = { type = "header", order = 100, name = "Group member on the same map", },
                 GroupOffset = {
@@ -2174,7 +2178,7 @@ GroupOptions = {
                 GroupTexture = {
                     type = "select",
                     order = 120,
-                    name = "Texture",
+                    name = "Icon",
                     values = function() return getPointerAtlasIDs(Options.GroupTexture) end,
                     sorting = function() return getSortedPointerAtlasIDKeys(Options.GroupTexture) end,
                     set = function(info, value)
@@ -2201,8 +2205,8 @@ GroupOptions = {
                 GroupTextureCustom = {
                     type = "input",
                     order = 140,
-                    name = "Custom atlas ID",
-                    desc = "AtlasID of the texture. You can enter your own.",
+                    name = "Custom icon (atlas ID)",
+                    desc = "The game's name (atlas ID) of the icon. You can enter any other one.",
                     width = "full",
                     get = function()
                         return Addon.db.profile.GroupTexture
@@ -2294,7 +2298,7 @@ GroupOptions = {
                 GroupZoneTexture = {
                     type = "select",
                     order = 220,
-                    name = "Texture",
+                    name = "Icon",
                     values = function() return getPointerAtlasIDs(Options.GroupZoneTexture) end,
                     sorting = function() return getSortedPointerAtlasIDKeys(Options.GroupZoneTexture) end,
                     set = function(info, value)
@@ -2323,8 +2327,8 @@ GroupOptions = {
                 GroupZoneTextureCustom = {
                     type = "input",
                     order = 240,
-                    name = "Custom atlas ID",
-                    desc = "AtlasID of the texture. You can enter your own.",
+                    name = "Custom icon (atlas ID)",
+                    desc = "The game's name (atlas ID) of the icon. You can enter any other one.",
                     width = "full",
                     get = function()
                         return Addon.db.profile.GroupZoneTexture
@@ -2755,7 +2759,7 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
             type = "toggle",
             order = 40,
             name = "Hide " .. what .. " at the tracked target",
-            desc = "While the game tracks a target at the place of a " .. what .. " (within 10 yards), only its supertracker pointer is shown. The " .. what .. " comes back as soon as the game tracks something else. The supertrack keybind can still toggle its tracking.",
+            desc = "While the game tracks a target at the place of a " .. what .. " (within 10 yards), only its pointer is shown. The " .. what .. " comes back as soon as the game tracks something else. The tracking key can still stop tracking it.",
             width = "full",
         },
         ["Header" .. prefix .. "Node"] = { type = "header", order = 50, name = "Icon" },
@@ -2818,9 +2822,9 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
             disabled = function() return Options[prefix .. "TextsDegrees"] == 0 end,
         },
     }
-    markerTextOptions(texts, prefix .. "Distance", prefix .. "ShowDistance", "Distance text", 100)
-    markerTextOptions(texts, prefix .. "Tta", prefix .. "ShowTTA", "Time to arrive", 200)
-    markerTextOptions(texts, prefix .. "Title", prefix .. "ShowTitle", titleHeader, 300)
+    markerTextOptions(texts, prefix .. "Title", prefix .. "ShowTitle", titleHeader, 100)
+    markerTextOptions(texts, prefix .. "Distance", prefix .. "ShowDistance", "Distance", 200)
+    markerTextOptions(texts, prefix .. "Tta", prefix .. "ShowTTA", "Arrival time", 300)
     return general, texts
 end
 
@@ -2843,9 +2847,9 @@ local function sharedSettingsSummary()
         .. (Options.HidePOIAtTarget and ", hidden at the tracked target" or ""))
     add("Opacity", percent(Options.POITrackOpacityMax) .. " near, " .. percent(Options.POITrackOpacityMin) .. " far")
     add("Texts", degrees == 0 and "on every marker" or "on the marker you face")
-    add("Distance", text("POITrackDistance", "POITrackShowDistance"))
-    add("Time to arrive", text("POITrackTta", "POITrackShowTTA"))
     add("Name", text("POITrackTitle", "POITrackShowTitle"))
+    add("Distance", text("POITrackDistance", "POITrackShowDistance"))
+    add("Arrival time", text("POITrackTta", "POITrackShowTTA"))
     return table.concat(lines, "\n")
 end
 
@@ -2961,12 +2965,12 @@ function markerModuleOptions(prefix, info)
             fontSize = "medium",
         },
         -- (the source's own options, 'extraArgs', come here: order 14 to 15)
-        HeaderKeybindSpeech = { type = "header", order = 20, name = "Keybind and speech" },
+        HeaderKeybindSpeech = { type = "header", order = 20, name = "Tracking key and speech" },
         [prefix .. "Supertrack"] = {
             type = "toggle",
             order = 21,
-            name = "Use supertracker keybinding",
-            desc = "The supertrack keybind (Tracking -> Shared settings -> Supertrack keybind) also tracks the " .. what .. " you face, with its name and icon (a quest in your quest log is tracked as the quest).",
+            name = "Track with the key",
+            desc = "The tracking key also tracks the " .. what .. " you face, with its name and icon (a quest in your quest log is tracked as the quest).",
             width = 1.2,
         },
         ["Speech" .. prefix] = {
@@ -3052,14 +3056,14 @@ end
 -- Tracking -> Minimap icons: on/off, shared or own settings, filters and texts
 local function minimapIconsOptionsPage()
     local own = "MinimapIcon" -- poiNodes.settingsPrefix (Markers/POI.lua, loaded later)
-    local markers, texts = markerSettingsArgs(own, "icon", nil, "Icon name")
+    local markers, texts = markerSettingsArgs(own, "icon", nil, "Name")
     -- (shown while the icons are off: before they are turned on)
     local descriptions = {
         ModuleDescription = {
             type = "description",
             order = 0,
             arg = { whileOff = true },
-            name = "|cnACCOUNT_WIDE_FONT_COLOR:Shows some minimap icons of the current zone with their name, distance and time to arrive.|r",
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:Shows some minimap icons of the current zone with their name, distance and arrival time.|r",
             fontSize = "medium",
         },
         POITrackAlert = {
@@ -3130,7 +3134,7 @@ end
 function Addon:CopyPointerSettings(from, to)
     local source, target = Addon.db.profile.Pointers[from], Addon.db.profile.Pointers[to]
     if not source or not target or source == target then return end
-    local question = ("What do you want to copy from \"%s\" to \"%s\"?\n\nIt replaces what \"%s\" has now. Textures: also whether it re-textures the SuperTracker. Texts: also which of them are shown."):format(
+    local question = ("What do you want to copy from \"%s\" to \"%s\"?\n\nIt replaces what \"%s\" has now. Icon: also its height, and whether the waypoint diamond shows it. Texts: also which of them are shown."):format(
         source.name, target.name, target.name)
     local function copy(what)
         for _, field in ipairs(COPIED_POINTER_FIELDS[what]) do
@@ -3152,7 +3156,7 @@ function Addon:CopyPointerSettings(from, to)
     local both, textures, texts = copier("Textures", "Texts"), copier("Textures"), copier("Texts")
     -- (the game's popup would open behind our own window)
     if isOptionsWindowShown() then
-        FlatUI.ask(question, nil, { { "Both", both }, { "Textures", textures }, { "Texts", texts } })
+        FlatUI.ask(question, nil, { { "Both", both }, { "Icon", textures }, { "Texts", texts } })
     else
         local dialog = StaticPopupDialogs[copyPointersDialogName]
         dialog.OnButton1, dialog.OnButton2, dialog.OnButton3 = both, textures, texts
@@ -3389,7 +3393,8 @@ function Addon:ConstructDefaultsAndOptions()
             PointersPreset = {
                 type = "select",
                 order = 10,
-                name = "Texture presets",
+                name = "Icon presets",
+                desc = "A set of icons for all pointer types at once.",
                 values = function()
                     local val = {}
                     for k, _ in pairs(texturePresets) do
@@ -3539,7 +3544,7 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Textures = {
             type = "group",
             order = 10,
-            name = "Textures",
+            name = "Icon",
             args = {}
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Texts = {
@@ -3552,7 +3557,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "select",
             order = 6,
             name = "Copy settings from",
-            desc = "Copies the settings of another pointer type. You choose whether to copy its textures, its texts or both.",
+            desc = "Copies the settings of another pointer type. You choose whether to copy its icon, its texts or both.",
             values = function()
                 local types = Addon:GetPointerTypes()
                 types[pointerKey] = nil
@@ -3581,21 +3586,21 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.stRetexture = {
             type = "toggle",
             order = 15,
-            name = "Re-texture SuperTracker",
-            desc = "When enabled, the SuperTracker diamond will use the same texture as the pointer.",
+            name = "Use this icon on the waypoint diamond",
+            desc = "The game's own mark for the target in the world shows the same icon as the pointer.",
         }
         if k == selectedPin then
             pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.worldmapTexture = {
                 type = "toggle",
                 order = 20,
-                name = "Use worldmap texture",
+                name = "Use the world map's icon",
             }
         end
         if k == Enum.QuestClassification.WorldQuest then
             pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.worldmapTexture = {
                 type = "toggle",
                 order = 20,
-                name = "Use reward texture"
+                name = "Use the reward's icon"
             }
         end
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.pointerOffset = {
@@ -3637,7 +3642,7 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.atlasID = {
             type = "select",
             order = 120,
-            name = "Texture",
+            name = "Icon",
             values = function() return getPointerAtlasIDs(Options.Pointers[pointerKey].atlasID, k) end,
             sorting = function() return getSortedPointerAtlasIDKeys(Options.Pointers[pointerKey].atlasID, k) end,
             set = function(info, value)
@@ -3673,8 +3678,8 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.atlasCustom = {
             type = "input",
             order = 150,
-            name = "Custom atlas ID",
-            desc = "AtlasID of the texture. You can enter your own.",
+            name = "Custom icon (atlas ID)",
+            desc = "The game's name (atlas ID) of the icon. You can enter any other one.",
             width = "full",
             get = function()
                 return Addon.db.profile.Pointers[pointerKey].atlasID
@@ -3713,7 +3718,7 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.atlasAltID = {
             type = "select",
             order = 220,
-            name = "Texture",
+            name = "Icon",
             values = function() return getPointerAtlasIDs(Options.Pointers[pointerKey].atlasAltID, k) end,
             sorting = function() return getSortedPointerAtlasIDKeys(Options.Pointers[pointerKey].atlasAltID, k) end,
             set = function(info, value)
@@ -3749,8 +3754,8 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.atlasAltCustom = {
             type = "input",
             order = 250,
-            name = "Custom atlas ID",
-            desc = "AtlasID of the texture. You can enter your own.",
+            name = "Custom icon (atlas ID)",
+            desc = "The game's name (atlas ID) of the icon. You can enter any other one.",
             width = "full",
             get = function()
                 return Addon.db.profile.Pointers[pointerKey].atlasAltID
@@ -3763,7 +3768,7 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.headerDistance = {
             type = "header",
             order = 19,
-            name = "Distance text",
+            name = "Distance",
             arg = { switch = "showDistance" },
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.showDistance = {
@@ -3838,7 +3843,7 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.headerTTA = {
             type = "header",
             order = 89,
-            name = "Time to arrive",
+            name = "Arrival time",
             arg = { switch = "showTTA" },
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.showTTA = {
@@ -3913,7 +3918,7 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.headerQuest = {
             type = "header",
             order = 159,
-            name = "Quest name",
+            name = "Name",
             arg = { switch = "showQuest" },
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.showQuest = {
@@ -3985,6 +3990,11 @@ function Addon:ConstructDefaultsAndOptions()
             end,
             disabled = function() return not Options.Pointers[questPointerIdent .. k].questCustomFont end,
         }
+        -- the order everywhere: name (159 to 220), distance, arrival time
+        for key, option in pairs(pointersOptionsArgs[questPointerIdent .. k].args.Texts.args) do
+            local name = key:lower()
+            if name:find("distance", 1, true) or name:find("tta", 1, true) then option.order = option.order + 300 end
+        end
     end
 
     self.Defaults.profile.Pointers = pointersDefaults
@@ -4057,7 +4067,7 @@ function Addon:ConstructDefaultsAndOptions()
         type = "toggle",
         order = 5,
         name = "Use TomTom's arrow",
-        desc = "Show the arrow of TomTom's minimap theme (the one at the minimap edge) for the pointer, both in progress and for a turn-in, instead of the textures below. It points at the compass, and sideways toward the waypoint when the pointer stays at the compass edge.",
+        desc = "Show the arrow of TomTom's minimap theme (the one at the minimap edge) for the pointer, both in progress and for a turn-in, instead of the icons below. It points at the compass, and sideways toward the waypoint when the pointer stays at the compass edge.",
         width = "full",
         get = function() return Options.Pointers[arrowKey].worldmapTexture end,
         set = function(_, value)

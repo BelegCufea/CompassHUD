@@ -11,8 +11,16 @@ local table, math = table, math
 -- supertracker, TTA, ...), so they still lead to the renamed settings.
 local SAME_WORDS = {
     { "tracked target", "supertracker", "supertracked", "supertrack" },
+    { "tracking key", "supertrack keybind", "supertracker keybinding" },
+    { "track with the key", "use supertracker keybinding" },
     { "arrival time", "time to arrive", "tta", "eta" },
     { "waypoint diamond", "re-texture supertracker", "retexture" },
+    { "directions", "custom hud" },
+    { "arrow at the edge", "out-of-hud indicator", "out-of-hud" },
+    { "edge", "stay on hud" },
+    { "when the compass shows", "visibility state" },
+    { "default marker font", "pointer font" },
+    { "name width", "title width" },
     { "compass", "hud" },
     { "marker", "node" },
     { "icon", "texture" },

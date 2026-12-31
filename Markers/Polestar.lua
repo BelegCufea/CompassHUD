@@ -1209,9 +1209,9 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
     local withWaypointUI, withShortestPath = waypointUILoaded(), shortestPathLoaded()
     textures.args.stRetexture.desc = "While the game tracks a map pin Polestar set (Polestar's setting \"Blizzard waypoint\""
         .. (withWaypointUI and ", also when WaypointUI sets it for Polestar" or "")
-        .. "), the SuperTracker diamond shows Polestar's look: its target icon at the destination, in its arrow color."
+        .. "), the waypoint diamond shows Polestar's look: its target icon at the destination, in its arrow color."
         .. (withWaypointUI and " With Tracking → WaypointUI on, so does WaypointUI's icon." or "")
-        .. " This pointer's own texture isn't used: Polestar's arrow can't be shown there."
+        .. " This pointer's own icon isn't used: Polestar's arrow can't be shown there."
     textures.args.stLegIcons = {
         type = "toggle",
         order = 16,
@@ -1250,7 +1250,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
         type = "select",
         order = 125, -- after the texture
         name = "Arrow style",
-        desc = "How Polestar draws its arrow on the pointer. \"As Polestar's arrow\" follows Polestar's own arrow (its arrow settings' \"Style\", by default the one of its look). Only for the texture \"Polestar's arrow\".",
+        desc = "How Polestar draws its arrow on the pointer. \"As Polestar's arrow\" follows Polestar's own arrow (its arrow settings' \"Style\", by default the one of its look). Only for the icon \"Polestar's arrow\".",
         values = {
             polestar = "As Polestar's arrow",
             ["3d"] = "3D",
@@ -1268,7 +1268,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
         type = "toggle",
         order = 125.5,
         name = "Free rotation",
-        desc = "The arrow turns to point where the target is, as Polestar's arrow does. Off: it points at the compass like the other pointers, and turns sideways at the compass edge with \"Edge rotation\". Only for the texture \"Polestar's arrow\".",
+        desc = "The arrow turns to point where the target is, as Polestar's arrow does. Off: it points at the compass like the other pointers, and turns sideways at the compass edge with \"Edge rotation\". Only for the icon \"Polestar's arrow\".",
         width = "full",
         disabled = function()
             local info = getPointerTextureByAtlasID(Options.Pointers[pointerKey].atlasID)

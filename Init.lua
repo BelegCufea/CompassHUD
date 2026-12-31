@@ -29,4 +29,4 @@ end
 
 -- Keybinding labels (Bindings.xml). Set here, first: Options.lua reads them while it loads.
 BINDING_HEADER_COMPASSHUD = "CompassHUD"
-BINDING_NAME_COMPASSHUD_SUPERTRACK = "Toggle Supertracking for Minimap icon"
+BINDING_NAME_COMPASSHUD_SUPERTRACK = "Track the marker you face"
