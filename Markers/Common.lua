@@ -1025,6 +1025,14 @@ local function markerSourceOn(source)
     return Options[source.prefix .. "Enabled"] and not source.failed and (not source.isAvailable or source.isAvailable())
 end
 
+-- Is a marker source on whose markers can stay at the HUD's edge (staysOnHUD)?
+function markersCanStay()
+    for _, source in ipairs(markerModules) do
+        if source.staysOnHUD and markerSourceOn(source) then return true end
+    end
+    return false
+end
+
 -- The node a scan reports under 'key', if it already has one; it is kept by this scan.
 function markerNode(source, key)
     local node = source.nodes[key]

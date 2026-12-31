@@ -25,6 +25,11 @@ function speechAvailable()
     return SpeakText ~= nil
 end
 
+-- For the "Use text to speech" options on other pages
+function speechOn()
+    return speechAvailable() and Options.SpeechEnabled and true or false
+end
+
 -- Options values: the game's voice first, then every voice the system offers.
 function getSpeechVoices()
     local list = { [GAME_VOICE] = "Game setting (Text to Speech voice)" }

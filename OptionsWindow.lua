@@ -287,7 +287,7 @@ local function updateResults()
         window.results:Hide()
         return
     end
-    resultsNote = more > 0 and more .. " more: type another word to narrow it down." or nil
+    resultsNote = more and "There are more: type another word to narrow it down." or nil
     drawResults()
 end
 

@@ -1408,7 +1408,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 type = "header",
                 order = 49,
                 name = "Speech",
-                hidden = function() return not Options.SpeechEnabled end,
+                hidden = function() return not speechOn() end,
             },
             SpeechPolestar = {
                 type = "toggle",
@@ -1416,7 +1416,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 name = "Use text to speech",
                 desc = "Read out where the pointer leads when it is in front of you, and again when it leads somewhere else. Text to speech itself is turned on on the Speech tab.",
                 width = "full",
-                disabled = function() return not Options.SpeechEnabled end,
+                disabled = function() return not speechOn() end,
                 get = function() return Options.SpeechPolestar end,
                 set = function(_, value) Options.SpeechPolestar = value end,
             },

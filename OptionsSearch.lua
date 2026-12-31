@@ -41,6 +41,9 @@ end
 -- Reading options by AceConfig's rules (also used by OptionsPage.lua)
 ------------------------------------------------------------------------------------------------
 
+-- True while a setting is changed only to ask what that would show (withValue)
+optionProbe = false
+
 function isInlineGroup(group)
     return group.inline or group.guiInline or group.dialogInline
 end
@@ -78,6 +81,7 @@ function readOption(member, option, path, ...)
         results = { pcall(value, info, ...) }
     end
     if not results[1] then
+        if optionProbe then error(results[2], 0) end -- (to withValue: the answer isn't known)
         geterrorhandler()(results[2])
         return nil
     end
@@ -114,8 +118,7 @@ end
 ------------------------------------------------------------------------------------------------
 
 local index       -- list of entries
-local sharedSwitch -- [path of a source's page or tab] = its "Use shared marker settings" entry
-local pageSwitch  -- [path of a page or tab] = the entry of its on/off (arg.switch)
+local entryAt     -- [path] = its entry
 local speechSwitch -- the Speech tab's on/off
 
 local PATH_KEY = "\001"
@@ -169,7 +172,19 @@ local function addEntry(option, path, name, where, section)
         inWhere = where:lower(),
     }
     index[#index + 1] = entry
+    entryAt[table.concat(path, PATH_KEY)] = entry
     return entry
+end
+
+-- The gates with one more: a switch that has to be on (or, 'shared', off) for what is behind it to show
+local function addGate(gates, path, key, shared)
+    local more = { unpack(gates) }
+    more[#more + 1] = { key = (#path > 0 and table.concat(path, PATH_KEY) .. PATH_KEY or "") .. key, shared = shared }
+    return more
+end
+
+local function argOf(option, name)
+    return type(option.arg) == "table" and option.arg[name] or nil
 end
 
 local function joinNames(a, b)
@@ -179,7 +194,13 @@ local function joinNames(a, b)
 end
 
 --   outer  for a box: the last on/off before the page's or tab's first header (it may hide the box)
-local function indexGroup(group, path, where, section, outer)
+--   gates  the known switches in the way, from the outside in: a page's, tab's, box's or header's on/off
+--          (arg.switch), "Use shared marker settings" (arg.shared), and what an option names in
+--          arg.needs: a setting next to it, or the path of one elsewhere
+local function indexGroup(group, path, where, section, outer, gates)
+    local groupPath = { unpack(path) }
+    if argOf(group, "switch") then gates = addGate(gates, groupPath, group.arg.switch) end
+    local boxGates = gates
     local keys, names = sortedOptionKeys(group.args, path)
     local boxSection = section
     local switch = outer -- the last on/off before a setting in its section: most often what shows or hides it
@@ -190,41 +211,41 @@ local function indexGroup(group, path, where, section, outer)
         if option.type == "header" then
             section = joinNames(boxSection, name)
             switch, hasHeader = outer, true
+            gates = argOf(option, "switch") and addGate(boxGates, groupPath, option.arg.switch) or boxGates
         elseif option.type == "group" then
             if isInlineGroup(option) then
-                indexGroup(option, path, where, joinNames(boxSection, name), outer)
+                indexGroup(option, path, where, joinNames(boxSection, name), outer, gates)
             else
                 local depth = optionsPageDepth(path)
+                local tabGates = argOf(group, "shared") and addGate(gates, groupPath, group.arg.shared, true) or gates
                 if #path >= depth then
-                    addEntry(option, path, name, where, "")
+                    addEntry(option, path, name, where, "").gates = tabGates
                 end
                 -- ("Options", the name of the group with today's main tabs, tells nothing)
-                indexGroup(option, path, path[1] == "Tabs" and #path == 1 and "" or joinNames(where, name), "")
+                indexGroup(option, path, path[1] == "Tabs" and #path == 1 and "" or joinNames(where, name), "", nil, tabGates)
             end
         elseif option.type ~= "description" and name ~= "" then
             local entry = addEntry(option, path, name, where, section)
-            entry.switch = switch
+            entry.switch, entry.gates = switch, gates
+            local needs = argOf(option, "needs")
+            if type(needs) == "table" then
+                entry.gates = addGate(gates, {}, table.concat(needs, PATH_KEY))
+            elseif needs then
+                entry.gates = addGate(gates, groupPath, needs)
+            end
             if option.type == "toggle" or option.type == "select" and not option.dialogControl then
                 switch = entry
                 if not hasHeader then outer = entry end
             end
-            if type(group.arg) == "table" and group.arg.switch == key and not isInlineGroup(group) then
-                pageSwitch[table.concat(path, PATH_KEY, 1, #path - 1)] = entry
-            end
-            if key == "SpeechEnabled" then
-                speechSwitch = entry
-            elseif type(key) == "string" and key:find("UseMinimapSettings$") then
-                -- (the switch is above the tabs it shows: Markers and Texts, in the same group)
-                sharedSwitch[table.concat(path, PATH_KEY, 1, #path - 1)] = entry
-            end
+            if key == "SpeechEnabled" then speechSwitch = entry end
         end
         path[#path] = nil
     end
 end
 
 local function buildIndex()
-    index, sharedSwitch, pageSwitch, speechSwitch = {}, {}, {}, nil
-    indexGroup(Addon.Options, {}, "", "")
+    index, entryAt, speechSwitch = {}, {}, nil
+    indexGroup(Addon.Options, {}, "", "", nil, {})
 end
 
 -- The options changed (a source registered late): index them again on the next search
@@ -325,10 +346,11 @@ local function foldKey(entry)
 end
 
 -- Results for the text, best first: { entry, hidden = not shown now, entries = the same setting of
--- several pointer types, best first }. Also returns how many there are beyond the limit.
+-- several pointer types, best first }. Also returns whether there are more than the limit. Only what can
+-- be reached is listed or counted.
 function searchOptions(text, limit)
     local words, query = queryWords(text)
-    if #query < 2 or #words == 0 then return {}, 0 end
+    if #query < 2 or #words == 0 then return {}, false end
     if not index then buildIndex() end
 
     local found = {}
@@ -359,24 +381,31 @@ function searchOptions(text, limit)
         local key = foldKey(result.entry)
         local first = key and folded[key]
         if first then
-            first.entries[#first.entries + 1] = result.entry
+            first.members[#first.members + 1] = result
         else
-            result.entries = { result.entry }
+            result.members = { result }
             if key then folded[key] = result end
             results[#results + 1] = result
         end
     end
     -- a hidden setting that no switch shows is left out: most often its addon isn't loaded, and
     -- nothing about an addon that isn't there may be listed (the user's rule)
-    local shown, more = {}, 0
+    local shown = {}
     for _, result in ipairs(results) do
-        if #shown == limit then
-            more = more + 1
-        elseif not result.hidden or shownOptionFor(result.entry) then
-            shown[#shown + 1] = result
+        local entries, best = {}, nil
+        for _, member in ipairs(result.members) do
+            if not member.hidden or shownOptionFor(member.entry) then
+                if #shown == limit then return shown, true end
+                best = best or member
+                entries[#entries + 1] = member.entry
+            end
+        end
+        if best then
+            best.entries, best.members = entries, nil
+            shown[#shown + 1] = best
         end
     end
-    return shown, more
+    return shown, false
 end
 
 local function isShown(entry)
@@ -399,15 +428,30 @@ local function switchValue(entry)
     end
     -- (a setting of the profile itself, shown among a pointer's)
     if values[key] == nil then values = Options end
-    if entry.option.type == "select" and type(values[key]) == "string" or type(values[key]) == "boolean" then
+    local kind, valueType = entry.option.type, type(values[key])
+    if kind == "toggle" and valueType == "boolean"
+        or kind == "select" and (valueType == "string" or valueType == "number")
+        or kind == "range" and valueType == "number" then
         return values, key
     end
 end
 
+-- Asks something with a setting changed: puts the value in, calls the function, and puts the old value
+-- back whatever happens. Returns the function's result, nil if it failed (= not known). Nothing else runs
+-- in between, but an option's 'hidden' may be another addon's function: it must only read, and with
+-- optionProbe on its errors are neither reported nor counted (readOption, API.lua).
+local function withValue(values, key, value, ask, ...)
+    local now, probing = values[key], optionProbe
+    values[key], optionProbe = value, true
+    local ok, result = pcall(ask, ...)
+    values[key], optionProbe = now, probing
+    if ok then return result end
+end
+
 -- Would the entry be shown with the switch the other way round (a list: with another choice), and
--- with a second one too? Turns them only for the question (nothing else runs in between, and hidden
--- functions only read).
+-- with a second one too?
 local function shownWithSwitched(entry, first, second)
+    if first.option.type == "range" then return false end
     local values, key = switchValue(first)
     if not values then return false end
     local function shown()
@@ -415,19 +459,12 @@ local function shownWithSwitched(entry, first, second)
         return isShown(entry)
     end
     local now = values[key]
-    local result = false
-    if type(now) == "boolean" then
-        values[key] = not now
-        result = shown()
-    else
-        local choices = readOption("values", first.option, first.path)
-        for choice in pairs(type(choices) == "table" and choices or {}) do
-            values[key] = choice
-            result = result or shown()
-        end
+    if type(now) == "boolean" then return withValue(values, key, not now, shown) or false end
+    local choices = readOption("values", first.option, first.path)
+    for choice in pairs(type(choices) == "table" and choices or {}) do
+        if withValue(values, key, choice, shown) then return true end
     end
-    values[key] = now
-    return result
+    return false
 end
 
 -- Does the switch decide whether the entry is shown: "hides" = it is shown now and wouldn't be with the
@@ -440,50 +477,21 @@ function switchEffect(entry, switch)
     end
     local values, key = switchValue(switch)
     if not values then return nil end
-    local now = values[key]
-    local hides = false
-    if type(now) == "boolean" then
-        values[key] = not now
-        hides = not isShown(entry)
-    else
-        if not switch.choices then
-            local choices = readOption("values", switch.option, switch.path)
-            switch.choices = type(choices) == "table" and choices or {}
-        end
-        for choice in pairs(switch.choices) do
-            values[key] = choice
-            if not isShown(entry) then
-                hides = true
-                break
-            end
-        end
+    if type(values[key]) == "boolean" then
+        return withValue(values, key, not values[key], isShown, entry) == false and "hides" or nil
     end
-    values[key] = now
-    return hides and "hides" or nil
+    if not switch.choices then
+        local choices = readOption("values", switch.option, switch.path)
+        switch.choices = type(choices) == "table" and choices or {}
+    end
+    for choice in pairs(switch.choices) do
+        if withValue(values, key, choice, isShown, entry) == false then return "hides" end
+    end
 end
 
--- What to show for an entry: itself, or while it is hidden the switch that makes it appear (nil if
--- no switch near it does, e.g. because an addon isn't loaded)
-function shownOptionFor(entry, depth)
-    if isShown(entry) then return entry end
-    depth = depth or 1 -- how many switches deep: one can be hidden by another
-    if depth > 3 then return nil end
-    local path = entry.path
-    -- its page or tab is off: that on/off comes first, if the setting can be reached with it on
-    for count = 1, #path - 1 do
-        local page = pageSwitch[table.concat(path, PATH_KEY, 1, count)]
-        if page and page ~= entry then
-            local values, key = switchValue(page)
-            if values and values[key] == false and isShown(page) then
-                values[key] = true
-                local found = shownOptionFor(entry, depth)
-                values[key] = false
-                return found and page or nil
-            end
-        end
-    end
-    -- the switches that could: the ones above it in its section, "Use shared marker settings" of its
-    -- source, text to speech
+-- The switch near a hidden entry that shows it: one above it in its section, or text to speech; with
+-- two in the way, the one that can be reached now
+local function nearSwitchFor(entry)
     local switches = {}
     local function add(switch)
         if switch and switch ~= entry then switches[#switches + 1] = switch end
@@ -493,21 +501,48 @@ function shownOptionFor(entry, depth)
         add(switch)
         switch = switch.switch
     end
-    for count = #path - 1, 1, -1 do
-        switch = sharedSwitch[table.concat(path, PATH_KEY, 1, count)]
-        if switch then
-            add(switch)
-            break
-        end
-    end
     add(speechSwitch)
     for _, candidate in ipairs(switches) do
-        if shownWithSwitched(entry, candidate) then return shownOptionFor(candidate, depth + 1) end
+        if shownWithSwitched(entry, candidate) then return candidate end
     end
-    -- two switches in the way: the one that can be reached now comes first
     for i, first in ipairs(switches) do
         for j, second in ipairs(switches) do
             if i ~= j and isShown(first) and shownWithSwitched(entry, first, second) then return first end
         end
     end
+end
+
+-- The value that opens a gate, nil if it is open: a switch must be on ("Use shared marker settings": off),
+-- a slider not 0
+local function openingValue(gate, value)
+    if gate.shared then
+        if value == true then return false end
+    elseif value == false then
+        return true
+    elseif value == 0 then
+        return entryAt[gate.key].option.max
+    end
+end
+
+-- What to show for an entry: itself, or while it is hidden the first switch to turn on the way to it
+-- (nil if none leads there, e.g. because an addon isn't loaded)
+function shownOptionFor(entry, depth)
+    if isShown(entry) then return entry end
+    depth = depth or 1 -- a switch can be hidden by another
+    if depth > 3 then return nil end
+    -- the known ones first, from the page's on/off inward: all opened at once, only for the question
+    local first
+    local function openFrom(i)
+        local gate = entry.gates[i]
+        if not gate then return isShown(entry) and entry or nearSwitchFor(entry) end
+        local switch = entryAt[gate.key]
+        local values, key
+        if switch and switch ~= entry then values, key = switchValue(switch) end
+        local value = values and openingValue(gate, values[key])
+        if value == nil then return openFrom(i + 1) end
+        first = first or switch
+        return withValue(values, key, value, openFrom, i + 1)
+    end
+    local found = openFrom(1)
+    if found then return shownOptionFor(first or found, depth + 1) end
 end

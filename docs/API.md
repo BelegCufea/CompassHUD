@@ -92,7 +92,7 @@ Registers a marker source and returns its [handle](#the-handle). Errors in `def`
 | `staysOnHUD` | function(marker) → boolean | True: when the marker is outside the compass's field of view, it stays at the compass's edge on its side, like the pointers with `Pointers stay on HUD` (with the player's out-of-HUD indicator). For one marker that leads somewhere, e.g. CompassHUD's Polestar leg end. Added in CompassHUD 2.5.0. |
 | `defaults` | table | Your defaults for [shared settings](#shared-settings), e.g. `{ Radius = 0 }`. Unknown names are ignored. |
 | `options` | list | [Your own settings](#your-own-settings) on the options page. |
-| `speech` | table | `{ default }`: whether `Use text to speech` on the source's options page starts on; off unless `default = true`. (`name` and `desc`, used by older versions on the Speech tab, are ignored.) |
+| `speech` | table | `{ name, desc, default }`: the source's `Use text to speech` option on its own options page. `name` is added to its label in brackets, `desc` replaces its description; it starts off unless `default = true`. |
 
 A new source is **off** until the player turns it on (`Enabled` on its options page). Scans
 don't run inside instances (dungeons, raids, ...), where the compass is hidden.

@@ -1451,6 +1451,7 @@ Addon.Options = {
                             min = 0,
                             max = 100,
                             step = 5,
+                            arg = { needs = "GlowEaseAfter" }, -- (for the search)
                             disabled = function() return not Options.GlowEnabled or Options.GlowEaseAfter == 0 end,
                         },
                         GlowSuper = {
@@ -1621,7 +1622,8 @@ SupertrackerOptions = {
                     desc = "Show a small indicator that the pointer is out of the HUD boundaries. Only show this for textures that don't have Edge rotation enabled.",
                     width = 1.5,
                     order = 60,
-                    disabled = function() return not Addon.db.profile.PointerStay end,
+                    -- (also for markers that stay at the edge, e.g. Polestar's leg end)
+                    disabled = function() return not (Options.PointerStay or markersCanStay()) end,
                 },
                 HeaderNavigation = { type = "header", order = 62, name = "Navigation" },
                 OtherZonePointer = {
@@ -2208,7 +2210,7 @@ GroupOptions = {
                     type = "input",
                     order = 140,
                     name = "Custom atlas ID",
-                    desc = "AtlasID of the texture. You can enter your own. Try WeakAuras' internal texture browser to pick one.",
+                    desc = "AtlasID of the texture. You can enter your own.",
                     width = "full",
                     get = function()
                         return Addon.db.profile.GroupTexture
@@ -2330,7 +2332,7 @@ GroupOptions = {
                     type = "input",
                     order = 240,
                     name = "Custom atlas ID",
-                    desc = "AtlasID of the texture. You can enter your own. Try WeakAuras' internal texture browser to pick one.",
+                    desc = "AtlasID of the texture. You can enter your own.",
                     width = "full",
                     get = function()
                         return Addon.db.profile.GroupZoneTexture
@@ -2820,6 +2822,7 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
             max = 1,
             step = 0.01,
             isPercent = true,
+            arg = { needs = prefix .. "TextsDegrees" }, -- (for the search)
             disabled = function() return Options[prefix .. "TextsDegrees"] == 0 end,
         },
     }
@@ -2843,6 +2846,7 @@ local function ownMarkerSettingsTab(order, switchKey, desc, set, markers, texts)
         order = order,
         name = "Markers and texts",
         childGroups = "tab",
+        arg = { shared = switchKey }, -- (for the search: turned off, it shows the tabs)
         args = {
             [switchKey] = { type = "toggle", order = 1, name = USE_SHARED_NAME, desc = desc, width = "full", set = set },
             Settings = { type = "group", order = 10, name = "Markers", hidden = usesShared, args = markers },
@@ -2899,10 +2903,12 @@ function markerModuleOptions(prefix, info)
         ["Speech" .. prefix] = {
             type = "toggle",
             order = 22,
-            name = "Use text to speech",
-            desc = "Read out the " .. what .. " you face. Text to speech itself is turned on on the Speech tab.",
+            -- (the source's own name and text for it: registerMarkerSource's 'speech', docs/API.md)
+            name = "Use text to speech" .. (info.speechName and " (" .. info.speechName .. ")" or ""),
+            desc = (info.speechDesc or "Read out the " .. what .. " you face.")
+                .. " Text to speech itself is turned on on the Speech tab.",
             width = 1.2,
-            disabled = function() return not Options.SpeechEnabled end,
+            disabled = function() return not speechOn() end,
         },
     }
     for key, option in pairs(info.extraArgs or {}) do
@@ -3142,6 +3148,8 @@ local function hideSwitchedOff(group)
                 parent = parent.args and parent.args[path[#path]]
             end
             path[#path + 1] = key
+            -- (a switch that can't be used, e.g. no text to speech in this client: it is off, whatever is saved)
+            if isOptionLeftOut(switch, path) then return true end
             local on = readOption("get", switch, path) and true or false
             return on == (whileOn or false) or optionHidden({ hidden = hidden }, info)
         end
@@ -3597,7 +3605,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "input",
             order = 150,
             name = "Custom atlas ID",
-            desc = "AtlasID of the texture. You can enter your own. Try WeakAuras' internal texture browser to pick one.",
+            desc = "AtlasID of the texture. You can enter your own.",
             width = "full",
             get = function()
                 return Addon.db.profile.Pointers[pointerKey].atlasID
@@ -3673,7 +3681,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "input",
             order = 250,
             name = "Custom atlas ID",
-            desc = "AtlasID of the texture. You can enter your own. Try WeakAuras' internal texture browser to pick one.",
+            desc = "AtlasID of the texture. You can enter your own.",
             width = "full",
             get = function()
                 return Addon.db.profile.Pointers[pointerKey].atlasAltID
@@ -3969,7 +3977,7 @@ function Addon:ConstructDefaultsAndOptions()
                 name = "Use text to speech",
                 desc = "Read out the crazy arrow's waypoint when you face it. Text to speech itself is turned on on the Speech tab.",
                 width = "full",
-                disabled = function() return not Options.SpeechEnabled end,
+                disabled = function() return not speechOn() end,
                 get = function() return Options.SpeechTomTomArrow end,
                 set = function(_, value) Options.SpeechTomTomArrow = value end,
             },
@@ -4024,21 +4032,44 @@ function Addon:ConstructDefaultsAndOptions()
     -- sources registered through the public interface (API.lua) bring their own page
     for _, source in ipairs(markerModules) do
         if source.prefix == "Questie" then
-            -- for the glow (Glow.lua), but about Questie: on Questie's page
-            source.optionsPage.args.Settings.args.GlowQuestieAreas = {
-                type = "toggle",
-                order = 15,
-                name = "Keep the game's quest areas on for the glow",
-                desc = "Questie's icon themes 'Questie' and 'pfQuest' switch the game's own quest areas off, and then there is no area for the compass to glow in (Glow tab). This keeps them on.\n\nThe game's own quest markers then appear on the map and minimap next to Questie's icons. It is set when you switch this, at login and after you change Questie's icon theme; switching it off puts back what Questie's theme wants.",
-                width = "full",
-                disabled = function() return not (glowQuestieAvailable() and glowAvailable() and Options.GlowEnabled) end,
-                set = function(_, value)
-                    Options.GlowQuestieAreas = value
-                    if value then applyQuestieAreas() else applyQuestieAreas(true) end
-                end,
+            -- its icons, and a setting for the glow (Glow.lua) that works without them: two tabs
+            local icons = source.optionsPage
+            TrackingOption.args.Questie = {
+                type = "group",
+                order = icons.order,
+                name = "Questie",
+                childGroups = "tab",
+                hidden = icons.hidden,
+                args = {
+                    Icons = icons,
+                    QuestAreas = {
+                        type = "group",
+                        order = 20,
+                        name = "Quest areas",
+                        hidden = function() return not glowAvailable() end,
+                        args = {
+                            QuestAreasNote = {
+                                type = "description",
+                                order = 1,
+                                name = "This is for the glow, which is off now (Glow tab).",
+                                fontSize = "medium",
+                                hidden = function() return Options.GlowEnabled end,
+                            },
+                            GlowQuestieAreas = {
+                                type = "toggle",
+                                order = 10,
+                                name = "Keep the game's quest areas on for the glow",
+                                desc = "Questie's icon themes 'Questie' and 'pfQuest' switch the game's own quest areas off, and then there is no area for the compass to glow in (Glow tab). This keeps them on while the glow is on.\n\nThe game's own quest markers then appear on the map and minimap next to Questie's icons. It is set when you switch this or the glow, at login and after you change Questie's icon theme; switching this or the glow off puts back what Questie's theme wants.",
+                                width = "full",
+                                arg = { needs = { "Tabs", "Glow", "GlowEnabled" } }, -- (for the search)
+                                disabled = function() return not Options.GlowEnabled end,
+                            },
+                        },
+                    },
+                },
             }
-        end
-        if source.optionsPage and not onPolestarPage[source.prefix] and source.optionsPage ~= tomTomPage then
+            icons.name, icons.order = "Minimap icons", 10
+        elseif source.optionsPage and not onPolestarPage[source.prefix] and source.optionsPage ~= tomTomPage then
             TrackingOption.args[source.prefix] = source.optionsPage
         end
     end

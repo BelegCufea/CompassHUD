@@ -259,7 +259,14 @@ local function sourceOptionArgs(source, handle, options, defaults)
         -- hidden while it returns true (e.g. a setting that only matters when another is on;
         -- hideUnusableOptions turns 'disabled' into 'hidden')
         local disabled = protect(source, option.disabled)
-        if disabled then arg.disabled = function() return disabled(handle) and true or false end end
+        if disabled then
+            arg.disabled = function()
+                -- asked with a setting changed only for the question (withValue, OptionsSearch.lua): an
+                -- error says nothing about the source as it is, so it isn't counted
+                if optionProbe and not source.failed then return option.disabled(handle) and true or false end
+                return disabled(handle) and true or false
+            end
+        end
         if kind == "range" then
             local min = type(option.min) == "number" and option.min or 0
             local max = type(option.max) == "number" and option.max or 1
@@ -358,7 +365,7 @@ function API.RegisterMarkerSource(def)
     end
     source.defaults = defaults
     local speech = type(def.speech) == "table" and def.speech or {}
-    -- (no name: its toggle is only on its own page, not on the Speech tab)
+    -- (no name here: its toggle is only on its own page, below, not on the Speech tab)
     source.speech = { default = speech.default and true or false }
 
     registerMarkerSource(source)
@@ -378,6 +385,8 @@ function API.RegisterMarkerSource(def)
         what = type(def.what) == "string" and def.what or "marker",
         titleHeader = type(def.titleHeader) == "string" and def.titleHeader or "Name",
         extraArgs = extraArgs,
+        speechName = type(speech.name) == "string" and speech.name or nil,
+        speechDesc = type(speech.desc) == "string" and speech.desc or nil,
     })
 
     -- registered after CompassHUD set up its settings (another addon): add them now
