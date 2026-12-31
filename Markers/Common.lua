@@ -275,8 +275,43 @@ function getPointerCategory(questID, questType)
     return category
 end
 
+-- Which pointer types this game client can show. The game doesn't say it: WoW: Forever knows every
+-- quest type of Retail but uses only a few. So there the options show the types that are always
+-- possible and those this client has shown to exist: a quest of the type was tracked, was on the map
+-- or in the quest log (kept for the account in db.global.SeenPointerTypes). Only the options are
+-- hidden: a pointer of a type seen for the first time works right away, and its page appears.
+local ALWAYS_POSSIBLE = {
+    [questUnknown] = true, [corpse] = true, [mapPin] = true, [selectedPin] = true,
+    [tomTom] = true, [shortestPath] = true, [polestar] = true,
+    [Enum.QuestClassification.Normal] = true,
+}
+local LOG_CHECK_SECONDS = 1
+local logCheckedAt
+
+local function pointerTypeSeen(category)
+    if IS_FOREVER and questPointers[category] and not ALWAYS_POSSIBLE[category] then
+        Addon.db.global.SeenPointerTypes[category] = true
+    end
+end
+
+function isPointerTypeUsable(category)
+    if not IS_FOREVER or ALWAYS_POSSIBLE[category] or Addon.db.global.ShowAllPointerTypes then return true end
+    local now = GetTime()
+    if not logCheckedAt or now - logCheckedAt > LOG_CHECK_SECONDS then
+        logCheckedAt = now
+        for i = 1, C_QuestLog.GetNumQuestLogEntries() or 0 do
+            local info = GetQuestInfo(i)
+            if info and not info.isHeader and info.questID then
+                pointerTypeSeen(getPointerCategory(info.questID, 0))
+            end
+        end
+    end
+    return Addon.db.global.SeenPointerTypes[category] or false
+end
+
 function getPointerType(questID, questType)
     local questClassification = getPointerCategory(questID, questType)
+    pointerTypeSeen(questClassification)
     return questPointerIdent .. (questPointers[questClassification] and questClassification or questUnknown)
 end
 

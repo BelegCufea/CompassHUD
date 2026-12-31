@@ -30,7 +30,8 @@ local fill, newText, lineButton, flatBackdrop = FlatUI.fill, FlatUI.text, FlatUI
 -- (The prototype has three; the search opens any page.)
 local sidebar = {
     { header = "Markers" },
-    { name = "World quest pointer", path = { "Supertracker", "Pointers", questPointerIdent .. Enum.QuestClassification.WorldQuest } },
+    { name = "Quest pointer", path = { "Supertracker", "Pointers", questPointerIdent .. Enum.QuestClassification.Normal } },
+    { name = "Pointer presets", path = { "Supertracker", "Pointers", "Presets" } },
     { header = "Addons" },
     { name = "Polestar", path = { "TrackingIntegrations", "Polestar" } },
     { name = "Questie", path = { "TrackingIntegrations", "Questie" } },

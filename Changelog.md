@@ -1,3 +1,14 @@
+# Unreleased
+
+## Changed
+
+- **Only the quest types your game uses** (`Supertracker → Pointers`, WoW: Forever): the list shows the types CompassHUD has seen in your quest log, on the map or tracked; a new one appears by itself. `Presets → Show all quest types` brings back the full list.
+- **Copying pointer settings** (`Supertracker → Pointers`): the question now says what is copied where.
+
+## Fixed
+
+- **Supertrack keybind** (`Tracking → Shared settings → Supertrack keybind`): a message when it can't be changed in combat, and a key the game refuses no longer clears the old one.
+
 # v2.6.3 (31.12.2026)
 
 ## New

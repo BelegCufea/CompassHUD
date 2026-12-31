@@ -3025,7 +3025,7 @@ POITrackOptions = minimapIconsOptionsPage()
 function Addon:GetPointerTypes()
     local pointerTypes = {}
     for k, v in pairs(Options.Pointers) do
-        pointerTypes[k] = v.name
+        if isPointerTypeUsable(v.value) then pointerTypes[k] = v.name end
     end
 
     return pointerTypes
@@ -3265,6 +3265,9 @@ function Addon:ConstructDefaultsAndOptions()
                 name = v,
                 width = 5/6,
             }
+            for _, part in ipairs({ "AvailablePreview_", "TurnInPreview_", "QuestType_" }) do
+                previews[part .. k].hidden = function() return not isPointerTypeUsable(k) end
+            end
         end
     end
 
@@ -3274,6 +3277,20 @@ function Addon:ConstructDefaultsAndOptions()
         order = 0,
         name = "|A:CreditsScreen-Assets-Buttons-FastForward:18:18|a |cnPURE_GREEN_COLOR:Presets|r |A:CreditsScreen-Assets-Buttons-Rewind:18:18|a",
         args = {
+            -- (for the account, not in the profile: about this client, not about the compass)
+            ShowAllPointerTypes = {
+                type = "toggle",
+                order = 5,
+                name = "Show all quest types",
+                desc = "WoW: Forever uses only some of the game's quest types. The list of pointers has the ones CompassHUD has seen in your quest log, on the map or tracked; a new one appears by itself. Turn this on to see all of them.",
+                width = "full",
+                hidden = function() return not IS_FOREVER end,
+                get = function() return Addon.db.global.ShowAllPointerTypes end,
+                set = function(_, value)
+                    Addon.db.global.ShowAllPointerTypes = value
+                    AceConfigRegistry:NotifyChange(Const.METADATA.NAME)
+                end,
+            },
             PointersPreset = {
                 type = "select",
                 order = 10,
@@ -3398,6 +3415,7 @@ function Addon:ConstructDefaultsAndOptions()
         -- options
         pointersOptionsArgs[questPointerIdent .. k] = {
             type = "group",
+            hidden = function() return not isPointerTypeUsable(k) end,
             order = k+10,
             childGroups = "tab",
             name = v,
