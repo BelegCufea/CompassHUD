@@ -227,6 +227,8 @@ local function nestItems(items)
     local function parentOf(item, effect)
         -- (only a function can depend on a switch)
         if not item.option or item.choice ~= nil then return nil end
+        -- (arg.flat: stays beside its switch)
+        if type(item.option.arg) == "table" and item.option.arg.flat then return nil end
         if type(item.option.hidden) ~= "function" and item.kind ~= "left" then return nil end
         for i = #switches, 1, -1 do
             if switchEffect(item, switches[i]) == effect then return switches[i] end
@@ -614,6 +616,7 @@ local function placeTabs(strips, parent, top, width)
             end
             button:SetPoint("TOPLEFT", left, -top)
             button:SetScript("OnClick", function()
+                stopFindingOption() -- (going elsewhere by hand, OptionsWindow.lua)
                 selectedTabs[pathKey(strip.path)] = tab.key
                 redraw()
             end)

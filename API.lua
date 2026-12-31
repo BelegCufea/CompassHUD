@@ -396,6 +396,7 @@ function API.RegisterMarkerSource(def)
     -- registered after CompassHUD set up its settings (another addon): add them now
     if Addon.db then
         Addon.db:RegisterDefaults(Addon.Defaults)
+        source.optionsPage.order = ADDON_PAGE_ORDER -- (OptionsLayout.lua: among the others, A to Z)
         TrackingOption.args[id] = source.optionsPage
         hideUnusableOptions(source.optionsPage) -- (Options.lua; the others got it at setup)
         AceConfigRegistry:NotifyChange(Addon.CONST.METADATA.NAME)

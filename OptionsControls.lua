@@ -849,7 +849,6 @@ function cancelOptionDialogs()
     FlatUI.closeColorPicker()
     if question then question:Hide() end
     if textDialog then textDialog:Hide() end
-    StaticPopup_Hide(copyPointersDialogName)
     closeList()
 end
 
@@ -947,6 +946,18 @@ function controls.keybinding(parent)
     placeLabel(row, field)
     addTooltip(row, field)
 
+    -- takes the key away (Esc only cancels)
+    local clear = FlatUI.lineButton(field, 20, { { -3, -3, 3, 3 }, { -3, 3, 3, -3 } })
+    clear:SetPoint("RIGHT", -2, 0)
+    clear:SetScript("OnClick", function() row.setting.set("") end)
+    clear:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:SetText("Clear the key", unpack(COLORS.gold))
+        GameTooltip:Show()
+    end)
+    clear:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    clear:HookScript("OnHide", function() GameTooltip:Hide() end)
+
     local function showKey()
         chosen:SetText(row.value ~= "" and row.value or "Not bound")
         chosen:SetTextColor(unpack(row.value ~= "" and COLORS.text or COLORS.dim))
@@ -957,8 +968,9 @@ function controls.keybinding(parent)
         field:EnableMouseWheel(waiting)
         field:EnableGamePadButton(waiting)
         useField(field, waiting)
+        clear:SetShown(not waiting and row.value ~= "")
         if waiting then
-            chosen:SetText("Press a key (Esc: none)")
+            chosen:SetText("Press a key (Esc cancels)")
             chosen:SetTextColor(unpack(COLORS.cyan))
         else
             showKey()
@@ -967,12 +979,12 @@ function controls.keybinding(parent)
     local function bind(key)
         if MODIFIER_KEYS[key] then return end
         if key == "ESCAPE" then
-            key = ""
-        else
-            if IsShiftKeyDown() then key = "SHIFT-" .. key end
-            if IsControlKeyDown() then key = "CTRL-" .. key end
-            if IsAltKeyDown() then key = "ALT-" .. key end
+            wait(false)
+            return
         end
+        if IsShiftKeyDown() then key = "SHIFT-" .. key end
+        if IsControlKeyDown() then key = "CTRL-" .. key end
+        if IsAltKeyDown() then key = "ALT-" .. key end
         wait(false)
         row.setting.set(key)
     end

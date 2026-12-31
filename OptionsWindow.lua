@@ -106,15 +106,21 @@ local function refreshSidebar()
     list:ScrollTo(position)
 end
 
+-- The path of the first page in the sidebar (Overview)
+local function firstPage()
+    sidebar = sidebar or optionsSidebar()
+    for _, item in ipairs(sidebar) do
+        if item.path then return { unpack(item.path) } end
+    end
+end
+
 -- Draws the page again: after a change made elsewhere, and when the page is opened
 local function drawPage()
     if not window or not window:IsShown() or not currentPath then return end
     -- the page may be gone (its addon's options are hidden now)
     if visibleOptionDepth(currentPath) < #currentPath then
         releaseOptionsPage()
-        window.title:SetText(APP_NAME)
-        refreshSidebar()
-        return
+        currentPath = firstPage()
     end
     window.title:SetText((readOption("name", groupAt(currentPath), currentPath)))
     refreshSidebar()
@@ -229,13 +235,21 @@ end
 
 -- What to do with the switch in the way
 local function stepText(entry)
-    local kind, what = entry.option.type, "Change"
+    local kind, what, value = entry.option.type, "Change", ""
+    local name = entryName(entry)
     if kind == "toggle" then
         what = readOption("get", entry.option, entry.path) and "Turn off" or "Turn on"
+        -- (a page's or tab's own switch is only called "Enabled": the page's name says more)
+        if entry.section == "" and (entry.name == "Enabled" or entry.name == "Show") then
+            name = entry.where:match("([^>]+)$"):gsub("^ ", "")
+        end
     elseif kind == "range" then
-        what = "Set above 0:"
+        what, value = "Set", " above 0"
+    elseif kind == "select" then
+        local choice = finding and openingChoice(finding.entry, entry)
+        if choice then what, value = "Set", " to \"" .. choice .. "\"" end
     end
-    return ("%s \"%s\" (%s)"):format(what, entryName(entry), entry.where)
+    return ("%s \"%s\"%s (%s)"):format(what, name, value, entry.where)
 end
 
 local function stopFinding()
@@ -692,6 +706,8 @@ AceConfigRegistry.RegisterCallback("CompassHUDOptionsWindow", "ConfigTableChange
     dropOptionsIndex()
     sidebar = nil
     redrawSoon()
+    -- (the search under way: a source that came late may be a result now)
+    if window and window.results:IsShown() then updateResults() end
 end)
 -- (Addon:RefreshConfig)
 refreshOptionsWindow = redrawSoon
@@ -715,20 +731,9 @@ function Addon:OpenOptions(page)
     if not window then createWindow() end
     window:Show()
     if optionsPages[page] then
-        openPath(optionsPages[page])
-        return
-    end
-    if currentPath then
-        openPath(currentPath)
-        return
-    end
-    -- the first page
-    sidebar = sidebar or optionsSidebar()
-    for _, item in ipairs(sidebar) do
-        if item.path then
-            openPath(item.path)
-            return
-        end
+        openPage(optionsPages[page])
+    else
+        openPath(currentPath or firstPage())
     end
 end
 

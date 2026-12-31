@@ -317,6 +317,7 @@ local function take(path, from)
 end
 
 local ORDER_STEP = 10
+ADDON_PAGE_ORDER = 100 -- the same for every addon's page (also one that comes late, API.lua)
 
 -- Fills args with the contents, in their order, the first one after 'order'
 local function place(args, contents, from, order)
@@ -469,7 +470,7 @@ function buildOptionsLayout(addons)
         order = order + ORDER_STEP
         if spec.addons then
             addons.order, addons.name = order, "Addons"
-            for _, page in pairs(addons.args) do page.order = 100 end -- (A to Z)
+            for _, page in pairs(addons.args) do page.order = ADDON_PAGE_ORDER end -- (A to Z)
             pages.Addons = addons
         elseif spec.key and not spec.profiles then
             local page = makeGroup(spec, order)
@@ -479,7 +480,6 @@ function buildOptionsLayout(addons)
             spec.order = order
         end
     end
-    pages.TrackingKey.args.ToMinimapIcons.hidden = trackingKeyHasIcons
     pages.QuestAreas.args.ToRoute.hidden = function() return not glowAvailable() end -- (nothing there then)
     connectFeatures(pages)
     for name, group in pairs(groups) do reportForgotten(name, group.args) end

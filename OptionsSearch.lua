@@ -29,6 +29,7 @@ local SAME_WORDS = {
     { "opacity", "transparency", "alpha" },
     { "size", "scale" },
     { "strata", "layer" },
+    { "position", "place", "move" },
     { "keybind", "keybinding", "hotkey" },
     { "speech", "voice", "tts" },
     { "meters", "metres", "yards" },
@@ -153,8 +154,13 @@ function sortedOptionKeys(args, path)
 end
 
 -- The choices of a dropdown as text (not of font, texture and border lists)
+-- arg.findChoices: they are given by a function of ours, asked when the index is built
 local function choicesText(option)
     local values = option.values
+    if type(values) == "function" and type(option.arg) == "table" and option.arg.findChoices then
+        local ok, list = pcall(values)
+        values = ok and list
+    end
     if type(values) ~= "table" or option.dialogControl then return "" end
     local texts = {}
     for _, text in pairs(values) do
@@ -232,7 +238,8 @@ local function indexGroup(group, path, where, section, outer, gates)
                 indexGroup(option, path, joinNames(where, name), "", nil, tabGates)
             end
         elseif option.type ~= "description" and name ~= "" and not argOf(option, "noSearch") then
-            local entry = addEntry(option, path, name, where, section)
+            -- (arg.section: what it belongs to, where the page shows that beside it)
+            local entry = addEntry(option, path, name, where, joinNames(section, argOf(option, "section") or ""))
             entry.switch, entry.gates = switch, gates
             local needs = argOf(option, "needs")
             if type(needs) == "table" then
@@ -423,6 +430,13 @@ end
 -- A pointer type's settings are in Options.Pointers: under the key of its group, or, on the page of
 -- another addon, the key in the group's 'arg'.
 local function switchValue(entry)
+    -- (arg.store: in a table of its own, e.g. the minimap icons' filters)
+    local store = argOf(entry.option, "store")
+    if store then
+        local values, storeKey = Options[store], entry.option.arg.storeKey
+        if type(values[storeKey]) == "boolean" then return values, storeKey end
+        return nil
+    end
     local path = entry.path
     local key = path[#path]
     local values = Options
@@ -529,6 +543,20 @@ local function openingValue(gate, value)
     elseif value == 0 then
         return entryAt[gate.key].option.max
     end
+end
+
+-- The one choice of a list that shows the entry, as text; nil if there are several or none
+function openingChoice(entry, list)
+    local values, key = switchValue(list)
+    local choices = values and readOption("values", list.option, list.path)
+    local opening
+    for choice, text in pairs(type(choices) == "table" and choices or {}) do
+        if withValue(values, key, choice, isShown, entry) then
+            if opening then return nil end
+            opening = text
+        end
+    end
+    return type(opening) == "string" and plainText(opening) or nil
 end
 
 -- What to show for an entry: itself, or while it is hidden the first switch to turn on the way to it

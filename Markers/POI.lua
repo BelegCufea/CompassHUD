@@ -335,16 +335,26 @@ local function faceTrackedIcon()
         end
     end
     -- in front of the player and on the part of the way around the compass shows, not beside or behind
-    if best and math.abs(best.angle) > math.rad(math.min(Options.SupertrackDegrees, Options.Degrees / 2)) then
+    -- (the edge of the field of view itself is outside, as where the markers are drawn)
+    local angle = best and math.abs(best.angle)
+    if best and (angle > math.rad(Options.SupertrackDegrees) or angle >= math.rad(Options.Degrees / 2)) then
         return nil
     end
     return best, bestModule
 end
 
 function supertrackPOITrack()
-    if not player.uiMapID or not Addon:IsEnabled() then return end
+    if not player.uiMapID or not hudReady() then return end
 
-    local poi, module = faceTrackedIcon()
+    -- while the compass is hidden nothing is updated: where the player and the markers are now
+    -- (in an instance without a facing there is nothing to face)
+    if not HUD:IsShown() then
+        updatePlayerCoords()
+        for _, source in ipairs(markerModules) do source.throttle = math.huge end
+        setAllMarkerSources()
+    end
+    local poi, module
+    if not player.inInstance then poi, module = faceTrackedIcon() end
     if not poi then
         UIErrorsFrame:AddMessage("CompassHUD: no marker to track in front of you.", 1, 0.82, 0)
         return

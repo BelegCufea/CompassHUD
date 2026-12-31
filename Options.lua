@@ -218,8 +218,8 @@ Addon.Options = {
                             set = function(_, value)
                                 if value == "PIXELS" and Options.SizeMode ~= "PIXELS" then
                                     -- start from the current size
-                                    Options.Width = round(HUD:GetWidth())
-                                    Options.Height = round(HUD:GetHeight())
+                                    local width, height = compassSize()
+                                    Options.Width, Options.Height = round(width), round(height)
                                 end
                                 Options.SizeMode = value
                                 Addon:UpdateHUDSettings()
@@ -1371,7 +1371,7 @@ Addon.Options = {
                             type = "select",
                             order = 70,
                             name = "Voice",
-                            arg = { wide = true }, -- (the voices' names are long)
+                            arg = { wide = true, findChoices = true }, -- (the voices' names are long)
                             values = function() return getSpeechVoices() end,
                             disabled = function() return not Options.SpeechEnabled end,
                         },
@@ -1848,14 +1848,18 @@ end
 -- each type with options of its own. The values are kept in POITrackFilter / POITrackWholeZone.
 local ANY_DISTANCE_DESC = "Show these icons at any distance, not only within the scanning radius: everything the game lists for the current map (for flight points this can be the whole continent)."
 
--- a checkbox for one entry of the POITrackFilter or POITrackWholeZone table
-local function filterToggle(order, name, desc, tableName, key, width)
+-- a checkbox for one entry of the POITrackFilter or POITrackWholeZone table (arg.store: where its value
+-- is, for the search)
+--   shownWith  key in POITrackFilter that has to be on for this one to mean anything
+local function filterToggle(order, name, desc, tableName, key, width, shownWith)
     return {
         type = "toggle",
         order = order,
         name = name,
         desc = desc,
         width = width,
+        arg = { store = tableName, storeKey = key },
+        disabled = shownWith and function() return not Addon.db.profile.POITrackFilter[shownWith] end or nil,
         get = function() return Addon.db.profile[tableName][key] or false end,
         set = function(_, value)
             Addon.db.profile[tableName][key] = value
@@ -1881,7 +1885,10 @@ local placeArgs = {}
 for index, place in ipairs(placeTypes) do
     local key, label = place[1], place[2]
     placeArgs[key .. "Show"] = filterToggle(index * 10, label, nil, "POITrackFilter", key, 1.2)
-    placeArgs[key .. "AnyDistance"] = filterToggle(index * 10 + 1, "Any distance", ANY_DISTANCE_DESC, "POITrackWholeZone", key, 0.9)
+    local anyDistance = filterToggle(index * 10 + 1, "Any distance", ANY_DISTANCE_DESC, "POITrackWholeZone", key, 0.9, key)
+    -- (beside its place, not under it; the search says which place it is for)
+    anyDistance.arg.flat, anyDistance.arg.section = true, label
+    placeArgs[key .. "AnyDistance"] = anyDistance
     placeArgs[key .. "Break"] = { type = "description", order = index * 10 + 2, name = "", width = "full" }
 end
 
@@ -1905,8 +1912,8 @@ local poiTrackFilterArgs = {
         name = "Flight points",
         args = {
             Show = filterToggle(1, "Show", "Flight points of your faction.", "POITrackFilter", poiTypeEnum.TAXI, 0.5),
-            AnyDistance = filterToggle(2, "Any distance", ANY_DISTANCE_DESC, "POITrackWholeZone", poiTypeEnum.TAXI, 0.8),
-            Closest = filterToggle(3, "Only the closest one", "Show only the flight point closest to you.", "POITrackFilter", poiTypeEnum.TAXI .. "_min", 1.0),
+            AnyDistance = filterToggle(2, "Any distance", ANY_DISTANCE_DESC, "POITrackWholeZone", poiTypeEnum.TAXI, 0.8, poiTypeEnum.TAXI),
+            Closest = filterToggle(3, "Only the closest one", nil, "POITrackFilter", poiTypeEnum.TAXI .. "_min", 1.0, poiTypeEnum.TAXI),
         },
     },
     WorldQuests = {
@@ -1920,6 +1927,7 @@ local poiTrackFilterArgs = {
                 name = "Show",
                 desc = "Which world quests are shown.",
                 width = 1.0,
+                arg = { findChoices = true },
                 values = function() return getPOIFrackWQFilter() end,
                 -- (a choice whose addon isn't loaded counts as All, Markers/POI.lua)
                 get = function()
@@ -1933,6 +1941,7 @@ local poiTrackFilterArgs = {
                 name = "Any distance",
                 desc = ANY_DISTANCE_DESC,
                 width = 0.9,
+                disabled = function() return Options.POITrackWQFilter == "None" end,
             },
         },
     },
@@ -1949,7 +1958,7 @@ local poiTrackFilterArgs = {
                 width = "full",
             },
             Show = filterToggle(1, "Show", "Quests from your quest log that have a place on the current map.", "POITrackFilter", poiTypeEnum.QUEST, 0.5),
-            AnyDistance = filterToggle(2, "Any distance", ANY_DISTANCE_DESC, "POITrackWholeZone", poiTypeEnum.QUEST, 0.8),
+            AnyDistance = filterToggle(2, "Any distance", ANY_DISTANCE_DESC, "POITrackWholeZone", poiTypeEnum.QUEST, 0.8, poiTypeEnum.QUEST),
             POITrackQuestCurrentZone = {
                 type = "toggle",
                 order = 3,
@@ -2002,6 +2011,13 @@ SupertrackKeybindOptions = {
             width = "full",
             get = function()
                 return GetBindingKey("COMPASSHUD_SUPERTRACK")
+            end,
+            -- a key that does something else already: only after asking
+            confirm = function(_, key)
+                local action = key and key ~= "" and not InCombatLockdown() and GetBindingAction(key)
+                if not action or action == "" or action == "COMPASSHUD_SUPERTRACK" then return false end
+                return ("%s is already used for \"%s\". Use it to track the marker you face instead?"):format(
+                    GetBindingText(key), GetBindingName(action))
             end,
             set = function(_, key)
                 -- bindings can't be changed in combat
@@ -2891,6 +2907,7 @@ end
 
 -- Copies the shared settings to a source's own ones: every setting on its two tabs
 local function copySharedSettings(prefix, ...)
+    FlatUI.closeColorPicker() -- (its Cancel would put an old color back)
     local defaults = Addon.Defaults.profile
     for _, args in ipairs({ ... }) do
         for key in pairs(args) do
@@ -3163,6 +3180,8 @@ function Addon:CopyPointerSettings(from, to)
     local function copy(what)
         for _, field in ipairs(COPIED_POINTER_FIELDS[what]) do
             local value = source[field]
+            -- (Polestar's is the on/off of its map pin's look, a tab of its own)
+            if field == "stRetexture" and target.value == polestar then value = nil end
             if value ~= nil then
                 -- copy tables (colors), so the two pointer types can be edited independently afterwards
                 target[field] = type(value) == "table" and CopyTable(value) or value
@@ -3172,20 +3191,15 @@ function Addon:CopyPointerSettings(from, to)
     local function copier(...)
         local parts = { ... }
         return function()
+            FlatUI.closeColorPicker() -- (its Cancel would put an old color back)
             for _, what in ipairs(parts) do copy(what) end
             AceConfigRegistry:NotifyChange(Const.METADATA.NAME)
             Addon:UpdateHUDSettings()
         end
     end
-    local both, textures, texts = copier("Textures", "Texts"), copier("Textures"), copier("Texts")
-    -- (the game's popup would open behind our own window)
-    if isOptionsWindowShown() then
-        FlatUI.ask(question, nil, { { "Both", both }, { "Icon", textures }, { "Texts", texts } })
-    else
-        local dialog = StaticPopupDialogs[copyPointersDialogName]
-        dialog.OnButton1, dialog.OnButton2, dialog.OnButton3 = both, textures, texts
-        StaticPopup_Show(copyPointersDialogName, question)
-    end
+    FlatUI.ask(question, nil, {
+        { "Both", copier("Textures", "Texts") }, { "Icon", copier("Textures") }, { "Texts", copier("Texts") },
+    })
 end
 
 -- A pointer type's textures in a preset: in progress, turn-in
@@ -3558,21 +3572,6 @@ function Addon:ConstructDefaultsAndOptions()
             set = function(info, value)
                 Addon.db.profile.Pointers[pointerKey][info[#info]] = value
                 Addon:UpdateHUDSettings()
-            end,
-            icon = function()
-                local atlasID = Addon.db.profile.Pointers[pointerKey].atlasID
-                if atlasID then
-                    local texture = getAtlasTexture(atlasID)
-                    return texture or "Interface\\Icons\\INV_Misc_QuestionMark"
-                end
-                return "Interface\\Icons\\INV_Misc_QuestionMark"
-            end,
-            iconCoords = function()
-                local atlasID = Addon.db.profile.Pointers[pointerKey].atlasID
-                if atlasID then
-                    return getAtlasCoords(atlasID)
-                end
-                return {0,0,0,1,1,0,1,1}
             end,
             args = {}
         }
