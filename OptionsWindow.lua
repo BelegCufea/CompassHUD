@@ -14,6 +14,7 @@ local APP_NAME = Addon.CONST.METADATA.NAME
 
 local WIDTH, HEIGHT = 1060, 700
 local SIDEBAR_WIDTH = 210
+local SIDEBAR_BAR_ROOM = 10 -- its scroll bar (8 wide) and the gap right of it
 local HEADER_HEIGHT = 46
 local ROW_HEIGHT = 26
 local HIDDEN_NOTE_WIDTH = 90
@@ -93,9 +94,11 @@ local function refreshSidebar()
     end
     -- keeps its position, unless another page was opened and its row is out of view
     local list = window.sidebar
-    list.content:SetSize(SIDEBAR_WIDTH, math.max(1, offset))
-    list:UpdateScrollChildRect()
     local position, view = list:GetVerticalScroll(), list:GetHeight()
+    -- (the rows end before the scroll bar while there is one)
+    local hasBar = view > 0 and offset - view > 1
+    list.content:SetSize(SIDEBAR_WIDTH - (hasBar and SIDEBAR_BAR_ROOM or 0), math.max(1, offset))
+    list:UpdateScrollChildRect()
     if selectedTop and list.shownPath ~= currentPath then
         position = math.max(selectedTop + ROW_HEIGHT - view, math.min(position, selectedTop))
         list.shownPath = currentPath
