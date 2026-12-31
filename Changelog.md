@@ -16,6 +16,10 @@
 - **Shortest Path Forever without TomTom**: no more Lua error at login, and switching profiles updates the compass again.
 - **Shortest Path pointer** (`Tracking → Shortest Path`): it follows the new path when Shortest Path changes only the bends on the way.
 
+## Misc
+
+- Updated LibSharedMedia library
+
 # v2.6.2 (18.12.2026)
 
 ## New
