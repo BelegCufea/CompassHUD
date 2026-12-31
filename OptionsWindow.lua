@@ -5,7 +5,7 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local ipairs, unpack = ipairs, unpack
+local pairs, ipairs, unpack = pairs, ipairs, unpack
 local math, table = math, table
 
 local AceGUI            = LibStub("AceGUI-3.0")
@@ -16,12 +16,25 @@ local APP_NAME = Addon.CONST.METADATA.NAME
 
 local WIDTH, HEIGHT = 1060, 700
 local SIDEBAR_WIDTH = 210
-local HEADER_HEIGHT = 40
-local ROW_HEIGHT = 24
+local HEADER_HEIGHT = 46
+local ROW_HEIGHT = 26
 local RESULT_HEIGHT = 36
 local RESULT_COUNT = 12
 local RESULTS_WIDTH = 520
 local FLASH_SECONDS = 2.4
+
+-- The window's palette, "Night navy": gold marks titles and where you are, cyan what you can change.
+-- Fixed, not taken from the compass's look: a bright or busy look would make the settings hard to read.
+local COLORS = {
+    window = { 0.078, 0.106, 0.149, 0.98 }, -- #141B26
+    side   = { 0.063, 0.086, 0.122, 1 },    -- #10161F: header, sidebar, search results
+    card   = { 0.106, 0.141, 0.192, 1 },    -- #1B2431: the selected row
+    line   = { 0.173, 0.224, 0.294, 1 },    -- #2C394B
+    text   = { 0.863, 0.890, 0.925, 1 },    -- #DCE3EC
+    dim    = { 0.557, 0.612, 0.686, 1 },    -- #8E9CAF
+    gold   = { 0.851, 0.706, 0.357, 1 },    -- #D9B45B
+    cyan   = { 0.424, 0.773, 0.812, 1 },    -- #6CC5CF
+}
 
 -- The pages on the left. A page = the group keys leading to it; its tabs are the group's.
 -- (The prototype has three; the search opens any page.)
@@ -283,31 +296,121 @@ end
 -- Window
 ------------------------------------------------------------------------------------------------
 
-local function flatBackdrop(frame, r, g, b, a)
+local function flatBackdrop(frame, color)
     frame:SetBackdrop({ bgFile = [[Interface\Buttons\WHITE8X8]], edgeFile = [[Interface\Buttons\WHITE8X8]], edgeSize = 1 })
-    frame:SetBackdropColor(r, g, b, a)
-    frame:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+    frame:SetBackdropColor(unpack(color))
+    frame:SetBackdropBorderColor(unpack(COLORS.line))
 end
 
+local function fill(frame, layer, color, alpha)
+    local texture = frame:CreateTexture(nil, layer)
+    texture:SetColorTexture(color[1], color[2], color[3], alpha or 1)
+    return texture
+end
+
+-- Text in the game's own font (so every language has its letters), without the shadow
+local function newText(parent, size, color)
+    local text = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    text:SetFont(text:GetFont(), size, "")
+    text:SetShadowOffset(0, 0)
+    text:SetTextColor(unpack(color))
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(false)
+    return text
+end
+
+-- A button's hover, and its .selected mark: a lighter row with a gold line on the left
 local function addHighlight(button)
-    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
-    highlight:SetAllPoints()
-    highlight:SetColorTexture(1, 1, 1, 0.08)
-    button.selected = button:CreateTexture(nil, "BACKGROUND")
-    button.selected:SetAllPoints()
-    button.selected:SetColorTexture(1, 0.82, 0, 0.18)
-    button.selected:Hide()
+    fill(button, "HIGHLIGHT", COLORS.text, 0.06):SetAllPoints()
+    local back = fill(button, "BACKGROUND", COLORS.card)
+    back:SetAllPoints()
+    local line = fill(button, "BORDER", COLORS.gold)
+    line:SetPoint("TOPLEFT")
+    line:SetPoint("BOTTOMLEFT")
+    line:SetWidth(2)
+    button.selected = {
+        SetShown = function(_, shown)
+            back:SetShown(shown)
+            line:SetShown(shown)
+        end,
+    }
+    button.selected:SetShown(false)
+end
+
+-- A button drawn with lines (each { from x, y, to x, y } from its center), brighter under the mouse
+local function lineButton(parent, size, lines, hoverColor)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(size, size)
+    local drawn = {}
+    for i, points in ipairs(lines) do
+        local line = button:CreateLine(nil, "ARTWORK")
+        line:SetThickness(1.5)
+        line:SetStartPoint("CENTER", button, points[1], points[2])
+        line:SetEndPoint("CENTER", button, points[3], points[4])
+        drawn[i] = line
+    end
+    local function paint(color)
+        for _, line in ipairs(drawn) do line:SetColorTexture(unpack(color)) end
+    end
+    paint(COLORS.dim)
+    button:SetScript("OnEnter", function() paint(hoverColor) end)
+    button:SetScript("OnLeave", function() paint(COLORS.dim) end)
+    return button
+end
+
+-- The compass strip in the header: turns with the player (north where the game gives no facing)
+local STRIP_WIDTH = 440
+local STRIP_DEGREE = 3 -- pixels
+local STRIP_LETTERS = { [0] = "N", [45] = "NE", [90] = "E", [135] = "SE", [180] = "S", [225] = "SW", [270] = "W", [315] = "NW" }
+
+local function createStrip(header)
+    local strip = CreateFrame("Frame", nil, header)
+    strip:SetSize(STRIP_WIDTH, HEADER_HEIGHT)
+    strip:SetPoint("CENTER")
+    local marks = {}
+    for bearing = 0, 345, 15 do
+        local letter = STRIP_LETTERS[bearing]
+        local mark
+        if letter then
+            local main = #letter == 1
+            mark = newText(strip, main and 17 or 13, main and COLORS.gold or COLORS.cyan)
+            mark:SetText(letter)
+        else
+            mark = fill(strip, "ARTWORK", COLORS.dim)
+            mark:SetSize(1, 10)
+        end
+        marks[bearing] = mark
+    end
+    local pointer = strip:CreateTexture(nil, "OVERLAY")
+    pointer:SetTexture([[Interface\AddOns\]] .. ADDON_NAME .. [[\Media\FacingTriangle]])
+    pointer:SetVertexColor(unpack(COLORS.gold))
+    pointer:SetSize(12, 7)
+    pointer:SetPoint("TOP", 0, -1)
+
+    local shownFacing
+    strip:SetScript("OnUpdate", function()
+        local facing = readPlayerFacing() or 0
+        if facing == shownFacing then return end
+        shownFacing = facing
+        for bearing, mark in pairs(marks) do
+            -- (the facing is counter-clockwise, a bearing clockwise)
+            local offset = ((bearing + math.deg(facing) + 180) % 360 - 180) * STRIP_DEGREE
+            local distance = math.abs(offset) / (STRIP_WIDTH / 2)
+            mark:SetShown(distance < 1)
+            mark:SetAlpha(math.max(0, 1 - distance * distance))
+            mark:ClearAllPoints()
+            mark:SetPoint("CENTER", offset, -2)
+        end
+    end)
 end
 
 local function createSidebar(parent)
     for i, item in ipairs(sidebar) do
         local row = CreateFrame(item.header and "Frame" or "Button", nil, parent)
         row:SetHeight(ROW_HEIGHT)
-        local text = row:CreateFontString(nil, "OVERLAY", item.header and "GameFontNormalSmall" or "GameFontHighlight")
-        text:SetPoint("LEFT", item.header and 4 or 12, 0)
+        local text = newText(row, item.header and 11 or 13, item.header and COLORS.gold or COLORS.text)
+        text:SetPoint("LEFT", 14, 0)
         text:SetPoint("RIGHT", -4, 0)
-        text:SetJustifyH("LEFT")
-        text:SetWordWrap(false)
         text:SetText(item.header or item.name)
         if not item.header then
             addHighlight(row)
@@ -322,8 +425,8 @@ end
 
 local function createResults(parent, search)
     local frame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    flatBackdrop(frame, 0.09, 0.09, 0.1, 1)
-    frame:SetPoint("TOPLEFT", search, "BOTTOMLEFT", -6, -4)
+    flatBackdrop(frame, COLORS.side)
+    frame:SetPoint("TOPLEFT", search, "BOTTOMLEFT", -6, -6)
     frame:SetWidth(RESULTS_WIDTH)
     frame:SetFrameLevel(parent:GetFrameLevel() + 200) -- above the page's controls
     frame:EnableMouse(true)
@@ -334,29 +437,40 @@ local function createResults(parent, search)
         row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * RESULT_HEIGHT)
         row:SetPoint("TOPRIGHT", -4, -4 - (i - 1) * RESULT_HEIGHT)
         addHighlight(row)
-        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        row.name:SetPoint("TOPLEFT", 6, -4)
+        row.name = newText(row, 13, COLORS.text)
+        row.name:SetPoint("TOPLEFT", 8, -4)
         row.name:SetPoint("TOPRIGHT", -6, -4)
-        row.where = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        row.where:SetPoint("BOTTOMLEFT", 6, 4)
+        row.where = newText(row, 11, COLORS.dim)
+        row.where:SetPoint("BOTTOMLEFT", 8, 4)
         row.where:SetPoint("BOTTOMRIGHT", -6, 4)
-        for _, text in ipairs({ row.name, row.where }) do
-            text:SetJustifyH("LEFT")
-            text:SetWordWrap(false)
-        end
         row:SetScript("OnClick", function() pickResult(i) end)
         frame.rows[i] = row
     end
-    frame.note = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    frame.note = newText(frame, 11, COLORS.dim)
     frame:Hide()
     return frame
 end
 
 local function createSearch(parent)
-    local search = CreateFrame("EditBox", nil, parent, "SearchBoxTemplate")
-    search:SetSize(SIDEBAR_WIDTH - 24, 22)
-    search:SetPoint("TOPLEFT", 16, -HEADER_HEIGHT - 8)
+    local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    box:SetSize(SIDEBAR_WIDTH - 20, 26)
+    box:SetPoint("TOPLEFT", 10, -HEADER_HEIGHT - 10)
+    flatBackdrop(box, COLORS.window)
+    -- the game's search box (magnifier, hint, clear button) without its frame
+    local search = CreateFrame("EditBox", nil, box, "SearchBoxTemplate")
+    for _, piece in ipairs({ "Left", "Middle", "Right" }) do
+        if search[piece] then search[piece]:Hide() end
+    end
+    search:SetPoint("TOPLEFT", 6, -2)
+    search:SetPoint("BOTTOMRIGHT", -2, 2)
     search:SetAutoFocus(false)
+    search:SetTextColor(unpack(COLORS.text))
+    if search.Instructions then
+        search.Instructions:SetText("Search settings")
+        search.Instructions:SetTextColor(unpack(COLORS.dim))
+    end
+    search:HookScript("OnEditFocusGained", function() box:SetBackdropBorderColor(unpack(COLORS.cyan)) end)
+    search:HookScript("OnEditFocusLost", function() box:SetBackdropBorderColor(unpack(COLORS.line)) end)
     search:HookScript("OnTextChanged", updateResults)
     search:SetScript("OnEnterPressed", function() pickResult(selectedResult) end)
     search:SetScript("OnEscapePressed", closeResults)
@@ -383,37 +497,53 @@ local function createWindow()
     window:SetResizable(true)
     window:SetResizeBounds(800, 420)
     window:EnableMouse(true)
-    flatBackdrop(window, 0.06, 0.06, 0.07, 0.95)
+    flatBackdrop(window, COLORS.window)
     table.insert(UISpecialFrames, "CompassHUDOptionsFrame") -- Escape closes it
 
     local header = CreateFrame("Frame", nil, window)
-    header:SetPoint("TOPLEFT")
-    header:SetPoint("TOPRIGHT")
+    header:SetPoint("TOPLEFT", 1, -1)
+    header:SetPoint("TOPRIGHT", -1, -1)
     header:SetHeight(HEADER_HEIGHT)
+    fill(header, "BACKGROUND", COLORS.side):SetAllPoints()
+    local headerLine = fill(header, "BORDER", COLORS.gold, 0.6)
+    headerLine:SetPoint("BOTTOMLEFT")
+    headerLine:SetPoint("BOTTOMRIGHT")
+    headerLine:SetHeight(1)
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart", function() window:StartMoving() end)
     header:SetScript("OnDragStop", function() window:StopMovingOrSizing() end)
-    local name = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    local name = newText(header, 16, COLORS.gold)
     name:SetPoint("LEFT", 14, 0)
     name:SetText(APP_NAME)
-    window.title = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    window.title:SetPoint("LEFT", SIDEBAR_WIDTH + 14, 0)
-    local close = CreateFrame("Button", nil, header, "UIPanelCloseButton")
-    close:SetPoint("RIGHT", -6, 0)
+    createStrip(header)
+    local close = lineButton(header, 28, { { -5, -5, 5, 5 }, { -5, 5, 5, -5 } }, COLORS.gold)
+    close:SetPoint("RIGHT", -8, 0)
     close:SetScript("OnClick", function() window:Hide() end)
+
+    local side = fill(window, "BORDER", COLORS.side)
+    side:SetPoint("TOPLEFT", 1, -HEADER_HEIGHT - 1)
+    side:SetPoint("BOTTOMLEFT", 1, 1)
+    side:SetWidth(SIDEBAR_WIDTH)
+    local sideLine = fill(window, "ARTWORK", COLORS.line)
+    sideLine:SetPoint("TOPLEFT", side, "TOPRIGHT")
+    sideLine:SetPoint("BOTTOMLEFT", side, "BOTTOMRIGHT")
+    sideLine:SetWidth(1)
+
+    window.title = newText(window, 18, COLORS.text)
+    window.title:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 18, -HEADER_HEIGHT - 14)
 
     window.search = createSearch(window)
     window.results = createResults(window, window.search)
 
     local list = CreateFrame("Frame", nil, window)
-    list:SetPoint("TOPLEFT", 8, -HEADER_HEIGHT - 42)
-    list:SetPoint("BOTTOMLEFT", 8, 8)
-    list:SetWidth(SIDEBAR_WIDTH - 8)
+    list:SetPoint("TOPLEFT", 1, -HEADER_HEIGHT - 48)
+    list:SetPoint("BOTTOMLEFT", 1, 8)
+    list:SetWidth(SIDEBAR_WIDTH)
     createSidebar(list)
 
     window.pageArea = CreateFrame("Frame", nil, window)
-    window.pageArea:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 12, -HEADER_HEIGHT)
+    window.pageArea:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 16, -HEADER_HEIGHT - 44)
     window.pageArea:SetPoint("BOTTOMRIGHT", -12, 22)
 
     page = AceGUI:Create("SimpleGroup")
@@ -425,20 +555,15 @@ local function createWindow()
     page.frame:SetAllPoints(window.pageArea)
     page.frame:Show()
 
-    local grip = CreateFrame("Button", nil, window)
-    grip:SetSize(16, 16)
-    grip:SetPoint("BOTTOMRIGHT", -3, 3)
-    grip:SetNormalTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Up]])
-    grip:SetHighlightTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Highlight]])
-    grip:SetPushedTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Down]])
+    local grip = lineButton(window, 16, { { -5, -6, 6, 5 }, { 1, -6, 6, -1 } }, COLORS.gold)
+    grip:SetPoint("BOTTOMRIGHT", -2, 2)
     grip:SetScript("OnMouseDown", function() window:StartSizing("BOTTOMRIGHT") end)
     grip:SetScript("OnMouseUp", function() window:StopMovingOrSizing() end)
 
     flash = CreateFrame("Frame", nil, window)
     flash:Hide()
-    flash.texture = flash:CreateTexture(nil, "OVERLAY")
+    flash.texture = fill(flash, "OVERLAY", COLORS.gold, 0.35)
     flash.texture:SetAllPoints()
-    flash.texture:SetColorTexture(1, 0.82, 0, 0.35)
     flash:SetScript("OnUpdate", updateFlash)
 
     window:SetScript("OnHide", function()
