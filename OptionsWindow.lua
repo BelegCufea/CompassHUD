@@ -27,16 +27,10 @@ local VISITED_COUNT = 50 -- how far Back goes
 local COLORS = FlatUI.colors
 local fill, newText, lineButton, flatBackdrop = FlatUI.fill, FlatUI.text, FlatUI.lineButton, FlatUI.backdrop
 
--- The pages on the left. A page = the group keys leading to it; its tabs are the group's.
--- (The prototype has three; the search opens any page.)
-local sidebar = {
-    { header = "Markers" },
-    { name = "Quest pointer", path = { "Supertracker", "Pointers", questPointerIdent .. Enum.QuestClassification.Normal } },
-    { name = "Pointer presets", path = { "Supertracker", "Pointers", "Presets" } },
-    { header = "Addons" },
-    { name = "Polestar", path = { "TrackingIntegrations", "Polestar" } },
-    { name = "Questie", path = { "TrackingIntegrations", "Questie" } },
-}
+-- The pages on the left, from the options' layout (optionsSidebar, OptionsLayout.lua): read again after
+-- each change of the options table (an addon's page may have come). A page = the group keys leading to
+-- it; its tabs are the group's.
+local sidebar
 
 local window
 local currentPath -- the page shown
@@ -64,11 +58,16 @@ end
 -- Page
 ------------------------------------------------------------------------------------------------
 
+local makeSidebarRow -- (below, with the other parts of the window)
+
 local function refreshSidebar()
     local offset, count = 0, 0
     local selectedTop
+    sidebar = sidebar or optionsSidebar()
+    for i = #sidebar + 1, #rows do rows[i]:Hide() end
     for i, item in ipairs(sidebar) do
-        local row = rows[i]
+        local row = rows[i] or makeSidebarRow(window.sidebar.content, i)
+        row:Fill(item)
         -- (a page whose addon isn't loaded is left out, and a header with no page under it)
         local shown = false
         if item.header then
@@ -87,11 +86,9 @@ local function refreshSidebar()
             row:SetPoint("TOPRIGHT", 0, -offset)
             offset = offset + ROW_HEIGHT
             count = count + 1
-            if not item.header then
-                local selected = samePath(item.path, currentPath)
-                row.selected:SetShown(selected)
-                if selected then selectedTop = offset - ROW_HEIGHT end
-            end
+            local selected = not item.header and samePath(item.path, currentPath)
+            row.selected:SetShown(selected)
+            if selected then selectedTop = offset - ROW_HEIGHT end
         end
     end
     -- keeps its position, unless another page was opened and its row is out of view
@@ -116,12 +113,7 @@ local function drawPage()
         refreshSidebar()
         return
     end
-    local group = groupAt(currentPath)
-    local title = group.name
-    for _, item in ipairs(sidebar) do
-        if item.path and samePath(item.path, currentPath) then title = item.name end
-    end
-    window.title:SetText(title)
+    window.title:SetText((readOption("name", groupAt(currentPath), currentPath)))
     refreshSidebar()
     drawOptionsPage(window.pageArea, currentPath, window.title)
 end
@@ -327,11 +319,12 @@ local results = {}
 local resultsNote                       -- what to say below them
 local selectedResult, firstResult = 1, 1 -- the one Enter picks, and the first one in view
 
--- Of the same setting on several pointer types, the one on the page that is open
+-- Of the same setting on several pointer types, the one of the type that is open
 local function entryOnThisPage(result)
-    if #result.entries < 2 then return nil end
+    local open = openOptionsTab()
+    if #result.entries < 2 or not open then return nil end
     for _, entry in ipairs(result.entries) do
-        if samePath({ unpack(entry.path, 1, optionsPageDepth(entry.path)) }, currentPath) then return entry end
+        if samePath({ unpack(entry.path, 1, 3) }, { unpack(open, 1, 3) }) then return entry end
     end
 end
 
@@ -341,7 +334,7 @@ local function fillResultRow(row, result)
     local entry = onThisPage or result.entry
     local where = entry.where
     if #result.entries > 1 then
-        -- "Supertracker > Pointers > <type> > Texts": the type is left out
+        -- "Tracked target > Pointers > <type> > Texts": the type is left out
         local tab = groupAt(entry.path, 4)
         tab = tab and tab.type == "group" and " > " .. tab.name or ""
         where = onThisPage and "This page" .. tab
@@ -508,23 +501,28 @@ local function createStrip(header)
     end)
 end
 
-local function createSidebar(parent)
-    for i, item in ipairs(sidebar) do
-        local row = CreateFrame(item.header and "Frame" or "Button", nil, parent)
-        row:SetHeight(ROW_HEIGHT)
-        local text = newText(row, item.header and 11 or 13, item.header and COLORS.gold or COLORS.text)
+-- A line of the sidebar: a page's name, or a heading
+function makeSidebarRow(parent, i)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetHeight(ROW_HEIGHT)
+    local heading, name = newText(row, 11, COLORS.gold), newText(row, 13, COLORS.text)
+    for _, text in ipairs({ heading, name }) do
         text:SetPoint("LEFT", 14, 0)
         text:SetPoint("RIGHT", -4, 0)
-        text:SetText(item.header or item.name)
-        if not item.header then
-            addHighlight(row)
-            row:SetScript("OnClick", function()
-                closeResults()
-                openPage(item.path)
-            end)
-        end
-        rows[i] = row
     end
+    addHighlight(row)
+    row:SetScript("OnClick", function(self)
+        closeResults()
+        openPage(self.path)
+    end)
+    function row:Fill(item)
+        self.path = item.path
+        self:EnableMouse(item.path ~= nil)
+        heading:SetText(item.header or "")
+        name:SetText(item.name or "")
+    end
+    rows[i] = row
+    return row
 end
 
 local function createResults(parent, search)
@@ -649,7 +647,6 @@ local function createWindow()
     window.sidebar:SetPoint("TOPLEFT", 1, -HEADER_HEIGHT - 48)
     window.sidebar:SetPoint("BOTTOMLEFT", 1, 8)
     window.sidebar:SetWidth(SIDEBAR_WIDTH)
-    createSidebar(window.sidebar.content)
 
     window.pageArea = CreateFrame("Frame", nil, window)
     layoutTop()
@@ -690,6 +687,7 @@ end
 AceConfigRegistry.RegisterCallback("CompassHUDOptionsWindow", "ConfigTableChange", function(_, appName)
     if appName ~= APP_NAME then return end
     dropOptionsIndex()
+    sidebar = nil
     redrawSoon()
 end)
 -- (Addon:RefreshConfig)
@@ -710,5 +708,16 @@ function Addon:ToggleOptionsWindow()
     end
     if not window then createWindow() end
     window:Show()
-    openPath(currentPath or sidebar[2].path)
+    if currentPath then
+        openPath(currentPath)
+        return
+    end
+    -- the first page
+    sidebar = sidebar or optionsSidebar()
+    for _, item in ipairs(sidebar) do
+        if item.path then
+            openPath(item.path)
+            return
+        end
+    end
 end

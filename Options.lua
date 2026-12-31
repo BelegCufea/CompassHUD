@@ -18,7 +18,8 @@ speechSourceArgs = {
     SpeechSourcesDesc = {
         type = "description",
         order = 1,
-        name = "Of everything selected here, the one closest to the direction you are facing is read out. Icons are only read out while they are turned on in Tracking. Every page there that shows markers has its own \"Use text to speech\".",
+        name = "Of everything selected here, the one closest to the direction you are facing is read out. Icons are only read out while they are shown. The pages under Addons have their own \"Use text to speech\".",
+        hidden = function() return not anyAddonPage() end,
         width = "full",
     },
     SpeechSupertracked = {
@@ -737,8 +738,8 @@ Addon.Options = {
                                 PointerFontCustom = {
                                     type = "toggle",
                                     order = 10,
-                                    name = "Use custom pointer font",
-                                    desc = "If disabled, the game's default font (GameFontNormal) is used.",
+                                    name = "Use a default marker font",
+                                    desc = "For the texts of every marker without a custom font of its own. If disabled, the game's default font (GameFontNormal) is used.",
                                     width = "full",
                                 },
                                 PointerFont = {
@@ -1324,7 +1325,7 @@ Addon.Options = {
                             type = "toggle",
                             order = 30,
                             name = "Also read out the distance",
-                            desc = "E.g. \"Innkeeper Farley, 45 yards\". Yards or meters as set on the General tab.",
+                            desc = "E.g. \"Innkeeper Farley, 45 yards\". Yards or meters as set in Marker settings.",
                             width = "full",
                             disabled = function() return not Options.SpeechEnabled end,
                         },
@@ -1332,7 +1333,7 @@ Addon.Options = {
                             type = "toggle",
                             order = 31,
                             name = "Only read out names shown on the compass",
-                            desc = "Read something out only while its name is shown on the compass. With a texts visibility angle, that is only the icon showing its texts (see the Texts tab of each section in Tracking).",
+                            desc = "Read something out only while its name is shown on the compass. With a texts visibility angle, that is only the icon showing its texts (Marker settings -> Shared icons -> Texts, or the page of those icons).",
                             width = "full",
                             disabled = function() return not Options.SpeechEnabled end,
                         },
@@ -1424,6 +1425,7 @@ Addon.Options = {
                             type = "toggle",
                             order = 10,
                             name = "Glow inside quest areas",
+                            desc = "Makes the compass glow while you are inside the area of a quest (the highlighted area on the map).",
                             width = "full",
                             disabled = function() return not glowAvailable() end,
                         },
@@ -1740,6 +1742,7 @@ SupertrackerOptions = {
                 HereAreaText = {
                     type = "input",
                     name = "Text inside a quest area",
+                    arg = { needs = { "TrackedTarget", "Route", "HereShow" } }, -- (for the search)
                     desc = "Shown in place of the arrival time while you are inside the tracked quest's area.",
                     width = 1.5,
                     order = 76,
@@ -1775,15 +1778,19 @@ SupertrackerOptions = {
             type = "group",
             order = 100,
             name = "Pointers",
+            childGroups = "select",
+            -- (our own window: a setting chooses the type, see OptionsLayout.lua; first the plain quest)
+            arg = { chooser = true, firstTab = questPointerIdent .. Enum.QuestClassification.Normal },
             args = {}, -- a group per pointer type, with its own get and set (ConstructDefaultsAndOptions)
         },
     },
 }
 
+-- The pages of other addons
 TrackingOption = {
     type = "group",
     order = 20,
-    name = "Tracking",
+    name = "Addons",
     get = function(info)
         return Addon.db.profile[info[#info]]
     end,
@@ -2006,7 +2013,10 @@ SupertrackKeybindOptions = {
         SupertrackSourcesDesc = {
             type = "description",
             order = 20,
-            name = "The marker closest to the direction you are facing is tracked. Minimap icons always count while they are shown; other markers when \"Track with the key\" is on on their own page.",
+            name = function()
+                return "The marker closest to the direction you are facing is tracked. Minimap icons always count while they are shown"
+                    .. (anyAddonPage() and "; the icons of addons when \"Track with the key\" is on on their page." or ".")
+            end,
             width = "full",
         },
         HeaderPOITrackTexture = {
@@ -2056,12 +2066,12 @@ GroupOptions = {
                 ModuleDescription = {
                     type = "description",
                     order = 0,
-                    name = "|cnACCOUNT_WIDE_FONT_COLOR:This module will display location and names of party and raid members.|r",
+                    name = "|cnACCOUNT_WIDE_FONT_COLOR:Shows where the members of your party or raid are, with their names.|r",
                     fontSize = "medium",
                 },
                 GroupAlert = {
                     type = "description",
-                    name = "|cnPURE_RED_COLOR:Be aware that the compass is hidden in instances (dungeons, raids, delves, etc.), so this functionality won't be available there either.|r",
+                    name = "|cnPURE_RED_COLOR:Not in instances (dungeons, raids, delves): the compass is hidden there.|r",
                     fontSize = "medium",
                     image = "Interface/EncounterJournal/UI-EJ-WarningTextIcon",
                     order = 1,
@@ -2129,7 +2139,7 @@ GroupOptions = {
                     type = "range",
                     order = 40,
                     name = "Update throttle",
-                    desc = "Interval between checking group members' positions relative to the 'Update Frequency' set on the 'General' tab.\nIf set to 6 (default) and 'Update Frequency' is set to 60 (default), then positions will be updated 60/6 = 10 times per second.",
+                    desc = "Interval between checking group members' positions relative to the 'Update Frequency' on the General page.\nIf set to 6 (default) and 'Update Frequency' is set to 60 (default), then positions will be updated 60/6 = 10 times per second.",
                     width = "full",
                     min = 1,
                     max = 100,
@@ -2238,7 +2248,7 @@ GroupOptions = {
                 DescGroupShowAllZone = {
                     type = "description",
                     order = 200.1,
-                    name = "|cnACCOUNT_WIDE_FONT_COLOR:Typically on different continet, zone behind portal, underground zone etc. These markers may not point to the right direction.|r"
+                    name = "|cnACCOUNT_WIDE_FONT_COLOR:Typically on a different continent, zone behind portal, underground zone etc. These markers may not point to the right direction.|r"
                 },
                 GroupShowAllZones = {
                     type = "toggle",
@@ -2745,11 +2755,12 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
             step = 1,
             bigStep = 10,
         },
+        ["Header" .. prefix .. "Performance"] = { type = "header", order = 200, name = "Performance" },
         [prefix .. "Interval"] = {
             type = "range",
-            order = 30,
+            order = 210,
             name = "Update throttle",
-            desc = "Interval between scans for " .. what .. "s, relative to the 'Update Frequency' set on the 'General' tab.\nAt 30 with an 'Update Frequency' of 60 (defaults), they are scanned twice per second.",
+            desc = "Interval between scans for " .. what .. "s, relative to the 'Update Frequency' on the General page.\nAt 30 with an 'Update Frequency' of 60 (defaults), they are scanned twice per second.",
             min = 1,
             max = 300,
             softMax = 120,
@@ -2829,7 +2840,7 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
 end
 
 local USE_SHARED_NAME = "Use shared marker settings"
-local USE_SHARED_DESC = "Use the settings of Tracking -> Shared settings (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of its own. Turn it off to set them here."
+local USE_SHARED_DESC = "Use the settings of Marker settings -> Shared icons (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of its own. Turn it off to set them here."
 
 -- The shared marker settings in a few lines, for the sections that use them
 local function sharedSettingsSummary()
@@ -2853,13 +2864,8 @@ local function sharedSettingsSummary()
     return table.concat(lines, "\n")
 end
 
--- Opens Tracking -> Shared settings in the window the button was clicked in
 local function editSharedSettings(info)
-    if info.uiName == "CompassHUD" then -- our own window (readOption)
-        FlatUI.openPath({ "TrackingIntegrations", "SharedMarkers" })
-    else
-        AceConfigDialog:SelectGroup(Const.METADATA.NAME, "TrackingIntegrations", "SharedMarkers")
-    end
+    openOptionsPage(info, { "Markers", "Shared" }) -- (OptionsLayout.lua)
 end
 
 -- Copies the shared settings to a source's own ones: every setting on its two tabs
@@ -2878,7 +2884,7 @@ local function copySharedSettings(prefix, ...)
     Addon:UpdateHUDSettings()
 end
 
--- The "Markers and texts" tab of a marker source's page: the switch for the shared settings; while it is
+-- The "Look and texts" tab of a marker source's page: the switch for the shared settings; while it is
 -- on, what they are now, and off, the source's own ones on two tabs below it.
 --   prefix          the own settings' name prefix
 --   switchKey, set  the switch's setting name, and its set function (nil = the page's)
@@ -2888,7 +2894,7 @@ local function ownMarkerSettingsTab(order, prefix, switchKey, desc, set, markers
     return {
         type = "group",
         order = order,
-        name = "Markers and texts",
+        name = "Look and texts",
         childGroups = "tab",
         arg = { shared = switchKey }, -- (for the search: turned off, it shows the tabs)
         args = {
@@ -2905,7 +2911,7 @@ local function ownMarkerSettingsTab(order, prefix, switchKey, desc, set, markers
                         type = "execute",
                         order = 2,
                         name = "Edit shared settings",
-                        desc = "Opens Tracking -> Shared settings. A change there counts for every section that uses them.",
+                        desc = "Opens Marker settings -> Shared icons. A change there counts for every section that uses them.",
                         arg = { noSearch = true },
                         func = editSharedSettings,
                     },
@@ -2922,7 +2928,7 @@ local function ownMarkerSettingsTab(order, prefix, switchKey, desc, set, markers
                 confirmText = "Replace this section's own marker and text settings with the shared ones?",
                 func = function() copySharedSettings(prefix, markers, texts) end,
             },
-            Settings = { type = "group", order = 10, name = "Markers", hidden = usesShared, args = markers },
+            Settings = { type = "group", order = 10, name = "Icons", hidden = usesShared, args = markers },
             Texts = { type = "group", order = 20, name = "Texts", hidden = usesShared, args = texts },
         },
     }
@@ -2979,7 +2985,7 @@ function markerModuleOptions(prefix, info)
             -- (the source's own name and text for it: registerMarkerSource's 'speech', docs/API.md)
             name = "Use text to speech" .. (info.speechName and " (" .. info.speechName .. ")" or ""),
             desc = (info.speechDesc or "Read out the " .. what .. " you face.")
-                .. " Text to speech itself is turned on on the Speech tab.",
+                .. " Text to speech itself is turned on on the Speech page.",
             width = 1.2,
             disabled = function() return not speechOn() end,
         },
@@ -3003,27 +3009,24 @@ function markerModuleOptions(prefix, info)
     return page
 end
 
--- Tracking -> Shared settings: what every marker section shares. Its Markers and Texts tabs are
--- the settings of every source with "Use shared marker settings" on (the minimap icons by
--- default); they kept the minimap icons' older names (POITrack<name>, HidePOIAtTarget), so no
--- profile had to be converted. Its Supertrack keybind tab is SupertrackKeybindOptions.
+-- Marker settings -> Shared icons: the settings of every source with "Use shared marker settings" on
+-- (the minimap icons by default); they kept the minimap icons' older names (POITrack<name>,
+-- HidePOIAtTarget), so no profile had to be converted.
 local function sharedMarkerOptionsPage()
     local general, texts = markerSettingsArgs("POITrack", "marker", "HidePOIAtTarget", "Name")
     general.SharedDescription = {
         type = "description",
         order = 0,
-        name = "|cnACCOUNT_WIDE_FONT_COLOR:The settings of every marker section with \"" .. USE_SHARED_NAME .. "\" on, like the minimap icons (by default).|r\n",
+        name = "|cnACCOUNT_WIDE_FONT_COLOR:Used by icons with \"" .. USE_SHARED_NAME .. "\" on. Pointers and group members keep their own settings.|r\n",
         fontSize = "medium",
     }
     return {
         type = "group",
-        order = 5,
-        name = "Shared settings",
+        name = "Shared icons",
         childGroups = "tab",
         args = {
-            Settings = { type = "group", order = 10, name = "Markers", args = general },
+            Settings = { type = "group", order = 10, name = "Icons", args = general },
             Texts = { type = "group", order = 20, name = "Texts", args = texts },
-            SupertrackKeybind = SupertrackKeybindOptions,
         },
     }
 end
@@ -3091,7 +3094,7 @@ local function minimapIconsOptionsPage()
             Filter = {
                 type = "group",
                 order = 20,
-                name = "Filter",
+                name = "Which icons",
                 -- one sub-tab per kind of icon, so each fits without scrolling
                 childGroups = "tab",
                 args = poiTrackFilterArgs,
@@ -3359,42 +3362,36 @@ function Addon:ConstructDefaultsAndOptions()
     local pointersDefaults = {}
     local pointersOptionsArgs = {}
 
-    -- The Presets page's Preview box: a line per pointer type with its textures in the selected preset.
-    -- Pictures and name are one text, so they can't wrap apart.
-    local previews = {
-        Legend = {
-            type = "description",
-            order = 1,
-            name = "In progress, ready to turn in:\n",
-            width = "full",
-        },
-    }
-    for k, v in pairs(questPointers) do
-        if not addonPointers[k] then
-            previews["Preview_" .. k] = {
-                type = "description",
-                order = k >= 0 and k + 10 or 1000 - k, -- the quest types first
-                name = function()
-                    local atlasID, atlasAltID = presetTextures(texturePreset, k)
-                    return ("|A:%s:24:24|a  |A:%s:24:24|a   %s"):format(atlasID, atlasAltID, v)
-                end,
-                fontSize = "medium",
-                width = "full",
-            }
+    -- The icon presets' preview: the icons of all pointer types in the chosen preset, on two lines
+    local presetTypes = {}
+    for k in pairs(questPointers) do
+        if not addonPointers[k] then presetTypes[#presetTypes + 1] = k end
+    end
+    table.sort(presetTypes, function(a, b)
+        if (a >= 0) ~= (b >= 0) then return a >= 0 end -- the quest types first
+        return math.abs(a) < math.abs(b)
+    end)
+    local function presetPreview()
+        local inProgress, turnIn = {}, {}
+        for i, k in ipairs(presetTypes) do
+            local atlasID, atlasAltID = presetTextures(texturePreset, k)
+            inProgress[i], turnIn[i] = ("|A:%s:24:24|a"):format(atlasID), ("|A:%s:24:24|a"):format(atlasAltID)
         end
+        return table.concat(inProgress, " ") .. "  in progress\n" .. table.concat(turnIn, " ") .. "  ready to turn in"
     end
 
     -- presets
     pointersOptionsArgs["Presets"] = {
         type = "group",
         order = 0,
-        name = "|A:CreditsScreen-Assets-Buttons-FastForward:18:18|a |cnPURE_GREEN_COLOR:Presets|r |A:CreditsScreen-Assets-Buttons-Rewind:18:18|a",
+        name = "Icon presets",
+        inline = true,
         args = {
             PointersPreset = {
                 type = "select",
                 order = 10,
-                name = "Icon presets",
-                desc = "A set of icons for all pointer types at once.",
+                name = "Icons for all kinds of targets",
+                desc = "A set of icons for all of them at once. \"Use these icons\" replaces the icons you chose for single kinds below.",
                 values = function()
                     local val = {}
                     for k, _ in pairs(texturePresets) do
@@ -3413,19 +3410,13 @@ function Addon:ConstructDefaultsAndOptions()
             Set = {
                 type = "execute",
                 order = 20,
-                name = "Set",
+                name = "Use these icons",
                 func = function()
                     applyTexturePreset(texturePreset)
                     Addon:UpdateHUDSettings()
                 end
             },
-            Preview = {
-                type = "group",
-                order = 30,
-                name = "Preview",
-                inline = true,
-                args = previews,
-            },
+            Preview = { type = "description", order = 30, name = presetPreview, width = "full" },
         },
     }
     for k, v in pairs(questPointers) do
@@ -3581,7 +3572,7 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.headerCombined = {
             type = "header",
             order = 10,
-            name = "Combined options"
+            name = "Both icons"
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.stRetexture = {
             type = "toggle",
@@ -3616,7 +3607,7 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.headerProgress = {
             type = "header",
             order = 100,
-            name = "Progress pointer"
+            name = "In progress"
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.atlasIDPreview = {
             type = "description",
@@ -3692,7 +3683,7 @@ function Addon:ConstructDefaultsAndOptions()
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.headerTurnIn = {
             type = "header",
             order = 200,
-            name = "Turn-in pointer"
+            name = "Ready to turn in"
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.atlasAltIDPreview = {
             type = "description",
@@ -4040,7 +4031,7 @@ function Addon:ConstructDefaultsAndOptions()
                 order = 1.5,
                 name = "Lead the way with a route",
                 desc = "Step by step (flight master, dock, portal) instead of straight at the waypoint.\n"
-                    .. "Planner: Supertracker -> General -> Route provider.",
+                    .. "Planner: Tracked target -> Route & arrival -> Route provider.",
                 width = "full",
                 disabled = function() return not routeProviders() end,
                 get = function() return Options.TomTomRoute end,
@@ -4054,7 +4045,7 @@ function Addon:ConstructDefaultsAndOptions()
                 type = "toggle",
                 order = 2,
                 name = "Use text to speech",
-                desc = "Read out the crazy arrow's waypoint when you face it. Text to speech itself is turned on on the Speech tab.",
+                desc = "Read out the crazy arrow's waypoint when you face it. Text to speech itself is turned on on the Speech page.",
                 width = "full",
                 disabled = function() return not speechOn() end,
                 get = function() return Options.SpeechTomTomArrow end,
@@ -4105,9 +4096,6 @@ function Addon:ConstructDefaultsAndOptions()
     TrackingOption.args.Polestar = polestarOptionsPage(polestarKey, polestarOptions,
         polestarPages.PolestarLegEnd, polestarPages.PolestarDestination, polestarPages.PolestarIcons)
     TrackingOption.args.WaypointUI = WaypointUIOptions -- (Markers/WaypointUI.lua)
-    TrackingOption.args.SharedMarkers = SharedMarkerOptions -- with the Supertrack keybind tab
-    TrackingOption.args.POITrack = POITrackOptions
-    TrackingOption.args.Group = GroupOptions
     -- sources registered through the public interface (API.lua) bring their own page
     for _, source in ipairs(markerModules) do
         if source.prefix == "Questie" then
@@ -4130,7 +4118,7 @@ function Addon:ConstructDefaultsAndOptions()
                             QuestAreasNote = {
                                 type = "description",
                                 order = 1,
-                                name = "This is for the glow, which is off now (Glow tab).",
+                                name = "This is for the glow, which is off now (Quest areas & glow page).",
                                 fontSize = "medium",
                                 hidden = function() return Options.GlowEnabled end,
                             },
@@ -4138,9 +4126,9 @@ function Addon:ConstructDefaultsAndOptions()
                                 type = "toggle",
                                 order = 10,
                                 name = "Keep the game's quest areas on for the glow",
-                                desc = "Questie's icon themes 'Questie' and 'pfQuest' switch the game's own quest areas off, and then there is no area for the compass to glow in (Glow tab). This keeps them on while the glow is on.\n\nThe game's own quest markers then appear on the map and minimap next to Questie's icons. It is set when you switch this or the glow, at login and after you change Questie's icon theme; switching this or the glow off puts back what Questie's theme wants.",
+                                desc = "Questie's icon themes 'Questie' and 'pfQuest' switch the game's own quest areas off, and then there is no area for the compass to glow in. This keeps them on while the glow is on.\n\nThe game's own quest markers then appear on the map and minimap next to Questie's icons. It is set when you switch this or the glow, at login and after you change Questie's icon theme; switching this or the glow off puts back what Questie's theme wants.",
                                 width = "full",
-                                arg = { needs = { "Tabs", "Glow", "GlowEnabled" } }, -- (for the search)
+                                arg = { needs = { "QuestAreas", "GlowBox", "GlowEnabled" } }, -- (for the search)
                                 disabled = function() return not Options.GlowEnabled end,
                             },
                         },
@@ -4152,25 +4140,29 @@ function Addon:ConstructDefaultsAndOptions()
             TrackingOption.args[source.prefix] = source.optionsPage
         end
     end
-    self.Options.args.Supertracker = SupertrackerOptions
-    self.Options.args.TrackingIntegrations = TrackingOption
+    -- the settings on their pages (OptionsLayout.lua)
+    buildOptionsLayout(TrackingOption)
     -- (before the profiles page: AceDBOptions gives every addon the same args table, whose
     -- disabled = "HasNoProfiles" would turn into always hidden, for all of them)
     hideUnusableOptions(self.Options)
-
-    self.Options.args.Profiles = AceDBOptions:GetOptionsTable(self.db)
-    self.Options.args.Profiles.order = 900
+    addProfilesPage(AceDBOptions:GetOptionsTable(self.db))
 
     AceConfig:RegisterOptionsTable(Const.METADATA.NAME, self.Options)
     -- the window the minimap button, the addon compartment and Edit Mode open (Ace3's default is
     -- 700x500): roomier for the many options, still well inside a 1920x1080 screen at UI scale 1
     -- (about 1365x768 UI units)
     AceConfigDialog:SetDefaultSize(Const.METADATA.NAME, 1000, 680)
-    local _, categoryID = AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, nil, nil, "Tabs")
-    Addon.categoryID = categoryID
-    AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Supertracker", Const.METADATA.NAME, "Supertracker")
-    AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Tracking",Const.METADATA.NAME, "TrackingIntegrations")
-    AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, "Profiles", Const.METADATA.NAME, "Profiles")
+    -- the game's settings: the first page is the addon's own entry there, the others are below it
+    local path = {}
+    for i, key in ipairs((sortedOptionKeys(self.Options.args, path))) do
+        local name = self.Options.args[key].name
+        if i == 1 then
+            local _, categoryID = AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, nil, nil, key)
+            Addon.categoryID = categoryID
+        else
+            AceConfigDialog:AddToBlizOptions(Const.METADATA.NAME, name, Const.METADATA.NAME, key)
+        end
+    end
 end
 
 -- Opening the options: the only place that knows the window and the pages' places in it.
@@ -4178,7 +4170,7 @@ end
 
 -- pages other files open: name = the group keys leading to it
 local optionsPages = {
-    position = { "Tabs", "Settings" },
+    position = { "Size" },
 }
 
 -- Opens the movable options window, on a page of optionsPages if given

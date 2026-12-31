@@ -4,7 +4,7 @@ CompassHUD can show markers from other addons on the compass: your addon says wh
 are, and CompassHUD does the rest. It draws them along the strip, with their name, distance and
 time to arrive, fades them by distance, and hides them beyond the scanning radius. They also work
 with the supertrack keybinding and text to speech, and get a settings page of their own under
-**Tracking**.
+**Addons**.
 
 CompassHUD's own TomTom, Questie, HandyNotes and gathering markers are built with exactly this
 interface (see [Markers/](../Markers)), so it is the same one the addon itself relies on.
@@ -24,7 +24,7 @@ interface (see [Markers/](../Markers)), so it is the same one the addon itself r
 
 A complete addon: [docs/example/CompassHUDExample](example/CompassHUDExample). Copy its folder into
 `Interface\AddOns`, restart the game, and turn it on in CompassHUD's options under
-`Tracking → Example`.
+`Addons → Example`.
 
 ```toc
 ## Interface: 120105
@@ -148,7 +148,7 @@ The table given to `scan:Add` becomes the marker. Its fields:
 
 ### The supertrack keybinding
 
-The keybinding `Toggle Supertracking for Minimap icon` (the `Use supertracker keybinding` setting on
+The keybinding `Track the marker you face` (the `Track with the key` setting on
 the source's options page, on by default) acts on the marker closest to the
 facing direction among all sources:
 
@@ -207,7 +207,7 @@ default for any of them in `defaults`, and read them with `GetSetting`.
 | Name | Default | |
 |---|---|---|
 | `Enabled` | false | The source is on. |
-| `UseMinimapSettings` | true | Use the settings of `Tracking → Shared settings` (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of the source's own. (The name is from when these were the minimap icons' settings.) |
+| `UseMinimapSettings` | true | Use the settings of `Marker settings → Shared icons` (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of the source's own. (The name is from when these were the minimap icons' settings.) |
 | `Supertrack` | true | The supertrack keybinding acts on its markers. |
 | `HideAtTarget` | true | A marker at the place of the game's tracked target is not drawn (the target's pointer is). |
 | `Radius` | 1000 | Scanning radius in yards; 0 = the whole zone. |
@@ -263,7 +263,7 @@ end)
 `fn` is asked for each target the game tracks (normally one), with the game's
 `Enum.SuperTrackingType`:
 
-| `superTrackingType` | `id` | `pinType` | Pointer (`Supertracker → Pointers`) |
+| `superTrackingType` | `id` | `pinType` | Pointer (`Tracked target → Pointers`) |
 |---|---|---|---|
 | `Quest` | the questID | | the quest's pointer (its look depends on the kind of quest) |
 | `UserWaypoint` | `nil` (the game gives a waypoint no ID) | | User map pin |

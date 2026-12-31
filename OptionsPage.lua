@@ -160,7 +160,7 @@ local function addItems(items, group, path, boxes, inBox)
                     end
                     addItems(items, option, optionPath, boxes + (titled and 1 or 0), true)
                     if titled and boxes == 0 then items[#items + 1] = { kind = "endCard" } end
-                elseif group.childGroups ~= "tab" then
+                elseif group.childGroups ~= "tab" and group.childGroups ~= "select" then
                     items[#items + 1] = { kind = "link", name = name, path = optionPath }
                 end
             elseif kind == "header" then
@@ -307,6 +307,18 @@ function selectOptionTabs(path)
     end
 end
 
+-- The key of the tab that opens (or would, of a page not looked at yet) in the group the path leads to
+function selectedOptionTab(path)
+    local key = selectedTabs[pathKey(path)]
+    if key then return key end
+    local group = Addon.Options
+    for _, step in ipairs(path) do
+        group = group.args and group.args[step]
+        if not group then return nil end
+    end
+    return type(group.arg) == "table" and group.arg.firstTab or nil
+end
+
 -- What the page shows now: its rows of tabs ({ path, tabs, selected }, or { line } = the title line of the
 -- tab above it), its items, the path of the tab that is open, and the page's own title line
 function readOptionsPage(path)
@@ -315,30 +327,33 @@ function readOptionsPage(path)
     path = { unpack(path) }
     local strips, items = {}, {}
     local titleLine = readTitleLine(group, path)
+    -- tabs and title lines below settings (e.g. the switch that shows them) scroll with the page
+    local function addStrip(strip)
+        for _, item in ipairs(items) do
+            if item.kind ~= "left" and item.kind ~= "break" then
+                items[#items + 1] = { kind = "endCard" }
+                items[#items + 1] = { kind = "tabs", strip = strip }
+                return
+            end
+        end
+        strips[#strips + 1] = strip
+    end
     local onPage = true
     while true do
         local line = not onPage and readTitleLine(group, path)
-        if line then strips[#strips + 1] = { line = line } end
+        if line then addStrip({ line = line }) end
         onPage = false
         addItems(items, group, path, 0, false)
         local tabs = readTabs(group, path)
         if not tabs then break end
-        local key = selectedTabs[pathKey(path)]
+        local key = selectedOptionTab(path)
         local selected = tabs[1].key
         for _, tab in ipairs(tabs) do
             if tab.key == key then selected = key end
         end
-        local strip = { path = { unpack(path) }, tabs = tabs, selected = selected }
-        -- tabs below settings (e.g. the switch that shows them) scroll with the page
-        local below = false
-        for _, item in ipairs(items) do
-            if item.kind ~= "left" and item.kind ~= "break" then below = true end
-        end
-        if below then
-            items[#items + 1] = { kind = "endCard" }
-            items[#items + 1] = { kind = "tabs", strip = strip }
-        else
-            strips[#strips + 1] = strip
+        -- (arg.chooser: a setting on the page chooses the group, instead of tabs)
+        if not (type(group.arg) == "table" and group.arg.chooser) then
+            addStrip({ path = { unpack(path) }, tabs = tabs, selected = selected })
         end
         path[#path + 1] = selected
         group = group.args[selected]

@@ -103,9 +103,7 @@ end
 
 -- How many keys of a path lead to its page: the group a window shows with its tabs
 function optionsPageDepth(path)
-    if path[1] == "Tabs" or path[1] == "TrackingIntegrations" then return 2 end
-    if path[1] == "Supertracker" and path[2] == "Pointers" and path[3] then return 3 end
-    return 1
+    return path[1] == "Addons" and 2 or 1
 end
 
 -- How many keys of the path lead to something shown now: #path = all of it
@@ -229,8 +227,7 @@ local function indexGroup(group, path, where, section, outer, gates)
                 if #path >= depth then
                     addEntry(option, path, name, where, "").gates = tabGates
                 end
-                -- ("Options", the name of the group with today's main tabs, tells nothing)
-                indexGroup(option, path, path[1] == "Tabs" and #path == 1 and "" or joinNames(where, name), "", nil, tabGates)
+                indexGroup(option, path, joinNames(where, name), "", nil, tabGates)
             end
         elseif option.type ~= "description" and name ~= "" and not argOf(option, "noSearch") then
             local entry = addEntry(option, path, name, where, section)
@@ -348,7 +345,7 @@ end
 -- The same setting of every pointer type is one result
 local function foldKey(entry)
     local path = entry.path
-    if path[1] == "Supertracker" and path[2] == "Pointers" and #path > 3 then
+    if path[1] == "TrackedTarget" and path[2] == "Pointers" and #path > 3 then
         return table.concat(path, PATH_KEY, 4)
     end
 end

@@ -52,6 +52,7 @@ CompassHUD.lua
 EditMode.lua
 Speech.lua
 OptionsSearch.lua
+OptionsLayout.lua
 OptionsControls.lua
 OptionsPage.lua
 OptionsWindow.lua

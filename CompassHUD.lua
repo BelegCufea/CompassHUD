@@ -772,6 +772,7 @@ function Addon:OnEnable()
 
     registerEditMode()
     checkLookSettings() -- (Debug) settings not sorted as look or not look (Looks.lua)
+    checkOptionsLayout() -- (Debug) settings without a place in the options (OptionsLayout.lua)
     self:RegisterEvent("PLAYER_ENTERING_WORLD", OnZoneChange)
     self:RegisterEvent("PLAYER_MAP_CHANGED", OnZoneChange)
     self:RegisterEvent("ZONE_CHANGED_NEW_AREA", OnZoneChange)

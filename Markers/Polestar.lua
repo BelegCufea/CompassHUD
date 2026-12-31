@@ -1210,7 +1210,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
     textures.args.stRetexture.desc = "While the game tracks a map pin Polestar set (Polestar's setting \"Blizzard waypoint\""
         .. (withWaypointUI and ", also when WaypointUI sets it for Polestar" or "")
         .. "), the waypoint diamond shows Polestar's look: its target icon at the destination, in its arrow color."
-        .. (withWaypointUI and " With Tracking → WaypointUI on, so does WaypointUI's icon." or "")
+        .. (withWaypointUI and " With the WaypointUI page's switch on, so does WaypointUI's icon." or "")
         .. " This pointer's own icon isn't used: Polestar's arrow can't be shown there."
     textures.args.stLegIcons = {
         type = "toggle",
@@ -1414,7 +1414,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 type = "toggle",
                 order = 50,
                 name = "Use text to speech",
-                desc = "Read out where the pointer leads when it is in front of you, and again when it leads somewhere else. Text to speech itself is turned on on the Speech tab.",
+                desc = "Read out where the pointer leads when it is in front of you, and again when it leads somewhere else. Text to speech itself is turned on on the Speech page.",
                 width = "full",
                 disabled = function() return not speechOn() end,
                 get = function() return Options.SpeechPolestar end,
