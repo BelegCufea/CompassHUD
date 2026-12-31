@@ -2827,11 +2827,59 @@ end
 local USE_SHARED_NAME = "Use shared marker settings"
 local USE_SHARED_DESC = "Use the settings of Tracking -> Shared settings (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of its own. Turn it off to set them here."
 
--- The "Markers and texts" tab of a marker source's page: the switch for the shared settings and,
--- while it is off, the source's own ones on two tabs below it.
+-- The shared marker settings in a few lines, for the sections that use them
+local function sharedSettingsSummary()
+    local lines = {}
+    local function add(label, value) lines[#lines + 1] = label .. ": |cffdce3ec" .. value .. "|r" end
+    local function percent(value) return ("%d%%"):format(value * 100 + 0.5) end
+    local function text(key, show)
+        if not Options[show] then return "hidden" end
+        if not Options[key .. "CustomFont"] then return "shown" end
+        return ("shown, own font (%s, size %s)"):format(Options[key .. "Font"], Options[key .. "FontSize"])
+    end
+    local radius, degrees = Options.POITrackRadius, Options.POITrackTextsDegrees
+    add("Scanning radius", radius == 0 and "the whole zone" or radius .. " yards")
+    add("Icon", percent(Options.POITrackScale) .. " size" .. (Options.POITrackRoundIcons and ", round" or "")
+        .. (Options.HidePOIAtTarget and ", hidden at the tracked target" or ""))
+    add("Opacity", percent(Options.POITrackOpacityMax) .. " near, " .. percent(Options.POITrackOpacityMin) .. " far")
+    add("Texts", degrees == 0 and "on every marker" or "on the marker you face")
+    add("Distance", text("POITrackDistance", "POITrackShowDistance"))
+    add("Time to arrive", text("POITrackTta", "POITrackShowTTA"))
+    add("Name", text("POITrackTitle", "POITrackShowTitle"))
+    return table.concat(lines, "\n")
+end
+
+-- Opens Tracking -> Shared settings in the window the button was clicked in
+local function editSharedSettings(info)
+    if info.uiName == "CompassHUD" then -- our own window (readOption)
+        FlatUI.openPath({ "TrackingIntegrations", "SharedMarkers" })
+    else
+        AceConfigDialog:SelectGroup(Const.METADATA.NAME, "TrackingIntegrations", "SharedMarkers")
+    end
+end
+
+-- Copies the shared settings to a source's own ones: every setting on its two tabs
+local function copySharedSettings(prefix, ...)
+    local defaults = Addon.Defaults.profile
+    for _, args in ipairs({ ... }) do
+        for key in pairs(args) do
+            local name = key:sub(#prefix + 1)
+            local shared = name == "HideAtTarget" and "HidePOIAtTarget" or "POITrack" .. name
+            if key:sub(1, #prefix) == prefix and defaults[key] ~= nil and defaults[shared] ~= nil then
+                local value = Options[shared]
+                Options[key] = type(value) == "table" and CopyTable(value) or value
+            end
+        end
+    end
+    Addon:UpdateHUDSettings()
+end
+
+-- The "Markers and texts" tab of a marker source's page: the switch for the shared settings; while it is
+-- on, what they are now, and off, the source's own ones on two tabs below it.
+--   prefix          the own settings' name prefix
 --   switchKey, set  the switch's setting name, and its set function (nil = the page's)
 --   markers, texts  the options of the two tabs (markerSettingsArgs)
-local function ownMarkerSettingsTab(order, switchKey, desc, set, markers, texts)
+local function ownMarkerSettingsTab(order, prefix, switchKey, desc, set, markers, texts)
     local function usesShared() return Options[switchKey] end
     return {
         type = "group",
@@ -2841,6 +2889,35 @@ local function ownMarkerSettingsTab(order, switchKey, desc, set, markers, texts)
         arg = { shared = switchKey }, -- (for the search: turned off, it shows the tabs)
         args = {
             [switchKey] = { type = "toggle", order = 1, name = USE_SHARED_NAME, desc = desc, width = "full", set = set },
+            SharedNow = {
+                type = "group",
+                order = 2,
+                name = "Shared settings now",
+                inline = true,
+                hidden = function() return not usesShared() end,
+                args = {
+                    Summary = { type = "description", order = 1, name = sharedSettingsSummary, fontSize = "medium" },
+                    EditShared = {
+                        type = "execute",
+                        order = 2,
+                        name = "Edit shared settings",
+                        desc = "Opens Tracking -> Shared settings. A change there counts for every section that uses them.",
+                        arg = { noSearch = true },
+                        func = editSharedSettings,
+                    },
+                },
+            },
+            CopyShared = {
+                type = "execute",
+                order = 3,
+                name = "Copy the shared settings",
+                desc = "Sets everything on the two tabs below to what the shared settings are now, to go on from there.",
+                arg = { noSearch = true },
+                hidden = usesShared,
+                confirm = true,
+                confirmText = "Replace this section's own marker and text settings with the shared ones?",
+                func = function() copySharedSettings(prefix, markers, texts) end,
+            },
             Settings = { type = "group", order = 10, name = "Markers", hidden = usesShared, args = markers },
             Texts = { type = "group", order = 20, name = "Texts", hidden = usesShared, args = texts },
         },
@@ -2915,7 +2992,7 @@ function markerModuleOptions(prefix, info)
         hidden = info.hidden,
         args = {
             Settings = { type = "group", order = 10, name = "General", args = general },
-            Markers = ownMarkerSettingsTab(20, prefix .. "UseMinimapSettings", USE_SHARED_DESC, nil, markers, texts),
+            Markers = ownMarkerSettingsTab(20, prefix, prefix .."UseMinimapSettings", USE_SHARED_DESC, nil, markers, texts),
         },
     }
     addPageSwitch(page, prefix .. "Enabled", info.enabledDesc)
@@ -3015,7 +3092,7 @@ local function minimapIconsOptionsPage()
                 childGroups = "tab",
                 args = poiTrackFilterArgs,
             },
-            Markers = ownMarkerSettingsTab(30, "POITrackUseMinimapSettings",
+            Markers = ownMarkerSettingsTab(30, own, "POITrackUseMinimapSettings",
                 USE_SHARED_DESC .. "\nTurned off, the icons start from the shared settings.", setUseShared, markers, texts),
         },
     }

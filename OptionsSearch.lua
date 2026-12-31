@@ -224,7 +224,7 @@ local function indexGroup(group, path, where, section, outer, gates)
                 -- ("Options", the name of the group with today's main tabs, tells nothing)
                 indexGroup(option, path, path[1] == "Tabs" and #path == 1 and "" or joinNames(where, name), "", nil, tabGates)
             end
-        elseif option.type ~= "description" and name ~= "" then
+        elseif option.type ~= "description" and name ~= "" and not argOf(option, "noSearch") then
             local entry = addEntry(option, path, name, where, section)
             entry.switch, entry.gates = switch, gates
             local needs = argOf(option, "needs")

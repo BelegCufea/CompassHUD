@@ -4,7 +4,7 @@
 
 - **Everything about another addon is on its own page** (`Tracking`), and nothing mentions an addon you don't have loaded. Text to speech and the supertrack keybind for an addon's icons are turned on there.
 - **Questie** (`Tracking → Questie`): two tabs, `Minimap icons` and `Quest areas`. `Keep the game's quest areas on for the glow` is on the second one, works without the icons, and is only in effect while the glow is on.
-- **Markers and texts** (each icon section under `Tracking`): a tab of its own for `Use shared marker settings`. Turn it off there, and the section's own settings show up right below.
+- **Markers and texts** (each icon section under `Tracking`): a tab of its own for `Use shared marker settings`. While it is on, you see what the shared settings are, with a button to edit them. Turn it off, and the section's own settings show up right below; `Copy the shared settings` starts them from the shared ones.
 - **What is off shows no settings**: a page or tab with its own on/off (each pointer, each section under `Tracking`, `Heading`, `Glow`, `Speech`) has it at the top, and nothing else shows while it is off. The same goes for groups like `Distance text` and `Shadow`.
 - **TomTom** (`Tracking → TomTom`): `Waypoints` and `Crazy arrow` are two tabs, each with its own on/off.
 - **Polestar's pages** (`Tracking → Polestar`): the settings are sorted into groups.

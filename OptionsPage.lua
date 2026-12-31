@@ -107,6 +107,7 @@ end
 -- A hidden setting, or all of a hidden box's
 local function addLeft(items, option, path)
     if CONTROL_TYPES[option.type] then
+        if option.type == "execute" then return end -- (a button is no setting: not counted)
         items[#items + 1] = { kind = "left", option = option, path = path }
     elseif option.type == "group" and isInlineGroup(option) then
         for key, inner in pairs(option.args) do
