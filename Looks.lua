@@ -864,6 +864,7 @@ local function tryLook(look)
 end
 
 local function keepLook()
+    FlatUI.closeColorPicker() -- (its Cancel would put an old color back)
     lookTry = nil
     Options.LookKept = serialize(takeSnapshot())
     refreshOptions()
@@ -1318,7 +1319,7 @@ local looksArgs = {
         type = "select",
         order = 2,
         name = "Preview background",
-        desc = "Preview the compass against a light, dark or textured background. It stays until you select Off or reload the UI.",
+        desc = "Preview the compass against a light, dark or textured background. The background stays until you select Off, turn off CompassHUD or reload the UI.",
         values = function()
             local values = {}
             for key, background in pairs(PREVIEW_BACKGROUNDS) do values[key] = background.name end

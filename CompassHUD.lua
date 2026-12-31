@@ -116,12 +116,33 @@ local function showTomTomArrow()
     local completed = type(title) == "string" and title:match(pattern) ~= nil or false
     -- the arrow of TomTom's minimap theme, used with "Use TomTom's arrow" (worldmapTexture)
     setSupertrackTarget(questID, uid[2], uid[3], uid[1], questType, title, completed, nil, tomTomArrowIcon())
-    tomTomActive = TomTom:GetKey(uid)
     supertrackTargets[tomTom].track = true
+end
+
+-- The key of the waypoint TomTom's arrow points at, whether the pointer is on or not (nil: none)
+function tomTomArrowKey()
+    if not tomTomArrow or not TomTom or TomTom.IsCrazyArrowEmpty and TomTom:IsCrazyArrowEmpty() then return nil end
+    return TomTom:GetKey(tomTomArrow.uid)
+end
+
+-- TomTom says itself what its arrow points at now (its callback ArrowTargetChanged; uid nil: nothing).
+-- Older versions don't have it: until it has come once, the hooks below have to do.
+local arrowCallback = false
+local function onArrowTargetChanged(_, uid)
+    arrowCallback = true
+    tomTomArrow = type(uid) == "table" and { uid = uid, title = uid.title } or nil
+    showTomTomArrow()
 end
 
 local function tomtomSetCrazyArrow(_, uid, _, title)
     if type(uid) ~= "table" then return end
+    if arrowCallback then
+        -- the callback came during this call, but without the title; a target TomTom refused isn't the arrow's
+        if not tomTomArrow or tomTomArrow.uid ~= uid or title == nil or title == tomTomArrow.title then return end
+    elseif tomTomArrow and tomTomArrow.uid.corpse and uid ~= tomTomArrow.uid and tomTomArrowKey()
+        and TomTom.profile and TomTom.profile.arrow and TomTom.profile.arrow.stickycorpse then
+        return -- (TomTom's arrow stays on the corpse)
+    end
     tomTomArrow = { uid = uid, title = title }
     showTomTomArrow()
 end
@@ -133,7 +154,7 @@ function reapplyTomTomTarget()
 end
 
 local function tomtomClearWaypoint(_, uid)
-    if type(uid) ~= "table" or not tomTomArrow then return end
+    if arrowCallback or type(uid) ~= "table" or not tomTomArrow then return end
     local removed = TomTom:GetKey(uid)
     if removed and removed == TomTom:GetKey(tomTomArrow.uid) then
         tomTomArrow = nil
@@ -142,15 +163,18 @@ local function tomtomClearWaypoint(_, uid)
 end
 
 -- Hooks TomTom, once (also while the addon is turned off, see tomTomArrow). Shortest Path Forever's
--- stand-in for a missing TomTom has no GetKey, HideWaypoint or crazy arrow (hooking a missing function
--- is an error): its waypoint is shown as a marker only.
+-- stand-in for a missing TomTom has no GetKey or crazy arrow (hooking a missing function is an error):
+-- its waypoint is shown as a marker only. Not HideWaypoint: it hides the map icons, not the arrow.
+local tomTomListener = {}
 local hookedTomTom
 local function hookTomTom()
     if not TomTom or TomTom == hookedTomTom or not TomTom.GetKey then return end
     hookedTomTom = TomTom
-    for method, handler in pairs({ SetCrazyArrow = tomtomSetCrazyArrow,
-            ClearWaypoint = tomtomClearWaypoint, HideWaypoint = tomtomClearWaypoint }) do
+    for method, handler in pairs({ SetCrazyArrow = tomtomSetCrazyArrow, ClearWaypoint = tomtomClearWaypoint }) do
         if TomTom[method] then hooksecurefunc(TomTom, method, handler) end
+    end
+    if TomTom.callbacks and type(TomTom.RegisterCallback) == "function" then
+        pcall(TomTom.RegisterCallback, tomTomListener, "ArrowTargetChanged", onArrowTargetChanged)
     end
 end
 
@@ -705,42 +729,22 @@ local function setMissingPointers()
         resolveSuperTrackedTarget("OPTIONS")
     end
     local arrow = supertrackTargets[tomTom]
-    if tomTomArrow and not (arrow and arrow.track and arrow.frame) then reapplyTomTomTarget() end
+    local shown = arrow and arrow.track and arrow.frame and true or false
+    -- (turned off: its waypoint is an ordinary marker again, Markers/TomTom.lua)
+    if tomTomArrow and shown ~= Options.Pointers[questPointerIdent .. tomTom].enabled then reapplyTomTomTarget() end
 end
 
 -- True from a change of the profile until its settings are applied (turned off: when it is turned on)
 local newProfile = false
 
-function Addon:UpdateHUDSettings()
-    -- (turned off: OnEnable applies the settings when it is turned on again)
-    if not Addon:IsEnabled() then return end
+-- The compass's size, scale and position by the settings
+local function placeHUD()
     if Options.SizeMode == "PIXELS" and Options.Width > 0 and Options.Height > 0 then
         applyPixelSize()
     end
-    textureWidth = defaultTextureWidth * Options.HorizontalScale
-    textureHeight = defaultTextureHeight * Options.VerticalScale
-    iconSize = defaultTextureHeight * Options.IconScale
     local width, height = compassSize()
-    adjCoord = Options.Degrees / 1440
-
-    HUD:EnableMouse(not Options.Lock)
-    HUD:SetMovable(not Options.Lock)
-	if Options.Lock then
-		HUD:SetScript('OnDragStart', nil)
-		HUD:SetScript('OnDragStop', nil)
-		HUD:StopMovingOrSizing()
-	else
-		HUD:SetScript('OnDragStart', function()
-            HUD:StartMoving()
-        end)
-		HUD:SetScript('OnDragStop', function ()
-            HUD:StopMovingOrSizing()
-            saveHUDPosition()
-        end)
-	end
-
     if Options.PositionX < 0 then
-        self:ResetPosition(true, true)
+        Addon:ResetPosition(true, true)
     else
         local currentScale = round(HUD:GetScale(), 2)
         local currentWidth = round(HUD:GetWidth(), 2)
@@ -768,6 +772,38 @@ function Addon:UpdateHUDSettings()
 
     HUD:SetSize(width, height)
     HUD:SetScale(Options.Scale)
+end
+
+function Addon:UpdateHUDSettings()
+    -- Turned off: OnEnable applies the settings when it is turned on again. Only size and position follow
+    -- each change also now, or a later one ("Reset position") would start from an old size.
+    if not Addon:IsEnabled() then
+        placeHUD()
+        return
+    end
+    placeHUD()
+    textureWidth = defaultTextureWidth * Options.HorizontalScale
+    textureHeight = defaultTextureHeight * Options.VerticalScale
+    iconSize = defaultTextureHeight * Options.IconScale
+    local width, height = compassSize()
+    adjCoord = Options.Degrees / 1440
+
+    HUD:EnableMouse(not Options.Lock)
+    HUD:SetMovable(not Options.Lock)
+	if Options.Lock then
+		HUD:SetScript('OnDragStart', nil)
+		HUD:SetScript('OnDragStop', nil)
+		HUD:StopMovingOrSizing()
+	else
+		HUD:SetScript('OnDragStart', function()
+            HUD:StartMoving()
+        end)
+		HUD:SetScript('OnDragStop', function ()
+            HUD:StopMovingOrSizing()
+            saveHUDPosition()
+        end)
+	end
+
 	HUD:SetFrameStrata(Options.Strata)
 	HUD:SetFrameLevel(Options.Level)
     HUD:SetAlpha(Options.Transparency)
@@ -833,8 +869,6 @@ function Addon:RefreshConfig()
 end
 
 function Addon:OnEnable()
-    addToLSM()
-
     Addon:InitializeDataBroker()
     player.name = UnitName("player")
     player.realm = GetRealmName()
@@ -898,11 +932,13 @@ function Addon:OnDisable()
 end
 
 function Addon:OnInitialize()
+    addToLSM() -- (also while turned off: the options list them)
     Addon:ConstructDefaultsAndOptions()
     Options = self.db.profile
     migrateProfile()
     createHUD()
     hookTomTom()
+    listenToWaypointUI() -- (Markers/WaypointUI.lua)
     if not Options.Enabled then
         self:SetEnabledState(false) -- (AceAddon then doesn't call OnEnable at login)
         -- what is needed to turn it on again: the minimap button and a change of the profile

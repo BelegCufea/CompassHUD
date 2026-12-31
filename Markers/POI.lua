@@ -55,7 +55,7 @@ poiNodes = registerMarkerSource({
         order = 20,
         default = true,
         name = "Minimap icons",
-        desc = "Read out minimap icons you face. Turn them on on the Minimap icons page.",
+        desc = "Read out minimap icons you face. Enable them on the Minimap icons page.",
     },
     -- tracked = the icon the supertrack keybinding set a user waypoint for (supertrackPOITrack)
 })
@@ -344,7 +344,7 @@ local function faceTrackedIcon()
 end
 
 function supertrackPOITrack()
-    if not player.uiMapID or not hudReady() then return end
+    if not hudReady() then return end
 
     -- while the compass is hidden nothing is updated: where the player and the markers are now
     -- (in an instance without a facing there is nothing to face)
@@ -354,7 +354,7 @@ function supertrackPOITrack()
         setAllMarkerSources()
     end
     local poi, module
-    if not player.inInstance then poi, module = faceTrackedIcon() end
+    if player.uiMapID and not player.inInstance then poi, module = faceTrackedIcon() end
     if not poi then
         UIErrorsFrame:AddMessage("CompassHUD couldn't find a marker to track in front of you.", 1, 0.82, 0)
         return

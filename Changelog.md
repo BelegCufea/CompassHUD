@@ -8,10 +8,10 @@
 
 - **A new options window**: includes search, a Back button and a color picker. Click the minimap button or the AddOn compartment entry to open or close it, or click the compass in Edit Mode.
 - **Settings are grouped by task**: start with `Looks`, `Appearance` or `Size & visibility` to change the compass. Your settings carry over, except for the old compass picture (below).
-- **Clearer names**: for example, the supertrack keybinding is now called `Track the marker you face`. The search also finds the old names.
+- **Clearer names**: for example, the supertrack keybinding is now called `Track the marker you face`. The search also finds many of the old names.
 - **Tracking key** (`Tracking key`): has its own page and picks the marker closest to the direction you're facing, within `Facing angle` (30° to either side by default).
-- **Setting the tracking key** (`Tracking key → Track the marker you face`): Esc now cancels, a small x clears the key, and a key that is already in use asks before it is replaced.
-- **Addon settings** (`Addons`): each loaded addon has its own page, and addons you don't have loaded aren't mentioned anywhere.
+- **Setting the tracking key** (`Tracking key → Track the marker you face`): Esc now cancels, a small x clears the key, and CompassHUD asks before it takes a key that is already in use. A second key set in the game's key bindings stays.
+- **Addon settings** (`Addons`): each supported addon you have loaded has its own page. Addons you don't have loaded aren't mentioned anywhere.
 - **Questie** (`Addons → Questie → Quest areas`): the game's quest areas can stay visible for the glow even with Questie markers off.
 - **Look and texts** (`Minimap icons` and the icons under `Addons`): shows a summary of the shared settings. Turn off `Use shared marker settings` to customize those markers.
 - **Feature switches**: are now at the top of their page, tab or section, and turning a feature off hides its settings.
@@ -29,7 +29,9 @@
 ## Fixed
 
 - **Profiles** (`Profiles`): switching to a profile with another compass size no longer moves the compass away from its saved position.
-- **TomTom's crazy arrow** (`Addons → TomTom → Crazy arrow`): turning the pointer on shows the waypoint the arrow already points to, not only the next one.
+- **TomTom's crazy arrow** (`Addons → TomTom → Crazy arrow`): turning the pointer on shows the waypoint the arrow already points to, not only the next one. The pointer also stays when TomTom only hides a waypoint's map icons, or when TomTom's arrow stays on your corpse. With the pointer off, the arrow's waypoint is an ordinary marker.
+- **Pointers turned off** (`Tracked target → Pointers`): no longer change the icon on the waypoint diamond.
+- **WaypointUI** (`Addons → WaypointUI`): its own icon comes back right away when CompassHUD stops replacing it.
 - **Tracking key** (`Tracking key`): warns you if you try to change it in combat, and the old key stays if the game rejects a new one. It also works from your current position while the compass is hidden.
 - **Arrow at the edge** (`Marker settings → Size & edges`): is now available when an addon's markers can stay at the edge, even if pointers don't.
 

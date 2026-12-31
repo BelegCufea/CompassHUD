@@ -2024,7 +2024,7 @@ SupertrackKeybindOptions = {
             order = 10,
             type = "keybinding",
             name = BINDING_NAME_COMPASSHUD_SUPERTRACK,
-            desc = "Click, then press the key you want. Esc cancels. The x next to the key clears it.",
+            desc = "Click, then press the key you want. Esc cancels. The x next to the key clears it. A second key set in the game's key bindings isn't changed here.",
             width = "full",
             get = function()
                 return GetBindingKey("COMPASSHUD_SUPERTRACK")
@@ -2034,7 +2034,7 @@ SupertrackKeybindOptions = {
                 local action = key and key ~= "" and not InCombatLockdown() and GetBindingAction(key)
                 if not action or action == "" or action == "COMPASSHUD_SUPERTRACK" then return false end
                 return ("%s is already used for \"%s\". Use it to track the marker you face instead?"):format(
-                    GetBindingText(key), GetBindingName(action))
+                    GetBindingText(key) or key, GetBindingName(action) or action)
             end,
             set = function(_, key)
                 -- bindings can't be changed in combat
@@ -2042,14 +2042,14 @@ SupertrackKeybindOptions = {
                     UIErrorsFrame:AddMessage("Keybinds can't be changed in combat.", 1, 0.1, 0.1)
                     return
                 end
-                local oldKey1, oldKey2 = GetBindingKey("COMPASSHUD_SUPERTRACK")
-                -- the new key first: if the game refuses it, the old ones stay
+                -- only the key shown here (get): the game can have a second one, which stays
+                local oldKey = GetBindingKey("COMPASSHUD_SUPERTRACK")
+                -- the new key first: if the game refuses it, the old one stays
                 if key and key ~= "" and not SetBinding(key, "COMPASSHUD_SUPERTRACK") then
                     UIErrorsFrame:AddMessage("The game doesn't allow this key: " .. key, 1, 0.1, 0.1)
                     return
                 end
-                if oldKey1 and oldKey1 ~= key then SetBinding(oldKey1) end
-                if oldKey2 and oldKey2 ~= key then SetBinding(oldKey2) end
+                if oldKey and oldKey ~= key then SetBinding(oldKey) end
                 -- without this the change is lost at logout
                 SaveBindings(GetCurrentBindingSet())
             end,
@@ -3132,6 +3132,7 @@ local function minimapIconsOptionsPage()
         },
     }
     local function setUseShared(_, value)
+        FlatUI.closeColorPicker() -- (its Cancel would put an old color back)
         Addon.db.profile.POITrackUseMinimapSettings = value
         if not value then copySharedToMinimapIcons() end
         Addon:UpdateHUDSettings()
@@ -3483,9 +3484,9 @@ function Addon:ConstructDefaultsAndOptions()
                     order = 30,
                     name = "Use these icons",
                     hidden = function() return presetInUse(presetName) end,
-                    desc = "Apply this set to every kind of target. This replaces individual icon choices and resets icon scale and rotation.",
+                    desc = "Apply this set to all of the game's targets. This replaces individual icon choices and resets icon scale and rotation.",
                     confirm = true,
-                    confirmText = "Use the \"" .. presetName .. "\" icons for every kind of target? This replaces your icon choices, their scale and rotation.",
+                    confirmText = "Use the \"" .. presetName .. "\" icons for all of the game's targets? This replaces their icons and resets icon scale and rotation.",
                     func = function()
                         applyTexturePreset(presetName)
                         Addon:UpdateHUDSettings()

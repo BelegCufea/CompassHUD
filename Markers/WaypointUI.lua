@@ -187,6 +187,13 @@ local function ready()
     return true
 end
 
+-- Listens to what WaypointUI sets from login on, also while CompassHUD or the setting is off: what was
+-- set before our first change is what has to come back after it (OnInitialize, CompassHUD.lua).
+function listenToWaypointUI()
+    -- (frames not there yet: looked for again when they are needed)
+    if not ready() then state = nil end
+end
+
 local function sameColor(a, b)
     if a == nil or b == nil then return a == b end
     return a.r == b.r and a.g == b.g and a.b == b.b

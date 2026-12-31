@@ -15,10 +15,10 @@ local function tomTomLoaded()
     return TomTom ~= nil and type(TomTom.waypoints) == "table"
 end
 
--- The key of the crazy arrow's waypoint while TomTom's pointer is tracking it.
+-- The key of the crazy arrow's waypoint while the TomTom pointer shows it (instead of a marker).
 local function arrowKey()
     local arrow = supertrackTargets[tomTom]
-    return arrow and arrow.track and tomTomActive or nil
+    return arrow and arrow.track and tomTomArrowKey() or nil
 end
 
 local FALLBACK_ICON = "Interface\\AddOns\\TomTom\\Images\\GoldGreenDot"
@@ -120,10 +120,12 @@ source = CompassHUD.RegisterMarkerSource({
     supertrack = function(node)
         local waypoint = node.data
         if not waypoint then return false end
-        if node.hidden then
+        -- (also while the TomTom pointer is off and the arrow's waypoint is an ordinary marker)
+        if node.hidden or TomTom.GetKey and TomTom:GetKey(waypoint) == tomTomArrowKey() then
             if TomTom.ClearCrazyArrowPoint then
                 -- before the clear: TomTom may set the closest waypoint right away (hook sets it again)
-                supertrackTargets[tomTom].track = false
+                tomTomArrow = nil
+                if supertrackTargets[tomTom] then supertrackTargets[tomTom].track = false end
                 TomTom:ClearCrazyArrowPoint(false)
             end
             source:Rescan()

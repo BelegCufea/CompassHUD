@@ -314,6 +314,8 @@ function updateSuperTrackedTexture(activeID)
     local questPoint = activeID and supertrackTargets[activeID]
     local frame = questPoint and questPoint.frame
     local options = frame and Options.Pointers[frame.pointerType]
+    -- (a pointer type turned off keeps the frame it had, but changes nothing)
+    if options and not options.enabled then options = nil end
     local moreArgs = questPoint and questPoint.moreArgs
     local icon = SuperTrackedFrame.Icon
     -- Polestar's map pin in Polestar's look (Markers/Polestar.lua): before the pointer's own
@@ -1106,7 +1108,10 @@ end
 -- Scans the source when its interval has passed (nodes not reported again give their frame back),
 -- then places its nodes on the HUD.
 function setMarkerSourceNodes(source)
-    if not markerSourceOn(source) then return end
+    if not markerSourceOn(source) then
+        source.heading = nil -- (nothing of it can be faced)
+        return
+    end
     if source.throttle >= markerSetting(source, "Interval") then
         source.throttle = 0
         local x, y
