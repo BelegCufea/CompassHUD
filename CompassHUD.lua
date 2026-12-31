@@ -141,7 +141,6 @@ local function pruneInteractions()
             local ok, open = pcall(IsInteractingWithNpcOfType, interactionType)
             if not (ok and open) then
                 openInteractions[interactionType] = nil
-                Addon.DEBUG:Info("NPC window " .. tostring(interactionType) .. " no longer open (no hide event)")
             end
         end
     end
