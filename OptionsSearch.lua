@@ -115,6 +115,7 @@ end
 
 local index       -- list of entries
 local sharedSwitch -- [path of a source's page or tab] = its "Use shared marker settings" entry
+local pageSwitch  -- [path of a page] = its "Enabled" entry
 local speechSwitch -- the Speech tab's on/off
 
 local PATH_KEY = "\001"
@@ -201,7 +202,10 @@ local function indexGroup(group, path, where, section)
         elseif option.type ~= "description" and name ~= "" then
             local entry = addEntry(option, path, name, where, section)
             entry.switch = switch
-            if option.type == "toggle" then switch = entry end
+            if option.type == "toggle" or option.type == "select" and not option.dialogControl then switch = entry end
+            if type(key) == "string" and key:find("Enabled$") then
+                pageSwitch[table.concat(path, PATH_KEY, 1, math.min(optionsPageDepth(path), #path - 1))] = entry
+            end
             if key == "SpeechEnabled" then
                 speechSwitch = entry
             elseif type(key) == "string" and key:find("UseMinimapSettings$") then
@@ -214,7 +218,7 @@ local function indexGroup(group, path, where, section)
 end
 
 local function buildIndex()
-    index, sharedSwitch, speechSwitch = {}, {}, nil
+    index, sharedSwitch, pageSwitch, speechSwitch = {}, {}, {}, nil
     indexGroup(Addon.Options, {}, "", "")
 end
 
@@ -357,9 +361,17 @@ function searchOptions(text, limit)
             results[#results + 1] = result
         end
     end
-    local more = math.max(0, #results - limit)
-    for i = #results, limit + 1, -1 do results[i] = nil end
-    return results, more
+    -- a hidden setting that no switch shows is left out: most often its addon isn't loaded, and
+    -- nothing about an addon that isn't there may be listed (the user's rule)
+    local shown, more = {}, 0
+    for _, result in ipairs(results) do
+        if #shown == limit then
+            more = more + 1
+        elseif not result.hidden or shownOptionFor(result.entry) then
+            shown[#shown + 1] = result
+        end
+    end
+    return shown, more
 end
 
 local function isShown(entry)
@@ -374,22 +386,35 @@ local function switchValue(entry)
     for i = 1, #path - 1 do
         if Options.Pointers and Options.Pointers[path[i]] then values = Options.Pointers[path[i]] end
     end
-    if type(values[key]) == "boolean" then return values, key end
+    if entry.option.type == "select" and type(values[key]) == "string" or type(values[key]) == "boolean" then
+        return values, key
+    end
 end
 
--- Would the entry be shown with these switches the other way round? Turns them only for the question
--- (nothing else runs in between, and hidden functions only read).
+-- Would the entry be shown with the switch the other way round (a list: with another choice), and
+-- with a second one too? Turns them only for the question (nothing else runs in between, and hidden
+-- functions only read).
 local function shownWithSwitched(entry, first, second)
     local values, key = switchValue(first)
-    local values2, key2
-    if second then values2, key2 = switchValue(second) end
-    if not values or second and not values2 then return false end
-    values[key] = not values[key]
-    if second then values2[key2] = not values2[key2] end
-    local shown = isShown(entry)
-    values[key] = not values[key]
-    if second then values2[key2] = not values2[key2] end
-    return shown
+    if not values then return false end
+    local function shown()
+        if second then return shownWithSwitched(entry, second) end
+        return isShown(entry)
+    end
+    local now = values[key]
+    local result = false
+    if type(now) == "boolean" then
+        values[key] = not now
+        result = shown()
+    else
+        local choices = readOption("values", first.option, first.path)
+        for choice in pairs(type(choices) == "table" and choices or {}) do
+            values[key] = choice
+            result = result or shown()
+        end
+    end
+    values[key] = now
+    return result
 end
 
 -- What to show for an entry: itself, or while it is hidden the switch that makes it appear (nil if
@@ -417,6 +442,7 @@ function shownOptionFor(entry, depth)
             break
         end
     end
+    add(pageSwitch[table.concat(path, PATH_KEY, 1, math.min(optionsPageDepth(path), #path - 1))])
     add(speechSwitch)
     for _, candidate in ipairs(switches) do
         if shownWithSwitched(entry, candidate) then return shownOptionFor(candidate, depth + 1) end

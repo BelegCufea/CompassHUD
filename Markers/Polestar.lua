@@ -1207,7 +1207,13 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
     -- the game's diamond (and WaypointUI's icon) in Polestar's look while it marks Polestar's pin
     -- (polestarPinLook); the other three only with it on
     local function noRetexture() return not Options.Pointers[pointerKey].stRetexture end
-    textures.args.stRetexture.desc = "While the game tracks a map pin Polestar set (Polestar's setting \"Blizzard waypoint\", also when WaypointUI sets it for Polestar), the SuperTracker diamond shows Polestar's look: its target icon at the destination, in its arrow color. With WaypointUI (Tracking → WaypointUI), so does WaypointUI's icon. This pointer's own texture isn't used: Polestar's arrow can't be shown there."
+    -- (other addons are mentioned only while they are loaded: they are before CompassHUD, OptionalDeps)
+    local withWaypointUI, withShortestPath = waypointUILoaded(), shortestPathLoaded()
+    textures.args.stRetexture.desc = "While the game tracks a map pin Polestar set (Polestar's setting \"Blizzard waypoint\""
+        .. (withWaypointUI and ", also when WaypointUI sets it for Polestar" or "")
+        .. "), the SuperTracker diamond shows Polestar's look: its target icon at the destination, in its arrow color."
+        .. (withWaypointUI and " With Tracking → WaypointUI on, so does WaypointUI's icon." or "")
+        .. " This pointer's own texture isn't used: Polestar's arrow can't be shown there."
     textures.args.stLegIcons = {
         type = "toggle",
         order = 16,
@@ -1224,16 +1230,16 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
         width = "full",
         disabled = noRetexture,
     }
-    textures.args.stTintWaypoint = {
+    textures.args.stTintWaypoint = withWaypointUI and {
         type = "toggle",
         order = 18,
         name = "Color WaypointUI's whole waypoint",
         desc = "The color goes on all of WaypointUI's waypoint, not only its icon: the beam, the distance and arrival texts, the label's arrow and the arrow at the screen edge. Off: only the icon.",
         width = "full",
         disabled = function()
-            return noRetexture() or not (waypointUILoaded() and Options.WaypointUIEnabled)
+            return noRetexture() or not Options.WaypointUIEnabled
         end,
-    }
+    } or nil
     -- Polestar's target has no turn-in: only the progress pointer's texture
     for _, key in ipairs({ "headerTurnIn", "atlasAltIDPreview", "atlasAltID", "textureAltScale",
             "textureAltRotate", "atlasAltCustom" }) do
@@ -1327,7 +1333,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
             ModuleDescription = {
                 type = "description",
                 order = 0,
-                name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, while Polestar lets Shortest Path Forever guide, while Polestar is hidden from its minimap button or the addon compartment). While a trip has more legs, the arrival time is followed by the whole trip's time, when Polestar's own arrival time is on.|r\n",
+                name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, " .. (withShortestPath and "while Polestar lets Shortest Path Forever guide, " or "") .. "while Polestar is hidden from its minimap button or the addon compartment). While a trip has more legs, the arrival time is followed by the whole trip's time, when Polestar's own arrival time is on.|r\n",
                 fontSize = "medium",
             },
             enabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 },
@@ -1349,7 +1355,10 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 type = "toggle",
                 order = 25,
                 name = "Hide the map pin pointer of Polestar's pin |cnRED_FONT_COLOR:(experimental)|r",
-                desc = "When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. With WaypointUI, the pin is also recognized by the Polestar mark WaypointUI keeps on it. Otherwise, after a reload, the pin counts as Polestar's when it lies right at Polestar's destination or at the end of the leg under way.\n\n|cnRED_FONT_COLOR:Not together with WaypointUI's \"Track Polestar Waypoints\" (WaypointUI settings → Extensions → Polestar):|r WaypointUI then sets its own map pin at Polestar's target, which this option doesn't recognize as Polestar's, so you may see two pointers to the same place.",
+                desc = "When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. "
+                    .. (withWaypointUI and "The pin is also recognized by the Polestar mark WaypointUI keeps on it. Otherwise, after" or "After")
+                    .. " a reload, the pin counts as Polestar's when it lies right at Polestar's destination or at the end of the leg under way."
+                    .. (withWaypointUI and "\n\n|cnRED_FONT_COLOR:Not together with WaypointUI's \"Track Polestar Waypoints\" (WaypointUI settings → Extensions → Polestar):|r WaypointUI then sets its own map pin at Polestar's target, which this option doesn't recognize as Polestar's, so you may see two pointers to the same place." or ""),
                 width = "full",
                 get = function() return Options.PolestarHidePin end,
                 set = function(_, value)
@@ -1362,7 +1371,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 type = "toggle",
                 order = 26,
                 name = "Steadier direction |cnRED_FONT_COLOR:(experimental)|r",
-                desc = "Polestar's arrow aims at single points ahead on the path, and when that point jumps, the arrow sways, sometimes even on a straight road. With this on, the pointer points where the walking path leads over the next yards (see Look ahead), as the Shortest Path pointer does. Where there is no path to follow, small wobbles of Polestar's direction are smoothed out instead. Polestar's own arrow is not changed.",
+                desc = "Polestar's arrow aims at single points ahead on the path, and when that point jumps, the arrow sways, sometimes even on a straight road. With this on, the pointer points where the walking path leads over the next yards (see Look ahead). Where there is no path to follow, small wobbles of Polestar's direction are smoothed out instead. Polestar's own arrow is not changed.",
                 width = "full",
             },
             lookAhead = {
@@ -1397,12 +1406,11 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 desc = "While the character you escort is in sight: the pointer shows Polestar's escort icon and \"Stay with her\" (or him) in place of the arrival time, and stops turning, as Polestar's arrow does (the game doesn't tell where that character is).",
                 width = "full",
             },
-            -- the same setting as on the Speech tab
             SpeechPolestar = {
                 type = "toggle",
                 order = 30,
                 name = "Use text to speech",
-                desc = "Read out where the pointer leads when it is in front of you, and again when it leads somewhere else (the same setting as on the Speech tab). Text to speech itself is turned on on the Speech tab.",
+                desc = "Read out where the pointer leads when it is in front of you, and again when it leads somewhere else. Text to speech itself is turned on on the Speech tab.",
                 width = "full",
                 disabled = function() return not Options.SpeechEnabled end,
                 get = function() return Options.SpeechPolestar end,

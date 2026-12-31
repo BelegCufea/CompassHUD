@@ -14,11 +14,6 @@ function addToLSM()
 end
 
 Addon.Defaults = {
-    -- for the whole account (isPointerTypeUsable, Markers/Common.lua)
-    global = {
-        SeenPointerTypes    = {},
-        ShowAllPointerTypes = false,
-    },
     profile = {
         Enabled         = true,
         Debug           = false,

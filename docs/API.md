@@ -39,7 +39,7 @@ if not (type(compass) == "table" and compass.API_VERSION == 1) then return end
 local source
 source = compass.RegisterMarkerSource({
     id = "MyMarkers",              -- unique; use your addon's name
-    name = "My Markers",           -- options page and Speech tab
+    name = "My Markers",           -- name of its options page
     description = "Shows my markers.",
     scan = function(scan)
         for key, point in pairs(MyAddon.points) do
@@ -92,7 +92,7 @@ Registers a marker source and returns its [handle](#the-handle). Errors in `def`
 | `staysOnHUD` | function(marker) → boolean | True: when the marker is outside the compass's field of view, it stays at the compass's edge on its side, like the pointers with `Pointers stay on HUD` (with the player's out-of-HUD indicator). For one marker that leads somewhere, e.g. CompassHUD's Polestar leg end. Added in CompassHUD 2.5.0. |
 | `defaults` | table | Your defaults for [shared settings](#shared-settings), e.g. `{ Radius = 0 }`. Unknown names are ignored. |
 | `options` | list | [Your own settings](#your-own-settings) on the options page. |
-| `speech` | table | `{ name, desc, default }`: the source's toggle on the Speech tab (`What to read out`). Default name: `name`; off unless `default = true`. |
+| `speech` | table | `{ default }`: whether `Use text to speech` on the source's options page starts on; off unless `default = true`. (`name` and `desc`, used by older versions on the Speech tab, are ignored.) |
 
 A new source is **off** until the player turns it on (`Enabled` on its options page). Scans
 don't run inside instances (dungeons, raids, ...), where the compass is hidden.
@@ -148,8 +148,8 @@ The table given to `scan:Add` becomes the marker. Its fields:
 
 ### The supertrack keybinding
 
-The keybinding `Toggle Supertracking for Minimap icon` (the `Use supertracker keybinding` setting,
-on by default, also listed on `Tracking → Shared settings → Supertrack keybind`) acts on the marker closest to the
+The keybinding `Toggle Supertracking for Minimap icon` (the `Use supertracker keybinding` setting on
+the source's options page, on by default) acts on the marker closest to the
 facing direction among all sources:
 
 1. your `supertrack(marker)`, if it returns true (e.g. CompassHUD's TomTom source sets the crazy

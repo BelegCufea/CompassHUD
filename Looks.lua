@@ -795,7 +795,7 @@ function applyLook(look)
         Options.PointerFontColor = copy(text.color or Options.PointerFontColor)
     end
     if look.pointers then
-        applyTexturePreset(look.pointers)
+        applyTexturePreset(look.pointers, true)
     end
     -- single pointer type fields (an imported look)
     for typeKey, fields in pairs(look.pointerSettings or {}) do

@@ -254,6 +254,7 @@ if C_AddOns.IsAddOnLoaded("ShortestPathForever") then
         textureRotate = true,
         pointsDown = true,
         scaleMultiplier = 1,
+        addonPointer = shortestPath, -- only in this pointer's texture lists
     }
 end
 
@@ -268,6 +269,7 @@ if C_AddOns.IsAddOnLoaded("Polestar") then
         atlasID = POLESTAR_ARROW,
         textureRotate = true,
         polestarDial = true,
+        addonPointer = polestar,
     }
 end
 
@@ -294,6 +296,10 @@ questPointers = {
 	[Enum.QuestFrequency.Weekly + 100] = "Weekly",
     [Enum.QuestFrequency.ResetByScheduler + 100] = "Scheduled",
 }
+
+-- The pointers of other addons: their settings are only on their addon's page under Tracking, so
+-- they are in no list of pointer types and not in the Presets
+addonPointers = { [tomTom] = true, [shortestPath] = true, [polestar] = true }
 
 -- Texture Presets
 -- At least one of 'atlasIDavailable' or 'reference' must be defined for each preset.

@@ -4,7 +4,7 @@ local ADDON_NAME, Addon = ...
 setfenv(1, Addon.env)
 
 local pairs, ipairs, type = pairs, ipairs, type
-local string, wipe = string, wipe
+local string = string
 
 local Const = Addon.CONST
 local AceDBOptions      = LibStub("AceDBOptions-3.0")
@@ -12,13 +12,13 @@ local AceConfig         = LibStub("AceConfig-3.0")
 local AceConfigDialog   = LibStub("AceConfigDialog-3.0")
 local AceConfigRegistry = LibStub("AceConfigRegistry-3.0")
 
--- Speech tab -> What to read out. Each marker source adds its toggle when it registers
--- (registerMarkerSource, Markers/Common.lua).
+-- Speech tab -> What to read out: only the compass's own things (the minimap icons add theirs in
+-- registerMarkerSource, Markers/Common.lua). Those of other addons are on their addon's page.
 speechSourceArgs = {
     SpeechSourcesDesc = {
         type = "description",
         order = 1,
-        name = "Of everything selected here, the one closest to the direction you are facing is read out. Icons are only read out while they are turned on in Tracking.",
+        name = "Of everything selected here, the one closest to the direction you are facing is read out. Icons are only read out while they are turned on in Tracking. Every page there that shows markers has its own \"Use text to speech\".",
         width = "full",
     },
     SpeechSupertracked = {
@@ -27,22 +27,6 @@ speechSourceArgs = {
         name = "Supertracked target",
         desc = "The quest, map pin, POI or vignette you are tracking.",
         width = 1,
-    },
-    SpeechTomTomArrow = {
-        type = "toggle",
-        order = 15,
-        name = "TomTom crazy arrow",
-        desc = "The waypoint of TomTom's crazy arrow (the TomTom pointer).",
-        width = 1,
-        hidden = function() return not TomTom end,
-    },
-    SpeechPolestar = {
-        type = "toggle",
-        order = 16,
-        name = "Polestar's arrow",
-        desc = "Where Polestar's arrow leads (the Polestar pointer), read out when the pointer is in front of you, and again when it leads somewhere else.",
-        width = 1,
-        hidden = function() return not polestarLoaded() end,
     },
 }
 
@@ -53,7 +37,7 @@ local LONG_NAMES = {
     WRAP = "Separate lines, wrap long ones",
 }
 local LONG_NAMES_SORTING = { "ONE", "LINES", "WRAP" }
-local LONG_NAMES_DESC = "|cnNORMAL_FONT_COLOR:One line:|r the whole name on one line, the next stop or route step in brackets after it. Cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines:|r the quest, what to do and the next stop on a line each. Each line is cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines, wrap long ones:|r a line longer than the max title width continues on the next one. Without a max title width, only the Polestar pointer wraps, like the label of Polestar's own arrow."
+local LONG_NAMES_DESC = "|cnNORMAL_FONT_COLOR:One line:|r the whole name on one line, the next stop or route step in brackets after it. Cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines:|r the quest, what to do and the next stop on a line each. Each line is cut off with \"...\" at the max title width.\n\n|cnNORMAL_FONT_COLOR:Separate lines, wrap long ones:|r a line longer than the max title width continues on the next one. Needs a max title width."
 
 Addon.Options = {
     type = "group",
@@ -704,14 +688,14 @@ Addon.Options = {
                                     type = "toggle",
                                     order = 63,
                                     name = "Tracking",
-                                    desc = "Minimap icons, gathering nodes, TomTom waypoints and the markers of other addons.",
+                                    desc = "Minimap icons and every other marker of the pages under Tracking.",
                                     disabled = function() return not Options.EdgeFade end,
                                 },
                                 EdgeFadePointers = {
                                     type = "toggle",
                                     order = 64,
                                     name = "Supertracker",
-                                    desc = "The pointer to the tracked quest, map pin or waypoint, and the TomTom crazy arrow pointer.",
+                                    desc = "The pointer to the tracked quest, map pin or waypoint, and every other pointer.",
                                     disabled = function() return not Options.EdgeFade end,
                                 },
                                 EdgeFadeGroup = {
@@ -1437,19 +1421,6 @@ Addon.Options = {
                             width = "full",
                             disabled = function() return not glowAvailable() end,
                         },
-                        GlowQuestieAreas = {
-                            type = "toggle",
-                            order = 15,
-                            name = "Keep the game's quest areas on with Questie",
-                            desc = "Questie's icon themes 'Questie' and 'pfQuest' switch the game's own quest areas off, and then there is no area to glow in. This keeps them on.\n\nThe game's own quest markers then appear on the map and minimap next to Questie's icons. It is set when you switch this, at login and after you change Questie's icon theme; switching it off puts back what Questie's theme wants.",
-                            width = "full",
-                            hidden = function() return not glowQuestieAvailable() end,
-                            disabled = function() return not Options.GlowEnabled end,
-                            set = function(_, value)
-                                Options.GlowQuestieAreas = value
-                                if value then applyQuestieAreas() else applyQuestieAreas(true) end
-                            end,
-                        },
                         GlowEaseAfter = {
                             type = "range",
                             order = 25,
@@ -1645,10 +1616,12 @@ SupertrackerOptions = {
                 OtherZonePointer = {
                     type = "select",
                     name = "Navigation",
-                    desc = "Where the pointer leads:\n"
-                        .. "|cffffd100The target itself|r: straight there.\n"
-                        .. "|cffffd100The game's next exit or portal|r: for a target in another zone.\n"
-                        .. "|cffffd100A route|r: step by step (flight master, dock, portal), see Route provider.",
+                    desc = function()
+                        return "Where the pointer leads:\n"
+                            .. "|cffffd100The target itself|r: straight there.\n"
+                            .. "|cffffd100The game's next exit or portal|r: for a target in another zone."
+                            .. (routeProviders() and "\n|cffffd100A route|r: step by step (flight master, dock, portal), see Route provider." or "")
+                    end,
                     -- Without a route provider a route is the game's exit or portal (Supertracker.lua):
                     -- then only that one is listed, under the exit's name, and a saved TRANSITION shows as it.
                     values = function()
@@ -1682,15 +1655,12 @@ SupertrackerOptions = {
                 RouteProvider = {
                     type = "select",
                     name = "Route provider",
-                    desc = "Who plans the route, for this pointer and TomTom's arrow.\n"
-                        .. "|cffffd100FarstriderLib|r: needs FarstriderLib Data.\n"
-                        .. "|cffffd100Shortest Path|r: Shortest Path Forever.\n"
-                        .. "Not loaded: the other one.",
+                    desc = "Who plans the route: the addons you have loaded that can.",
                     values = function() return routeProviders() or {} end,
                     width = 1,
                     order = 65,
                     disabled = function()
-                        return not routeProviders() or not (Options.OtherZonePointer == "ROUTE" or Options.TomTomRoute)
+                        return not routeProviders() or not (Options.OtherZonePointer == "ROUTE" or TomTom and Options.TomTomRoute)
                     end,
                     set = function(info, value)
                         Addon.db.profile[info[#info]] = value
@@ -1924,6 +1894,11 @@ local poiTrackFilterArgs = {
                 desc = "Which world quests are shown.",
                 width = 1.0,
                 values = function() return getPOIFrackWQFilter() end,
+                -- (a choice whose addon isn't loaded counts as All, Markers/POI.lua)
+                get = function()
+                    local value = Options.POITrackWQFilter
+                    return getPOIFrackWQFilter()[value] and value or "All"
+                end,
             },
             POITrackWQWholeZone = {
                 type = "toggle",
@@ -1979,16 +1954,7 @@ local poiTrackFilterArgs = {
 }
 
 -- Tracking -> Shared settings -> Supertrack keybind: the keybind tracks the faced minimap icon, or
--- a marker of a source with "Use supertracker keybinding". Each marker source adds its row to
--- supertrackSourceArgs when it registers (API.lua); it is the same setting as on its own page.
-supertrackSourceArgs = {
-    SupertrackSourcesDesc = {
-        type = "description",
-        order = 1,
-        name = "Of everything selected here, the marker closest to the direction you are facing is tracked. Markers only count while they are turned on on their own page. Minimap icons always count while they are shown.",
-        width = "full",
-    },
-}
+-- a marker of a source with "Use supertracker keybinding" (on the source's own page).
 
 SupertrackKeybindOptions = {
     type = "group",
@@ -2028,12 +1994,11 @@ SupertrackKeybindOptions = {
                 SaveBindings(GetCurrentBindingSet())
             end,
         },
-        SupertrackSources = {
-            type = "group",
+        SupertrackSourcesDesc = {
+            type = "description",
             order = 20,
-            name = "What the keybind tracks",
-            inline = true,
-            args = supertrackSourceArgs,
+            name = "The marker closest to the direction you are facing is tracked. Minimap icons always count while they are shown; other markers when their own page under Tracking has \"Use supertracker keybinding\" on.",
+            width = "full",
         },
         HeaderPOITrackTexture = {
             type = "header",
@@ -2062,7 +2027,7 @@ SupertrackKeybindOptions = {
             type = "toggle",
             order = 130,
             name = "Round icons",
-            desc = "With Icon texture on, a square game icon (an item, spell or reward, e.g. a rare's loot) is shown round with a ring on the pointer, the game's diamond and WaypointUI's icon.",
+            desc = "With Icon texture on, a square game icon (an item, spell or reward, e.g. a rare's loot) is shown round with a ring on the pointer and the game's diamond.",
             disabled = function() return not Options.POITrackWorldmapTexture end,
         },
     },
@@ -2205,8 +2170,8 @@ GroupOptions = {
                     type = "select",
                     order = 120,
                     name = "Texture",
-                    values = function() return getPointerAtlasIDs() end,
-                    sorting = function() return getSortedPointerAtlasIDKeys() end,
+                    values = function() return getPointerAtlasIDs(Options.GroupTexture) end,
+                    sorting = function() return getSortedPointerAtlasIDKeys(Options.GroupTexture) end,
                     set = function(info, value)
                         Addon.db.profile[info[#info]] = value
                         local texture = getPointerTextureByAtlasID(value)
@@ -2320,8 +2285,8 @@ GroupOptions = {
                     type = "select",
                     order = 220,
                     name = "Texture",
-                    values = function() return getPointerAtlasIDs() end,
-                    sorting = function() return getSortedPointerAtlasIDKeys() end,
+                    values = function() return getPointerAtlasIDs(Options.GroupZoneTexture) end,
+                    sorting = function() return getSortedPointerAtlasIDKeys(Options.GroupZoneTexture) end,
                     set = function(info, value)
                         Addon.db.profile[info[#info]] = value
                         local texture = getPointerTextureByAtlasID(value)
@@ -2889,12 +2854,11 @@ function markerModuleOptions(prefix, info)
             desc = "The supertrack keybind (Tracking -> Shared settings -> Supertrack keybind) also tracks the " .. what .. " you face, with its name and icon (a quest in your quest log is tracked as the quest).",
             width = 1.2,
         },
-        -- the same setting as on the Speech tab
         ["Speech" .. prefix] = {
             type = "toggle",
             order = 13,
             name = "Use text to speech",
-            desc = "Read out the " .. what .. " you face (the same setting as on the Speech tab). Text to speech itself is turned on on the Speech tab.",
+            desc = "Read out the " .. what .. " you face. Text to speech itself is turned on on the Speech tab.",
             width = 1.2,
             disabled = function() return not Options.SpeechEnabled end,
         },
@@ -2928,7 +2892,7 @@ local function sharedMarkerOptionsPage()
     general.SharedDescription = {
         type = "description",
         order = 0,
-        name = "|cnACCOUNT_WIDE_FONT_COLOR:The settings of every marker section with \"" .. USE_SHARED_NAME .. "\" on: minimap icons (by default), gathering nodes, Questie, TomTom, HandyNotes, Polestar icons, ...|r\n",
+        name = "|cnACCOUNT_WIDE_FONT_COLOR:The settings of every marker section with \"" .. USE_SHARED_NAME .. "\" on, like the minimap icons (by default).|r\n",
         fontSize = "medium",
     }
     return {
@@ -3025,7 +2989,7 @@ POITrackOptions = minimapIconsOptionsPage()
 function Addon:GetPointerTypes()
     local pointerTypes = {}
     for k, v in pairs(Options.Pointers) do
-        if isPointerTypeUsable(v.value) then pointerTypes[k] = v.name end
+        if not addonPointers[v.value] then pointerTypes[k] = v.name end
     end
 
     return pointerTypes
@@ -3074,21 +3038,25 @@ function Addon:CopyPointerSettings(from, to, what)
     end
 end
 
+-- A pointer type's textures in a preset: in progress, turn-in
+local function presetTextures(presetName, pointerType)
+    local presetTable = texturePresets[presetName]
+    local preset = presetTable[pointerType]
+    local default = texturePresets[defaultTexturePreset][pointerType]
+    local reference = preset and preset.reference and presetTable[preset.reference]
+    local atlasID = preset and (preset.atlasIDavailable or (reference and reference.atlasIDavailable)) or default.atlasIDavailable
+    local atlasAltID = preset and (preset.atlasIDturnin or (reference and reference.atlasIDturnin)) or default.atlasIDturnin or (reference and reference.atlasIDavailable) or default.atlasIDavailable
+    return atlasID, atlasAltID
+end
+
 -- Sets the pointer textures of every pointer type from a texture preset (texturePresets, Data.lua),
 -- as the Presets page's "Set" button and the looks (Looks.lua) do. The caller re-applies the settings.
-function applyTexturePreset(presetName)
-    local presetTable = texturePresets[presetName]
-    if not presetTable then return end
+--   addonsToo  also the pointers of other addons (a look: it styles the whole compass)
+function applyTexturePreset(presetName, addonsToo)
+    if not texturePresets[presetName] then return end
     for _, v in pairs(Options.Pointers) do
-        local questPointer = questPointers[v.value]
-        if questPointer then
-            local preset = presetTable[v.value]
-            local default = texturePresets[defaultTexturePreset][v.value]
-            local reference = preset and preset.reference and presetTable[preset.reference]
-            local atlasID = preset and (preset.atlasIDavailable or (reference and reference.atlasIDavailable)) or default.atlasIDavailable
-            local atlasAltID = preset and (preset.atlasIDturnin or (reference and reference.atlasIDturnin)) or default.atlasIDturnin or (reference and reference.atlasIDavailable) or default.atlasIDavailable
-            v.atlasID = atlasID
-            v.atlasAltID = atlasAltID
+        if questPointers[v.value] and (addonsToo or not addonPointers[v.value]) then
+            v.atlasID, v.atlasAltID = presetTextures(presetName, v.value)
             local texture = getPointerTextureByAtlasID(v.atlasID)
             if texture then
                 v.textureScale = texture.textureScale or 1
@@ -3209,65 +3177,28 @@ function Addon:ConstructDefaultsAndOptions()
     local pointersDefaults = {}
     local pointersOptionsArgs = {}
 
-    local previews = {} -- the args of the Presets page's Preview box
-    -- Fills the preview rows of the Presets page for the selected texture preset.
-    -- Built when the preset changes (and once at start), not in the option's get, so reading
-    -- the setting does not itself request another options refresh.
-    local function buildPresetPreviews()
-        wipe(previews)
-        for k, v in pairs(questPointers) do
-            local preset = texturePresets[texturePreset][k]
-            local default = texturePresets[defaultTexturePreset][k]
-            local reference = preset and preset.reference and texturePresets[texturePreset][preset.reference]
-            local atlasID = preset and (preset.atlasIDavailable or (reference and reference.atlasIDavailable)) or default.atlasIDavailable
-            local atlasAltID = preset and (preset.atlasIDturnin or (reference and reference.atlasIDturnin)) or default.atlasIDturnin or (reference and reference.atlasIDavailable) or default.atlasIDavailable
-            previews["AvailablePreview_"..k] = {
+    -- The Presets page's Preview box: a line per pointer type with its textures in the selected preset.
+    -- Pictures and name are one text, so they can't wrap apart.
+    local previews = {
+        Legend = {
+            type = "description",
+            order = 1,
+            name = "In progress, ready to turn in:\n",
+            width = "full",
+        },
+    }
+    for k, v in pairs(questPointers) do
+        if not addonPointers[k] then
+            previews["Preview_" .. k] = {
                 type = "description",
-                order = k*10,
-                name = "",
-                width = 1/6,
-                image = function()
-                    if atlasID then
-                        return getAtlasTexture(atlasID)
-                    end
-                    return nil
+                order = k >= 0 and k + 10 or 1000 - k, -- the quest types first
+                name = function()
+                    local atlasID, atlasAltID = presetTextures(texturePreset, k)
+                    return ("|A:%s:24:24|a  |A:%s:24:24|a   %s"):format(atlasID, atlasAltID, v)
                 end,
-                imageWidth = 24,
-                imageHeight = 24,
-                imageCoords = function()
-                    if atlasID then
-                        return getAtlasCoords(atlasID)
-                    end
-                end,
+                fontSize = "medium",
+                width = "full",
             }
-            previews["TurnInPreview_"..k] = {
-                type = "description",
-                order = k*10+1,
-                name = "",
-                width = 1/6,
-                image = function()
-                    if atlasID then
-                        return getAtlasTexture(atlasAltID)
-                    end
-                    return nil
-                end,
-                imageWidth = 24,
-                imageHeight = 24,
-                imageCoords = function()
-                    if atlasID then
-                        return getAtlasCoords(atlasAltID)
-                    end
-                end,
-            }
-            previews["QuestType_"..k] = {
-                type = "description",
-                order = k*10+5,
-                name = v,
-                width = 5/6,
-            }
-            for _, part in ipairs({ "AvailablePreview_", "TurnInPreview_", "QuestType_" }) do
-                previews[part .. k].hidden = function() return not isPointerTypeUsable(k) end
-            end
         end
     end
 
@@ -3277,20 +3208,6 @@ function Addon:ConstructDefaultsAndOptions()
         order = 0,
         name = "|A:CreditsScreen-Assets-Buttons-FastForward:18:18|a |cnPURE_GREEN_COLOR:Presets|r |A:CreditsScreen-Assets-Buttons-Rewind:18:18|a",
         args = {
-            -- (for the account, not in the profile: about this client, not about the compass)
-            ShowAllPointerTypes = {
-                type = "toggle",
-                order = 5,
-                name = "Show all quest types",
-                desc = "WoW: Forever uses only some of the game's quest types. The list of pointers has the ones CompassHUD has seen in your quest log, on the map or tracked; a new one appears by itself. Turn this on to see all of them.",
-                width = "full",
-                hidden = function() return not IS_FOREVER end,
-                get = function() return Addon.db.global.ShowAllPointerTypes end,
-                set = function(_, value)
-                    Addon.db.global.ShowAllPointerTypes = value
-                    AceConfigRegistry:NotifyChange(Const.METADATA.NAME)
-                end,
-            },
             PointersPreset = {
                 type = "select",
                 order = 10,
@@ -3307,7 +3224,6 @@ function Addon:ConstructDefaultsAndOptions()
                 end,
                 set = function(_, value)
                     texturePreset = value
-                    buildPresetPreviews()
                     AceConfigRegistry:NotifyChange(Const.METADATA.NAME)
                 end,
             },
@@ -3415,7 +3331,6 @@ function Addon:ConstructDefaultsAndOptions()
         -- options
         pointersOptionsArgs[questPointerIdent .. k] = {
             type = "group",
-            hidden = function() return not isPointerTypeUsable(k) end,
             order = k+10,
             childGroups = "tab",
             name = v,
@@ -3481,7 +3396,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "toggle",
             order = 15,
             name = "Re-texture SuperTracker",
-            desc = "When enabled, the SuperTracker diamond will use the same texture as the pointer. With WaypointUI (Tracking → WaypointUI), so will WaypointUI's icon.",
+            desc = "When enabled, the SuperTracker diamond will use the same texture as the pointer.",
         }
         if k == selectedPin then
             pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.worldmapTexture = {
@@ -3537,8 +3452,8 @@ function Addon:ConstructDefaultsAndOptions()
             type = "select",
             order = 120,
             name = "Texture",
-            values = function() return getPointerAtlasIDs() end,
-            sorting = function() return getSortedPointerAtlasIDKeys() end,
+            values = function() return getPointerAtlasIDs(Options.Pointers[pointerKey].atlasID, k) end,
+            sorting = function() return getSortedPointerAtlasIDKeys(Options.Pointers[pointerKey].atlasID, k) end,
             set = function(info, value)
                 Addon.db.profile.Pointers[pointerKey][info[#info]] = value
                 local texture = getPointerTextureByAtlasID(value)
@@ -3613,8 +3528,8 @@ function Addon:ConstructDefaultsAndOptions()
             type = "select",
             order = 220,
             name = "Texture",
-            values = function() return getPointerAtlasIDs() end,
-            sorting = function() return getSortedPointerAtlasIDKeys() end,
+            values = function() return getPointerAtlasIDs(Options.Pointers[pointerKey].atlasAltID, k) end,
+            sorting = function() return getSortedPointerAtlasIDKeys(Options.Pointers[pointerKey].atlasAltID, k) end,
             set = function(info, value)
                 Addon.db.profile.Pointers[pointerKey][info[#info]] = value
                 local texture = getPointerTextureByAtlasID(value)
@@ -3949,12 +3864,11 @@ function Addon:ConstructDefaultsAndOptions()
                     reapplyTomTomTarget()
                 end,
             },
-            -- the same setting as on the Speech tab
             SpeechTomTomArrow = {
                 type = "toggle",
                 order = 2,
                 name = "Use text to speech",
-                desc = "Read out the crazy arrow's waypoint when you face it (the same setting as on the Speech tab). Text to speech itself is turned on on the Speech tab.",
+                desc = "Read out the crazy arrow's waypoint when you face it. Text to speech itself is turned on on the Speech tab.",
                 width = "full",
                 disabled = function() return not Options.SpeechEnabled end,
                 get = function() return Options.SpeechTomTomArrow end,
@@ -3999,12 +3913,26 @@ function Addon:ConstructDefaultsAndOptions()
     TrackingOption.args.Group = GroupOptions
     -- sources registered through the public interface (API.lua) bring their own page
     for _, source in ipairs(markerModules) do
+        if source.prefix == "Questie" then
+            -- for the glow (Glow.lua), but about Questie: on Questie's page
+            source.optionsPage.args.Settings.args.GlowQuestieAreas = {
+                type = "toggle",
+                order = 15,
+                name = "Keep the game's quest areas on for the glow",
+                desc = "Questie's icon themes 'Questie' and 'pfQuest' switch the game's own quest areas off, and then there is no area for the compass to glow in (Glow tab). This keeps them on.\n\nThe game's own quest markers then appear on the map and minimap next to Questie's icons. It is set when you switch this, at login and after you change Questie's icon theme; switching it off puts back what Questie's theme wants.",
+                width = "full",
+                disabled = function() return not (glowQuestieAvailable() and glowAvailable() and Options.GlowEnabled) end,
+                set = function(_, value)
+                    Options.GlowQuestieAreas = value
+                    if value then applyQuestieAreas() else applyQuestieAreas(true) end
+                end,
+            }
+        end
         if source.optionsPage and not onPolestarPage[source.prefix] then
             TrackingOption.args[source.prefix] = source.optionsPage
         end
     end
     self.Options.args.Supertracker = SupertrackerOptions
-    buildPresetPreviews()
     self.Options.args.TrackingIntegrations = TrackingOption
     -- (before the profiles page: AceDBOptions gives every addon the same args table, whose
     -- disabled = "HasNoProfiles" would turn into always hidden, for all of them)

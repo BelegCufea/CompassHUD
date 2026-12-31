@@ -2,7 +2,9 @@
 
 ## Changed
 
-- **Only the quest types your game uses** (`Supertracker → Pointers`, WoW: Forever): the list shows the types CompassHUD has seen in your quest log, on the map or tracked; a new one appears by itself. `Presets → Show all quest types` brings back the full list.
+- **Everything about another addon is on its own page** (`Tracking`), and nothing mentions an addon you don't have loaded. Text to speech and the supertrack keybind for an addon's icons are turned on there, and so is `Keep the game's quest areas on for the glow` (Questie).
+- **Pointer presets** (`Supertracker → Pointers → Presets`): `Set` no longer changes the TomTom, Polestar and Shortest Path pointers, and the preview has a line per pointer type.
+- **Shortest Path's pin and Polestar's arrow as textures**: offered only for their own pointers. Where you chose one before, it stays.
 - **Copying pointer settings** (`Supertracker → Pointers`): the question now says what is copied where.
 
 ## Fixed

@@ -275,43 +275,8 @@ function getPointerCategory(questID, questType)
     return category
 end
 
--- Which pointer types this game client can show. The game doesn't say it: WoW: Forever knows every
--- quest type of Retail but uses only a few. So there the options show the types that are always
--- possible and those this client has shown to exist: a quest of the type was tracked, was on the map
--- or in the quest log (kept for the account in db.global.SeenPointerTypes). Only the options are
--- hidden: a pointer of a type seen for the first time works right away, and its page appears.
-local ALWAYS_POSSIBLE = {
-    [questUnknown] = true, [corpse] = true, [mapPin] = true, [selectedPin] = true,
-    [tomTom] = true, [shortestPath] = true, [polestar] = true,
-    [Enum.QuestClassification.Normal] = true,
-}
-local LOG_CHECK_SECONDS = 1
-local logCheckedAt
-
-local function pointerTypeSeen(category)
-    if IS_FOREVER and questPointers[category] and not ALWAYS_POSSIBLE[category] then
-        Addon.db.global.SeenPointerTypes[category] = true
-    end
-end
-
-function isPointerTypeUsable(category)
-    if not IS_FOREVER or ALWAYS_POSSIBLE[category] or Addon.db.global.ShowAllPointerTypes then return true end
-    local now = GetTime()
-    if not logCheckedAt or now - logCheckedAt > LOG_CHECK_SECONDS then
-        logCheckedAt = now
-        for i = 1, C_QuestLog.GetNumQuestLogEntries() or 0 do
-            local info = GetQuestInfo(i)
-            if info and not info.isHeader and info.questID then
-                pointerTypeSeen(getPointerCategory(info.questID, 0))
-            end
-        end
-    end
-    return Addon.db.global.SeenPointerTypes[category] or false
-end
-
 function getPointerType(questID, questType)
     local questClassification = getPointerCategory(questID, questType)
-    pointerTypeSeen(questClassification)
     return questPointerIdent .. (questPointers[questClassification] and questClassification or questUnknown)
 end
 
@@ -1018,8 +983,9 @@ end
 --                coordinates), radius: the scanning radius in yards (markerRadius)
 --   defaults     the source's setting defaults that differ from markerSourceDefaults, or that only
 --                it has, by name without the prefix (e.g. { Radius = 150, Supertrack = false })
---   speech       { name, desc, order, default }: its toggle on the Speech tab (What to read out),
---                setting Speech<prefix> or speechOption (optional)
+--   speech       { default, name, desc, order }: whether it can be read out, setting Speech<prefix>
+--                or speechOption (optional). With a name its toggle is on the Speech tab (What to
+--                read out); those of other addons have it only on their own page.
 --   supertrack   function(node) -> true when it tracked the node its own way (optional; else the
 --                supertrack keybinding uses the game's tracking, see supertrackPOITrack)
 --   title, bypassesRadius, staysOnHUD  optional, see markerTitle and drawMarkerNodes
@@ -1037,15 +1003,15 @@ function registerMarkerSource(source)
     if speech then
         local key = markerSpeechOption(source)
         Addon.Defaults.profile[key] = speech.default
-        local isAvailable = source.isAvailable
-        speechSourceArgs[key] = {
-            type = "toggle",
-            order = speech.order,
-            name = speech.name,
-            desc = speech.desc,
-            width = 1,
-            hidden = isAvailable and function() return not isAvailable() end,
-        }
+        if speech.name then
+            speechSourceArgs[key] = {
+                type = "toggle",
+                order = speech.order,
+                name = speech.name,
+                desc = speech.desc,
+                width = 1,
+            }
+        end
     end
     source.nodes = source.nodes or {}
     source.framePool = source.framePool or {}

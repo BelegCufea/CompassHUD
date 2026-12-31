@@ -354,13 +354,8 @@ function API.RegisterMarkerSource(def)
     end
     source.defaults = defaults
     local speech = type(def.speech) == "table" and def.speech or {}
-    -- the same order for all: the Speech tab and Tracking list them alphabetically
-    source.speech = {
-        order = 100,
-        default = speech.default and true or false,
-        name = speech.name or name,
-        desc = speech.desc or ("The markers shown by Tracking -> " .. name .. " (turn them on there)."),
-    }
+    -- (no name: its toggle is only on its own page, not on the Speech tab)
+    source.speech = { default = speech.default and true or false }
 
     registerMarkerSource(source)
     source.throttle = math.huge -- scan on the first update
@@ -380,15 +375,6 @@ function API.RegisterMarkerSource(def)
         titleHeader = type(def.titleHeader) == "string" and def.titleHeader or "Name",
         extraArgs = extraArgs,
     })
-    -- its "Use supertracker keybinding" also on Tracking -> Shared settings -> Supertrack keybind (Options.lua)
-    supertrackSourceArgs[id .. "Supertrack"] = {
-        type = "toggle",
-        order = 100, -- alphabetically, like the Speech tab
-        name = name,
-        desc = "The markers shown by Tracking -> " .. name .. " (the same setting as on its page).",
-        width = 1,
-        hidden = source.optionsPage.hidden,
-    }
 
     -- registered after CompassHUD set up its settings (another addon): add them now
     if Addon.db then

@@ -336,11 +336,7 @@ legSource = CompassHUD.RegisterMarkerSource({
             default = true,
         },
     },
-    speech = {
-        default = false,
-        name = "Polestar leg end",
-        desc = "The leg end marker of Tracking -> Polestar -> Leg end (turn it on there).",
-    },
+    speech = { default = false },
     scan = function(scan)
         local Pins, C, pc = scanContext()
         if not Pins then return end
@@ -414,11 +410,7 @@ destinationSource = CompassHUD.RegisterMarkerSource({
             default = true,
         },
     },
-    speech = {
-        default = false,
-        name = "Polestar destination",
-        desc = "The destination marker of Tracking -> Polestar -> Destination (turn it on there).",
-    },
+    speech = { default = false },
     scan = function(scan)
         local Pins, C, pc = scanContext()
         if not Pins then return end
@@ -456,11 +448,7 @@ source = CompassHUD.RegisterMarkerSource({
     enabledDesc = "Polestar has no public interface for its icons, so a Polestar update may turn this off until CompassHUD is updated.",
     what = "icon",
     isAvailable = polestarIconsLoaded,
-    speech = {
-        default = false,
-        name = "Polestar icons",
-        desc = "The icons shown by Tracking -> Polestar -> Minimap icons (turn them on there).",
-    },
+    speech = { default = false },
 
     -- icons Polestar no longer shows are not reported and are removed
     scan = function(scan)

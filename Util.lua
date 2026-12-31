@@ -89,19 +89,29 @@ function cachePOIs()
     end
 end
 
-function getPointerAtlasIDs()
+-- The textures a list offers. Another addon's own texture is only in the lists of its pointer (on its
+-- page under Tracking), and where it was chosen before.
+--   current      the texture chosen now
+--   pointerType  the pointer type the list is for (nil: none, e.g. party and raid members)
+local function isTextureOffered(texture, current, pointerType)
+    return not texture.addonPointer or texture.addonPointer == pointerType or texture.atlasID == current
+end
+
+function getPointerAtlasIDs(current, pointerType)
     local atlasIDs = {}
     for key, value in pairs(pointerTextures) do
-        atlasIDs[value.atlasID] = key
+        if isTextureOffered(value, current, pointerType) then atlasIDs[value.atlasID] = key end
     end
     return atlasIDs
 end
 
-function getSortedPointerAtlasIDKeys()
+function getSortedPointerAtlasIDKeys(current, pointerType)
     local sorting = {}
     local sortedKeys = {}
     for key, value in pairs(pointerTextures) do
-        table.insert(sortedKeys, {key = value.atlasID, value = key})
+        if isTextureOffered(value, current, pointerType) then
+            table.insert(sortedKeys, {key = value.atlasID, value = key})
+        end
     end
     table.sort(sortedKeys, function(a, b) return a.value < b.value end)
     for _, entry in ipairs(sortedKeys) do

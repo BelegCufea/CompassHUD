@@ -326,11 +326,7 @@ source = CompassHUD.RegisterMarkerSource({
             onChange = settingsChanged,
         },
     },
-    speech = {
-        default = true,
-        name = "HandyNotes icons",
-        desc = "The icons shown by Tracking -> HandyNotes (turn them on there).",
-    },
+    speech = { default = true },
 
     scan = function(scan)
         for key, entry in pairs(refreshCache(scan)) do

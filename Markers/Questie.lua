@@ -160,11 +160,7 @@ source = CompassHUD.RegisterMarkerSource({
             default = true,
         },
     },
-    speech = {
-        default = true,
-        name = "Questie icons",
-        desc = "The icons shown by Tracking -> Questie (turn them on there).",
-    },
+    speech = { default = true },
 
     -- icons gone, hidden by Questie or on another map are not reported and are removed
     scan = function(scan)

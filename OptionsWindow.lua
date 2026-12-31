@@ -68,8 +68,16 @@ local function refreshSidebar()
     local selectedTop
     for i, item in ipairs(sidebar) do
         local row = rows[i]
-        -- (a page whose addon isn't loaded is left out)
-        local shown = item.header or visibleOptionDepth(item.path) == #item.path
+        -- (a page whose addon isn't loaded is left out, and a header with no page under it)
+        local shown = false
+        if item.header then
+            for j = i + 1, #sidebar do
+                if sidebar[j].header then break end
+                shown = shown or visibleOptionDepth(sidebar[j].path) == #sidebar[j].path
+            end
+        else
+            shown = visibleOptionDepth(item.path) == #item.path
+        end
         row:SetShown(shown and true or false)
         if shown then
             if item.header and count > 0 then offset = offset + 10 end

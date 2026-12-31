@@ -95,11 +95,7 @@ source = CompassHUD.RegisterMarkerSource({
             default = true,
         },
     },
-    speech = {
-        default = true,
-        name = "TomTom waypoints",
-        desc = "The waypoints shown by Tracking -> TomTom (turn them on there). The crazy arrow's waypoint is read out with the supertracked target.",
-    },
+    speech = { default = true },
 
     scan = function(scan)
         local arrow, icon = arrowKey(), tomTomWaypointIcon()
