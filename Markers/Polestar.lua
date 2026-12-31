@@ -258,6 +258,36 @@ local function polestarSetting(path)
     if ok then return value end
 end
 
+-- "Quest: what to do" of a target's name on two lines, when it starts with the name of its quest or
+-- of one in the quest log (a colon alone is no sign: quest names have them too); else unchanged.
+local function splitAfter(text, questTitle)
+    if type(questTitle) ~= "string" or questTitle == "" or text:sub(1, #questTitle) ~= questTitle then return end
+    local rest = text:sub(#questTitle + 1)
+    -- (the colon as the languages write it: ":", " :", the wide one)
+    local objective = rest:match("^%s*:%s*(%S.*)$") or rest:match("^%s*\239\188\154%s*(%S.*)$")
+    return objective and (questTitle .. "\n" .. objective)
+end
+
+-- (also for the names of Polestar's markers, PolestarIcons.lua)
+function splitQuestTitle(text, questID)
+    local split = questID and splitAfter(text, C_QuestLog.GetTitleForQuestID(questID))
+    if split then return split end
+    if not (text:find(":", 1, true) or text:find("\239\188\154", 1, true)) then return text end
+    for i = 1, C_QuestLog.GetNumQuestLogEntries() or 0 do
+        local info = C_QuestLog.GetInfo(i)
+        split = info and not info.isHeader and splitAfter(text, info.title)
+        if split then return split end
+    end
+    return text
+end
+
+-- How wide and in how many lines the pointer's name may run: as the label of Polestar's own arrow
+-- (its settings; 0 lines hides its label, the pointer has its own switch for that).
+function polestarTitleLimits()
+    local width, lines = tonumber(polestarSetting("nav.arrowLabelWidth")), tonumber(polestarSetting("nav.arrowLabelLines"))
+    return math.max(width or 300, 120), math.max(math.floor((lines or 2) + 0.5), 1)
+end
+
 ------------------------------------------------------------------------------------------------
 -- Experimental, off by default (Options.PolestarHidePin; moved here from CufeaTweaks): with
 -- Polestar's "Blizzard waypoint" (or its ground trail's pin) Polestar sets the game's map pin at
@@ -612,16 +642,17 @@ function updatePolestarTarget()
     end
 
     -- where the pointer aims: the stop of the leg under way (flight master, dock, portal) while more
-    -- legs follow, else the target; the name as Polestar's arrow says it
+    -- legs follow, else the target; the target's name, and the stop's on a line of its own
     local aim = validPlace(current.next) and current.next or current
     local title = type(current.title) == "string" and current.title ~= "" and current.title or "Polestar"
-    if aim == current.next and type(aim.title) == "string" and aim.title ~= "" then
-        title = title .. " (" .. aim.title .. ")"
-    end
-    local key = aim.map .. ":" .. aim.x .. ":" .. aim.y .. ":" .. title
+    local stop = aim == current.next and type(aim.title) == "string" and aim.title ~= "" and aim.title or nil
+    -- (once per answer of API.Target)
+    current.shownTitle = current.shownTitle or splitQuestTitle(title, current.quest)
+    local shownTitle = current.shownTitle
+    local key = aim.map .. ":" .. aim.x .. ":" .. aim.y .. ":" .. shownTitle .. ":" .. (stop or "")
     if not (target and target.frame and target.track and last.key == key) then
         last.key = key
-        setSupertrackTarget(polestar, aim.x, aim.y, aim.map, polestar, title, false, nil, nil, { exactPlace = true })
+        setSupertrackTarget(polestar, aim.x, aim.y, aim.map, polestar, title, false, nil, nil, { exactPlace = true, step = stop, shownTitle = shownTitle })
         target = supertrackTargets[polestar]
         target.track = true
     end
@@ -795,7 +826,11 @@ end
 local function crossesFrameTexts(l, r, t, b, frame, keys)
     if not frame or not frame:IsVisible() then return false end
     for _, key in ipairs(keys) do
-        if crossesText(l, r, t, b, frame[key]) then return true end
+        local fs = frame[key]
+        while fs do -- (every line of the text: setTextLines, Common.lua)
+            if crossesText(l, r, t, b, fs) then return true end
+            fs = fs.nextLine
+        end
     end
     return false
 end
@@ -819,6 +854,17 @@ local function overlapsOtherText(frame, fs)
     return false
 end
 
+local function anyLineOverlaps(frame)
+    for _, key in ipairs(BACKED_TEXTS) do
+        local fs = frame[key]
+        while fs do
+            if overlapsOtherText(frame, fs) then return true end
+            fs = fs.nextLine
+        end
+    end
+    return false
+end
+
 local function hideLine(parts)
     if not parts or not parts.shown then return end
     for i = 1, #VEIL_CELLS do parts[i]:Hide() end
@@ -828,17 +874,18 @@ end
 local function hideBacking(frame)
     local lines = frame.polestarBacking
     if not lines then return end
-    for i = 1, #BACKED_TEXTS do hideLine(lines[i]) end
+    for _, parts in pairs(lines) do hideLine(parts) end
 end
 
--- The pieces of one text's background (one set per text: each line gets its own, as wide as it is).
-local function lineParts(frame, index)
+-- The pieces of one line's background (a set per font string 'fs': each line gets its own, as wide
+-- as it is).
+local function lineParts(frame, fs)
     local lines = frame.polestarBacking
     if not lines then
         lines = {}
         frame.polestarBacking = lines
     end
-    local parts = lines[index]
+    local parts = lines[fs]
     if parts then return parts end
     parts = {}
     for i = 1, #VEIL_CELLS do
@@ -846,7 +893,7 @@ local function lineParts(frame, index)
         parts[i] = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
         parts[i]:Hide()
     end
-    lines[index] = parts
+    lines[fs] = parts
     return parts
 end
 
@@ -897,11 +944,8 @@ local function updateTextBacking(frame)
     if options.textBackingOverlap then
         if now >= (frame.polestarOverlapAt or 0) then
             frame.polestarOverlapAt = now + OVERLAP_SECONDS
-            for _, key in ipairs(BACKED_TEXTS) do
-                if overlapsOtherText(frame, frame[key]) then
-                    frame.polestarOverlapUntil = now + OVERLAP_HOLD
-                    break
-                end
+            if anyLineOverlaps(frame) then
+                frame.polestarOverlapUntil = now + OVERLAP_HOLD
             end
         end
         wanted = (frame.polestarOverlapUntil or 0) > now
@@ -916,20 +960,24 @@ local function updateTextBacking(frame)
     frame.polestarBackingFade = fade
     if fade <= 0 then return hideBacking(frame) end
     alpha = alpha * fade * fade * (3 - 2 * fade) -- smoothstep
-    for index, key in ipairs(BACKED_TEXTS) do
-        local half, t, b = lineBounds(frame, frame[key])
-        if half then
-            local parts = lineParts(frame, index)
-            local sr, st, sb = math.floor(half + 0.5), math.floor(t + 0.5), math.floor(b + 0.5)
-            local layout = parts.layout
-            if not layout or layout.style ~= style or layout.r ~= sr or layout.t ~= st or layout.b ~= sb then
-                parts.layout = { style = style, r = sr, t = st, b = sb }
-                layoutBacking(frame, parts, style, -sr, sr, st, sb)
+    for _, key in ipairs(BACKED_TEXTS) do
+        local fs = frame[key]
+        while fs do
+            local half, t, b = lineBounds(frame, fs)
+            if half then
+                local parts = lineParts(frame, fs)
+                local sr, st, sb = math.floor(half + 0.5), math.floor(t + 0.5), math.floor(b + 0.5)
+                local layout = parts.layout
+                if not layout or layout.style ~= style or layout.r ~= sr or layout.t ~= st or layout.b ~= sb then
+                    parts.layout = { style = style, r = sr, t = st, b = sb }
+                    layoutBacking(frame, parts, style, -sr, sr, st, sb)
+                end
+                for i = 1, #VEIL_CELLS do parts[i]:SetVertexColor(cr, cg, cb, alpha) end
+                parts.shown = true
+            else
+                hideLine(frame.polestarBacking and frame.polestarBacking[fs])
             end
-            for i = 1, #VEIL_CELLS do parts[i]:SetVertexColor(cr, cg, cb, alpha) end
-            parts.shown = true
-        else
-            hideLine(frame.polestarBacking and frame.polestarBacking[index])
+            fs = fs.nextLine
         end
     end
 end

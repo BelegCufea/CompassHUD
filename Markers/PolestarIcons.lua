@@ -97,7 +97,7 @@ local function noop() end
 local fakeTooltip = setmetatable({ SetText = capture, AddLine = capture, AddDoubleLine = capture },
     { __index = function() return noop end })
 
-local function pinName(pin)
+local function pinText(pin)
     if type(pin.label) == "string" and pin.label ~= "" then return pin.label end
     local tooltip = pin.tooltip
     if type(tooltip) == "string" and tooltip ~= "" then
@@ -110,6 +110,12 @@ local function pinName(pin)
         captured = nil
         return text
     end
+end
+
+-- The same with the quest and what to do on a line each, like the Polestar pointer's name.
+local function pinName(pin)
+    local text = pinText(pin)
+    return text and splitQuestTitle(text)
 end
 
 -- A pin's icon and color as Polestar draws it: its icon file (a map mark's glyph), or the
@@ -348,7 +354,7 @@ legSource = CompassHUD.RegisterMarkerSource({
         else
             texture, color = stopLook(Pins)
         end
-        local name = type(aim.title) == "string" and aim.title ~= "" and aim.title
+        local name = type(aim.title) == "string" and aim.title ~= "" and splitQuestTitle(aim.title, aim.quest)
             or (icon or pin) and pinName(icon or pin) or nil
         local size, showRing = legSource:GetSetting("Size") or 1, legSource:GetSetting("Ring") and true or false
         local ring = showRing and arrowColor() or nil

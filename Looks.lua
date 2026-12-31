@@ -96,6 +96,7 @@ local OTHER_SETTINGS = {
     "HereShow", "HereYards", "HereText", "HereAreaText",
     "HideTomTomAtTarget", "HidePOIAtTarget", "OtherZonePointer", "TomTomRoute", "RouteProvider",
     "WaypointUIEnabled", "PolestarHidePin", "UseMeters", "RoundDistance", "StraightArrivalTime", "PointerTitleMaxWidth",
+    "PointerLongNames", "PointerLongNamesAbove",
     "HeadingEnabled", "HeadingDecimals", "HeadingTrueNorth", "HeadingScale", "HeadingWidth",
     "HeadingPosition", "HeadingStrataLevel",
     "SpeechEnabled", "SpeechTomTomArrow", "SpeechPolestar", "SpeechDistance", "SpeechOnlyShownNames",
@@ -1210,29 +1211,8 @@ local function drawSamplePointer(pointer, sample, scale)
     pointer.DistanceText:SetText(sample.distance)
     pointer.TimeText:SetText(sample.time)
     pointer.QuestText:SetText(sample.name)
-    local distanceHeight = options.showDistance and textLineHeight(pointer.DistanceText) or 0
-    local timeHeight = options.showTTA and textLineHeight(pointer.TimeText) or 0
-    local point, relativePoint = "TOP", "BOTTOM"
-    local distanceY = -options.distanceOffset + 2
-    local timeY = -distanceHeight - options.ttaOffset + 2
-    local questY = -distanceHeight - timeHeight - options.questOffset + 4
-    if above then
-        point, relativePoint = "BOTTOM", "TOP"
-        distanceY = timeHeight + options.distanceOffset - 12
-        timeY = options.ttaOffset - 12
-        if options.showQuest then
-            local questHeight = textLineHeight(pointer.QuestText)
-            questY = options.questOffset - 6
-            timeY = timeY + questHeight
-            distanceY = distanceY + questHeight
-        end
-    end
-    pointer.DistanceText:ClearAllPoints()
-    pointer.DistanceText:SetPoint(point, pointer, relativePoint, 0, distanceY)
-    pointer.TimeText:ClearAllPoints()
-    pointer.TimeText:SetPoint(point, pointer, relativePoint, 0, timeY)
-    pointer.QuestText:ClearAllPoints()
-    pointer.QuestText:SetPoint(point, pointer, relativePoint, 0, questY)
+    stackTexts(pointer, pointer.QuestText, above, POINTER_TEXT_GAPS, options.showDistance, options.showTTA,
+        options.showQuest, options.distanceOffset, options.ttaOffset, options.questOffset)
     pointer.DistanceText:SetShown(options.showDistance)
     pointer.TimeText:SetShown(options.showTTA)
     pointer.QuestText:SetShown(options.showQuest)
@@ -1285,7 +1265,7 @@ function drawLookSamples()
         frame.TimeText:SetText(sample.time)
         frame.DistanceText:SetShown(markerSetting(sampleModule, "ShowDistance"))
         frame.TimeText:SetShown(markerSetting(sampleModule, "ShowTTA"))
-        frame.Title:SetShown(markerSetting(sampleModule, "ShowTitle"))
+        showTextLines(frame.Title, markerSetting(sampleModule, "ShowTitle"))
         frame:SetAlpha(edgeFade("EdgeFadeMarkers", sample.angle))
         frame:ClearAllPoints()
         frame:SetPoint("CENTER", HUD, "CENTER", texturePosition() * sample.angle, offset)

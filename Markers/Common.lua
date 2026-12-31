@@ -195,9 +195,18 @@ function questPointerSetTexts(frame, dt)
     if frame.timeHidden then return end
     -- frame.ownNote: a line given with the target (Polestar's escort or gathering area) in the
     -- arrival time's place
+    -- (it can have more lines: the texts are stacked again when it comes, changes or goes)
     if frame.ownNote then
-        frame.TimeText:SetText(frame.ownNote)
+        if frame.laidNote ~= frame.ownNote then
+            frame.laidNote = frame.ownNote
+            layoutPointerTexts(frame) -- (sets the note)
+        end
         return
+    elseif frame.laidNote then
+        frame.laidNote = nil
+        frame.TimeText:SetText("")
+        frame.elapsed = 1 -- the arrival time at once
+        layoutPointerTexts(frame)
     end
     if frame.here then
         frame.TimeText:SetText(Options[hereTextKeys[frame.here]])
@@ -457,50 +466,180 @@ function setPointerFont(fontString, scale, custom, font, size, flags, color)
     end
 end
 
--- Line height of a pointer text, from the font actually applied by setPointerFont (size already includes scale).
--- Used to stack distance/time/title texts so they don't overlap whichever font is in effect.
--- Limits a pointer title to Options.PointerTitleMaxWidth (0 = no limit). A single-line font string
--- with a fixed width is cut off by the game with "...".
-function setTitleWidth(fontString)
-    fontString:SetWordWrap(false)
-    fontString:SetWidth(Options.PointerTitleMaxWidth or 0)
+-- A text of more lines is one font string per line, like the distance and the time: the game cuts
+-- off ("...") or wraps each by itself, and each has a background of its own (Polestar.lua). The
+-- first one (frame.QuestText, ...) leads to the others through fontString.nextLine; they are made
+-- the first time a text needs them, in the first one's font and color, and hidden while unused.
+local WRAP_LINES = 2
+local TEXT_BOX = 16 -- the height the texts are created with
+
+local function addTextLine(first, last)
+    local line = first:GetParent():CreateFontString(nil, "BACKGROUND", "GameFontNormal")
+    line:SetJustifyV("TOP")
+    line:SetSize(0, TEXT_BOX)
+    last.nextLine = line
+    return line
 end
 
+-- Sets a text with line breaks, a font string per line (its font already set: setPointerFont).
+function setTextLines(first, text)
+    local line
+    for part in text:gmatch("[^\n]+") do
+        if line then
+            line = line.nextLine or addTextLine(first, line)
+            line:SetFont(first:GetFont())
+            line:SetTextColor(first:GetTextColor())
+        else
+            line = first
+        end
+        line.used = true
+        line:SetText(part)
+    end
+    if not line then
+        line = first
+        first:SetText("")
+    end
+    line = line.nextLine
+    while line do
+        line.used = false
+        line:SetText("")
+        line:SetShown(false)
+        line = line.nextLine
+    end
+end
+
+function showTextLines(first, shown)
+    first:SetShown(shown)
+    local line = first.nextLine
+    while line do
+        line:SetShown(shown and line.used)
+        line = line.nextLine
+    end
+end
+
+-- How names are shown on this side of the compass (above it, or below): "ONE" line, separate "LINES",
+-- or lines that "WRAP" too.
+function longNames(above)
+    if above then return Options.PointerLongNamesAbove end
+    return Options.PointerLongNames
+end
+
+-- A name with line breaks as one line ("Quest: what to do"), for "ONE" and for speech.
+function oneLineName(name)
+    if not name:find("\n", 1, true) then return name end
+    return (name:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s*\n%s*", ": "))
+end
+
+-- Limits each line of a title to Options.PointerTitleMaxWidth (0 = no limit): cut off by the game
+-- with "...", or with longNames(above) = "WRAP" wrapped to WRAP_LINES lines.
+--   width, lines  optional limits instead (Polestar's label: polestarTitleLimits; 0 = none)
+function setTitleWidth(first, above, width, lines)
+    if not width then
+        width = Options.PointerTitleMaxWidth or 0
+        lines = longNames(above) == "WRAP" and WRAP_LINES or nil
+    end
+    local wraps = width > 0 and lines or nil
+    local line = first
+    while line do
+        line:SetWidth(width)
+        line:SetWordWrap(wraps and true or false)
+        line:SetMaxLines(wraps or 0)
+        line.wraps = wraps and true or false -- lineHeight measures it
+        line = line.nextLine
+    end
+end
+
+-- Line height of a pointer text, from the font actually applied by setPointerFont (size already includes scale).
+-- Used to stack distance/time/title texts so they don't overlap whichever font is in effect.
 function textLineHeight(fontString)
     local _, size = fontString:GetFont()
     return (size or 12) * 1.2
 end
 
--- Stacks the distance, time and title texts of a GatherMate or minimap icon node below the icon,
--- or above it when the icon row is flipped (positive offset). Shared by both node types.
-function layoutNodeTexts(frame, flipped, showDistance, showTTA, showTitle, distanceOffset, ttaOffset, titleOffset)
-    local point = "TOP"
-    local relativePoint = "BOTTOM"
-    local distanceTextPosition = distanceOffset
-    local timeTextPosition = - ((showDistance and textLineHeight(frame.DistanceText)) or 0) - ttaOffset
-    local titlePosition = - ((showDistance and textLineHeight(frame.DistanceText)) or 0) - ((showTTA and textLineHeight(frame.TimeText)) or 0) - titleOffset
-    if flipped then
-        point = "BOTTOM"
-        relativePoint = "TOP"
-        distanceTextPosition = ((showTTA and textLineHeight(frame.TimeText)) or 0) + distanceOffset - 4
-        timeTextPosition = ttaOffset - 4
-        if showTitle then
-            titlePosition = titleOffset - 4
-            timeTextPosition = timeTextPosition + textLineHeight(frame.Title) - 4
-            distanceTextPosition = distanceTextPosition + textLineHeight(frame.Title) - 4
+-- The height a font string takes in the stack: a line's, plus what wrapping really adds. A text of
+-- one line keeps its fixed box; a wrapped one gets a box as high as it is. Its last line then lies
+-- at the bottom of the box, a single line at the top of the fixed one: fontString.lift is the
+-- difference, for texts anchored at their bottom (placeText).
+local function lineHeight(fontString)
+    local line = textLineHeight(fontString)
+    fontString.lift = 0
+    if fontString.wraps then
+        fontString:SetHeight(0)
+        local lines, height = fontString:GetNumLines() or 1, fontString:GetStringHeight() or 0
+        if lines > 1 and height > 0 then
+            fontString.lift = TEXT_BOX - height / lines
+            return line + height - height / lines
         end
     end
+    fontString:SetHeight(TEXT_BOX)
+    return line
+end
 
-    frame.DistanceText:ClearAllPoints()
-    frame.DistanceText:SetPoint(point, frame, relativePoint, 0, distanceTextPosition)
-    frame.TimeText:ClearAllPoints()
-    frame.TimeText:SetPoint(point, frame, relativePoint, 0, timeTextPosition)
-    frame.Title:ClearAllPoints()
-    frame.Title:SetPoint(point, frame, relativePoint, 0, titlePosition)
+-- The height of all lines of a text.
+local function textBlockHeight(first)
+    local total, line = 0, first
+    while line and (line == first or line.used) do
+        line.stackHeight = lineHeight(line)
+        total = total + line.stackHeight
+        line = line.nextLine
+    end
+    return total
+end
+
+-- Places the lines of a text (height: textBlockHeight) from top to bottom: from y down below the
+-- icon, or with the last one at y above it.
+local function placeText(first, frame, above, y, height)
+    local line, offset = first, 0
+    while line and (line == first or line.used) do
+        local own = line.stackHeight or 0
+        line:ClearAllPoints()
+        if above then
+            line:SetPoint("BOTTOM", frame, "TOP", 0, y + math.max(height - offset - own, 0) + (line.lift or 0))
+        else
+            line:SetPoint("TOP", frame, "BOTTOM", 0, y - offset)
+        end
+        offset = offset + own
+        line = line.nextLine
+    end
+end
+
+-- The space around the texts: distance and time / title below the icon, the same above it, and
+-- what a title above it adds to the texts over it.
+POINTER_TEXT_GAPS = { below = 2, titleBelow = 4, above = -12, titleAbove = -6, overTitle = 0 }
+local NODE_TEXT_GAPS = { below = 0, titleBelow = 0, above = -4, titleAbove = -4, overTitle = -4 }
+
+-- Stacks a frame's distance, time and title texts (in this order from top to bottom) below its icon,
+-- or above it. Texts of more lines push the ones farther from the icon away; an offset moves only
+-- its own text, away from the icon. Used by all pointers and markers (and the Looks tab's samples).
+function stackTexts(frame, title, above, gaps, showDistance, showTTA, showTitle, distanceOffset, ttaOffset, titleOffset)
+    local distanceHeight = showDistance and textBlockHeight(frame.DistanceText) or 0
+    local timeHeight = showTTA and textBlockHeight(frame.TimeText) or 0
+    local titleHeight = showTitle and textBlockHeight(title) or 0
+    if above then
+        local base = gaps.above
+        local text = title:GetText()
+        if showTitle and text and text:match("%S") then
+            base = base + titleHeight + gaps.overTitle
+        end
+        placeText(frame.DistanceText, frame, true, base + timeHeight + distanceOffset, distanceHeight)
+        placeText(frame.TimeText, frame, true, base + ttaOffset, timeHeight)
+        placeText(title, frame, true, gaps.titleAbove + titleOffset, titleHeight)
+    else
+        placeText(frame.DistanceText, frame, false, gaps.below - distanceOffset, distanceHeight)
+        placeText(frame.TimeText, frame, false, gaps.below - distanceHeight - ttaOffset, timeHeight)
+        placeText(title, frame, false, gaps.titleBelow - distanceHeight - timeHeight - titleOffset, titleHeight)
+    end
+end
+
+-- The texts of a marker node: below the icon, or above it when the icon row is flipped (positive offset).
+function layoutNodeTexts(frame, flipped, showDistance, showTTA, showTitle, distanceOffset, ttaOffset, titleOffset)
+    -- (below the icon a marker's distance offset has always moved the text up, unlike the others)
+    stackTexts(frame, frame.Title, flipped, NODE_TEXT_GAPS, showDistance, showTTA, showTitle,
+        flipped and distanceOffset or -distanceOffset, ttaOffset, titleOffset)
 
     frame.DistanceText:SetShown(showDistance)
     frame.TimeText:SetShown(showTTA)
-    frame.Title:SetShown(showTitle)
+    showTextLines(frame.Title, showTitle)
 end
 
 ------------------------------------------------------------------------------------------------
@@ -514,7 +653,8 @@ end
 --             optional: scale (size factor), visible (false: filtered out, not drawn) }
 --   framePool frames given back by released nodes (WoW never frees frames)
 --   heading   node closest to the facing direction, set by drawMarkerNodes
---   title     optional function(node) -> text of the name line (default node.name)
+--   title     optional function(node) -> the name text (default node.name); a line break in it
+--             starts a new line, where names are not shown on one (longNames)
 --   bypassesRadius  optional function(node) -> whether a node is drawn beyond the scanning radius
 ------------------------------------------------------------------------------------------------
 
@@ -555,8 +695,9 @@ local function markerHideAtTarget(module)
     return Options[(module.settingsPrefix or module.prefix) .. "HideAtTarget"]
 end
 
-local function markerTitle(module, node)
-    return module.title and module.title(node) or node.name or ""
+function markerTitle(module, node)
+    -- (another addon's name may be a number)
+    return tostring(module.title and module.title(node) or node.name or "")
 end
 
 -- A frame for a new node: from the module's pool, or a new one.
@@ -700,10 +841,11 @@ function styleMarkerNode(module, node)
         setPointerFont(text[1], scale, markerSetting(module, key .. "CustomFont"), markerSetting(module, key .. "Font"),
             markerSetting(module, key .. "FontSize"), markerSetting(module, key .. "FontFlags"), markerSetting(module, key .. "FontColor"))
     end
-    setTitleWidth(frame.Title)
-    frame.Title:SetText(markerTitle(module, node))
-
     node.flipped = markerSetting(module, "Offset") > 0
+    local title = markerTitle(module, node)
+    setTextLines(frame.Title, longNames(node.flipped) == "ONE" and oneLineName(title) or title)
+    setTitleWidth(frame.Title, node.flipped)
+
     -- which texts are shown is decided on every update (texts visibility angle)
     layoutNodeTexts(frame, node.flipped, markerSetting(module, "ShowDistance"), markerSetting(module, "ShowTTA"),
         markerSetting(module, "ShowTitle"), markerSetting(module, "DistanceOffset"), markerSetting(module, "TtaOffset"),
@@ -724,7 +866,7 @@ local function showMarkerTexts(module, frame, shown)
     frame.distanceHidden = not distance
     frame.TimeText:SetShown(tta)
     frame.timeHidden = not tta
-    frame.Title:SetShown(shown and markerSetting(module, "ShowTitle"))
+    showTextLines(frame.Title, shown and markerSetting(module, "ShowTitle"))
 end
 
 -- Places the module's nodes on the HUD (every update): position by angle, opacity by distance,

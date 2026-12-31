@@ -141,7 +141,7 @@ The table given to `scan:Add` becomes the marker. Its fields:
 | `scale` | Size of this icon relative to the source's `Scale` setting (default 1). |
 | `circle` | true: a round icon with a border. |
 | `ring` | `{ r, g, b, a }` (0-1): a ring of that color behind the icon, to make one marker stand out (e.g. CompassHUD's Polestar leg end). Added in CompassHUD 2.5.0. |
-| `name` | The name text (unless `title` says otherwise) and what speech reads out. |
+| `name` | The name text (unless `title` says otherwise) and what speech reads out. A line break (`"\n"`) in it, or in what `title` returns, starts a new line, e.g. `"Quest\nWhat to do"`; where the player shows long names on one line, and in speech, it becomes `": "`. Line breaks work after CompassHUD 2.6.2; before, only the first line is shown. |
 | `hidden` | true: not drawn, but it can still be the faced marker for the supertrack keybinding (e.g. CompassHUD's TomTom source hides the crazy arrow's waypoint, which is shown as a pointer, and its keybinding then clears the arrow). Unlike the other fields, it can be changed at any time on the marker `Get` returns. |
 | `questID`, `areaPoiID`, `vignetteGUID` | What the supertrack keybinding tracks, see below. |
 | `data` | Anything of yours (the marker table is passed to `title`, `supertrack`, `bypassesRadius` and `staysOnHUD`). Keep your own values here: other field names may get a meaning in a later version. |

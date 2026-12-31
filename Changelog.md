@@ -1,5 +1,9 @@
 # Unreleased
 
+## New
+
+- **Long names on separate lines** (`Appearance → Pointer font → Long names below the compass` / `above the compass`): on pointers and markers, the quest, what to do and the next stop or route step have a line each. Below the compass this is on by default, above it names stay on one line. `Separate lines, wrap long ones` continues lines longer than `Max title width` on the next one instead of cutting them off.
+
 ## Fixed
 
 - **Questie icons** (`Tracking → Questie`):

@@ -129,6 +129,8 @@ Addon.Defaults = {
         PointerFontFlags       = "",
         PointerFontColor       = {r = 255/255, g = 215/255, b = 0/255, a = 1},
         PointerTitleMaxWidth   = 0,
+        PointerLongNames       = "LINES", -- below the compass: ONE line, separate LINES, or lines that WRAP (longNames)
+        PointerLongNamesAbove  = "ONE",   -- the same above it (often no room there: the top of the screen)
         SpeechEnabled          = false,
         SpeechSupertracked     = true, -- the marker sources' Speech<prefix>: see registerMarkerSource
         SpeechTomTomArrow      = true,
