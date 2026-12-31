@@ -1,6 +1,6 @@
 -- The options in a window of our own (prototype, Shift-click on the minimap button): pages on the
--- left, a search over all settings above them. AceConfigDialog draws the page itself, from the same
--- options table as the other two places (the movable Ace3 window and the game's settings).
+-- left, a search over all settings above them. The page itself is drawn by OptionsPage.lua, from the
+-- same options table as the other two places (the movable Ace3 window and the game's settings).
 local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
@@ -8,8 +8,6 @@ setfenv(1, Addon.env)
 local pairs, ipairs, unpack = pairs, ipairs, unpack
 local math, table = math, table
 
-local AceGUI            = LibStub("AceGUI-3.0")
-local AceConfigDialog   = LibStub("AceConfigDialog-3.0")
 local AceConfigRegistry = LibStub("AceConfigRegistry-3.0")
 
 local APP_NAME = Addon.CONST.METADATA.NAME
@@ -23,18 +21,9 @@ local RESULT_COUNT = 12
 local RESULTS_WIDTH = 520
 local FLASH_SECONDS = 2.4
 
--- The window's palette, "Night navy": gold marks titles and where you are, cyan what you can change.
--- Fixed, not taken from the compass's look: a bright or busy look would make the settings hard to read.
-local COLORS = {
-    window = { 0.078, 0.106, 0.149, 0.98 }, -- #141B26
-    side   = { 0.063, 0.086, 0.122, 1 },    -- #10161F: header, sidebar, search results
-    card   = { 0.106, 0.141, 0.192, 1 },    -- #1B2431: the selected row
-    line   = { 0.173, 0.224, 0.294, 1 },    -- #2C394B
-    text   = { 0.863, 0.890, 0.925, 1 },    -- #DCE3EC
-    dim    = { 0.557, 0.612, 0.686, 1 },    -- #8E9CAF
-    gold   = { 0.851, 0.706, 0.357, 1 },    -- #D9B45B
-    cyan   = { 0.424, 0.773, 0.812, 1 },    -- #6CC5CF
-}
+-- (OptionsControls.lua)
+local COLORS = FlatUI.colors
+local fill, newText, lineButton, flatBackdrop = FlatUI.fill, FlatUI.text, FlatUI.lineButton, FlatUI.backdrop
 
 -- The pages on the left. A page = the group keys leading to it; its tabs are the group's.
 -- (The prototype has three; the search opens any page.)
@@ -46,8 +35,8 @@ local sidebar = {
     { name = "Questie", path = { "TrackingIntegrations", "Questie" } },
 }
 
-local window, page -- the frame; the AceGUI container AceConfigDialog fills
-local currentPath  -- the page shown
+local window
+local currentPath -- the page shown
 local rows = {}
 local flash
 
@@ -98,7 +87,7 @@ local function drawPage()
     if not window or not window:IsShown() or not currentPath then return end
     -- the page may be gone (its addon's options are hidden now)
     if visibleOptionDepth(currentPath) < #currentPath then
-        page:ReleaseChildren()
+        releaseOptionsPage()
         window.title:SetText(APP_NAME)
         refreshSidebar()
         return
@@ -110,74 +99,43 @@ local function drawPage()
     end
     window.title:SetText(title)
     refreshSidebar()
-    page:OnWidthSet(window.pageArea:GetWidth())
-    page:OnHeightSet(window.pageArea:GetHeight())
-    AceConfigDialog:Open(APP_NAME, page, unpack(currentPath))
-end
-
--- Chooses the tabs (and tree entries) below the page that lead to the option
-local function selectTabs(path, depth)
-    local treeStatus, treeValue
-    local parent = groupAt(path, depth)
-    local parentPath = { unpack(path, 1, depth) }
-    for i = depth + 1, #path do
-        local key = path[i]
-        local group = parent.args[key]
-        if not group or group.type ~= "group" or group.inline then return end
-        local function groupStatus()
-            local status = AceConfigDialog:GetStatusTable(APP_NAME, parentPath)
-            status.groups = status.groups or {}
-            return status.groups
-        end
-        if parent.childGroups == "tab" or parent.childGroups == "select" then
-            groupStatus().selected = key
-            treeStatus = nil
-        else
-            if treeStatus then
-                treeValue = treeValue .. "\001" .. key
-            else
-                treeStatus, treeValue = groupStatus(), key
-            end
-            treeStatus.groups = treeStatus.groups or {}
-            treeStatus.groups[treeValue] = true
-            treeStatus.selected = treeValue
-        end
-        parent = group
-        parentPath[#parentPath + 1] = key
-    end
+    drawOptionsPage(window.pageArea, currentPath)
 end
 
 -- Opens the page the path leads to, on the path's tab
 local function openPath(path)
     local depth = math.min(optionsPageDepth(path), #path)
+    -- the groups below it on the way that aren't tabs are pages of their own
+    local group = groupAt(path, depth)
+    while group and depth < #path do
+        local child = group.args[path[depth + 1]]
+        if group.childGroups == "tab" or group.childGroups == "select"
+            or not child or child.type ~= "group" or child.inline then
+            break
+        end
+        group, depth = child, depth + 1
+    end
     currentPath = { unpack(path, 1, depth) }
-    selectTabs(path, depth)
+    selectOptionTabs(path)
     drawPage()
 end
+FlatUI.openPath = openPath
 
 ------------------------------------------------------------------------------------------------
 -- Scrolling to a setting and flashing it
 ------------------------------------------------------------------------------------------------
 
-local function findWidget(container, option)
-    for _, child in ipairs(container.children) do
-        if child.userdata.option == option then return child end
-        local found = child.children and findWidget(child, option)
-        if found then return found end
-    end
-end
-
 local function stopFlash()
     flash:Hide()
     flash:ClearAllPoints()
     flash:SetParent(window)
-    flash.widget = nil
+    flash.row = nil
 end
 
 local function updateFlash(self, elapsed)
     self.elapsed = self.elapsed + elapsed
-    -- (AceGUI reuses its widgets: this one may show another setting by now)
-    if self.elapsed > FLASH_SECONDS or self.widget.userdata.option ~= self.option then
+    -- (rows are reused: this one may show another setting by now)
+    if self.elapsed > FLASH_SECONDS or not self.row.item or self.row.item.option ~= self.option then
         stopFlash()
         return
     end
@@ -186,26 +144,15 @@ local function updateFlash(self, elapsed)
 end
 
 local function showOption(option)
-    local widget = findWidget(page, option)
-    if not widget then return end
-    local scroll = widget.parent
-    while scroll and scroll.type ~= "ScrollFrame" do scroll = scroll.parent end
-    if scroll then
-        local top, optionTop = scroll.content:GetTop(), widget.frame:GetTop()
-        local room = scroll.content:GetHeight() - scroll.scrollframe:GetHeight()
-        if top and optionTop and room > 0 then
-            local value = math.max(0, math.min(1, (top - optionTop - 40) / room)) * 1000
-            scroll:SetScroll(value)
-            scroll.scrollbar:SetValue(value)
-        end
-    end
+    local row = showOptionRow(option)
+    if not row then return end
     stopFlash()
     -- in the scrolled content, so the flash is cut off with it
-    flash:SetParent(widget.frame:GetParent())
-    flash:SetFrameLevel(widget.frame:GetFrameLevel() + 10)
-    flash:SetPoint("TOPLEFT", widget.frame, -3, 2)
-    flash:SetPoint("BOTTOMRIGHT", widget.frame, 3, -2)
-    flash.widget, flash.option, flash.elapsed = widget, option, 0
+    flash:SetParent(row:GetParent())
+    flash:SetFrameLevel(row:GetFrameLevel() + 10)
+    flash:SetPoint("TOPLEFT", row, -6, 0)
+    flash:SetPoint("BOTTOMRIGHT", row, 6, 0)
+    flash.row, flash.option, flash.elapsed = row, option, 0
     flash:Show()
 end
 
@@ -243,7 +190,7 @@ local function pickResult(number)
     local shown = shownOptionFor(entry)
     openPath(shown and shown.path or { unpack(entry.path, 1, visibleOptionDepth(entry.path)) })
     if shown and not shown.isGroup then
-        -- (the page's scroll frame settles on the next frame)
+        -- (the page's positions settle on the next frame)
         C_Timer.After(0.05, function()
             if window:IsShown() then showOption(shown.option) end
         end)
@@ -296,29 +243,6 @@ end
 -- Window
 ------------------------------------------------------------------------------------------------
 
-local function flatBackdrop(frame, color)
-    frame:SetBackdrop({ bgFile = [[Interface\Buttons\WHITE8X8]], edgeFile = [[Interface\Buttons\WHITE8X8]], edgeSize = 1 })
-    frame:SetBackdropColor(unpack(color))
-    frame:SetBackdropBorderColor(unpack(COLORS.line))
-end
-
-local function fill(frame, layer, color, alpha)
-    local texture = frame:CreateTexture(nil, layer)
-    texture:SetColorTexture(color[1], color[2], color[3], alpha or 1)
-    return texture
-end
-
--- Text in the game's own font (so every language has its letters), without the shadow
-local function newText(parent, size, color)
-    local text = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    text:SetFont(text:GetFont(), size, "")
-    text:SetShadowOffset(0, 0)
-    text:SetTextColor(unpack(color))
-    text:SetJustifyH("LEFT")
-    text:SetWordWrap(false)
-    return text
-end
-
 -- A button's hover, and its .selected mark: a lighter row with a gold line on the left
 local function addHighlight(button)
     fill(button, "HIGHLIGHT", COLORS.text, 0.06):SetAllPoints()
@@ -335,27 +259,6 @@ local function addHighlight(button)
         end,
     }
     button.selected:SetShown(false)
-end
-
--- A button drawn with lines (each { from x, y, to x, y } from its center), brighter under the mouse
-local function lineButton(parent, size, lines, hoverColor)
-    local button = CreateFrame("Button", nil, parent)
-    button:SetSize(size, size)
-    local drawn = {}
-    for i, points in ipairs(lines) do
-        local line = button:CreateLine(nil, "ARTWORK")
-        line:SetThickness(1.5)
-        line:SetStartPoint("CENTER", button, points[1], points[2])
-        line:SetEndPoint("CENTER", button, points[3], points[4])
-        drawn[i] = line
-    end
-    local function paint(color)
-        for _, line in ipairs(drawn) do line:SetColorTexture(unpack(color)) end
-    end
-    paint(COLORS.dim)
-    button:SetScript("OnEnter", function() paint(hoverColor) end)
-    button:SetScript("OnLeave", function() paint(COLORS.dim) end)
-    return button
 end
 
 -- The compass strip in the header: turns with the player (north where the game gives no facing)
@@ -487,7 +390,7 @@ end
 local function createWindow()
     window = CreateFrame("Frame", "CompassHUDOptionsFrame", UIParent, "BackdropTemplate")
     window:Hide()
-    -- (AceGUI's containers and dropdown lists are made for this strata)
+    FlatUI.root = window
     window:SetFrameStrata("FULLSCREEN_DIALOG")
     window:SetToplevel(true)
     window:SetSize(WIDTH, HEIGHT)
@@ -517,7 +420,7 @@ local function createWindow()
     name:SetPoint("LEFT", 14, 0)
     name:SetText(APP_NAME)
     createStrip(header)
-    local close = lineButton(header, 28, { { -5, -5, 5, 5 }, { -5, 5, 5, -5 } }, COLORS.gold)
+    local close = lineButton(header, 28, { { -5, -5, 5, 5 }, { -5, 5, 5, -5 } })
     close:SetPoint("RIGHT", -8, 0)
     close:SetScript("OnClick", function() window:Hide() end)
 
@@ -546,16 +449,9 @@ local function createWindow()
     window.pageArea:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 16, -HEADER_HEIGHT - 44)
     window.pageArea:SetPoint("BOTTOMRIGHT", -12, 22)
 
-    page = AceGUI:Create("SimpleGroup")
-    -- AceConfigDialog gives a page without tabs no scroll bar in a "SimpleGroup". This one is never
-    -- given back to AceGUI, so its type name is ours to change.
-    page.type = "CompassHUDPage"
-    page:SetAutoAdjustHeight(false)
-    page.frame:SetParent(window.pageArea)
-    page.frame:SetAllPoints(window.pageArea)
-    page.frame:Show()
+    window.pageArea:SetScript("OnSizeChanged", function() refreshOptionsWindow() end)
 
-    local grip = lineButton(window, 16, { { -5, -6, 6, 5 }, { 1, -6, 6, -1 } }, COLORS.gold)
+    local grip = lineButton(window, 16, { { -5, -6, 6, 5 }, { 1, -6, 6, -1 } })
     grip:SetPoint("BOTTOMRIGHT", -2, 2)
     grip:SetScript("OnMouseDown", function() window:StartSizing("BOTTOMRIGHT") end)
     grip:SetScript("OnMouseUp", function() window:StopMovingOrSizing() end)
@@ -570,12 +466,12 @@ local function createWindow()
         window:StopMovingOrSizing()
         closeResults()
         stopFlash()
-        page:ReleaseChildren()
+        releaseOptionsPage()
     end)
 end
 
--- AceConfigDialog redraws a page after a change made on it. A change from elsewhere (a look tried, a
--- source registered, another profile) only reaches its own windows, so listen for it here.
+-- Draws the page again on the next frame: after a change made on it (OptionsPage.lua) or elsewhere (a
+-- look tried, a source registered, another profile)
 local redrawPending
 local function redrawSoon()
     if redrawPending or not window or not window:IsShown() then return end

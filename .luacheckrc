@@ -48,7 +48,8 @@ local SHARED_ENV_FILES = {
     "API.lua", "Markers/Common.lua", "Markers/Supertracker.lua", "Markers/Route.lua", "Markers/Group.lua",
     "Markers/Gathering.lua", "Markers/POI.lua", "Markers/Questie.lua", "Markers/TomTom.lua",
     "Markers/ShortestPath.lua", "Markers/Polestar.lua", "Markers/PolestarIcons.lua", "Markers/HandyNotes.lua", "Markers/WaypointUI.lua", "Speech.lua", "Glow.lua",
-    "EditMode.lua", "CompassHUD.lua", "OptionsSearch.lua", "OptionsWindow.lua",
+    "EditMode.lua", "CompassHUD.lua", "OptionsSearch.lua", "OptionsControls.lua", "OptionsPage.lua",
+    "OptionsWindow.lua",
 }
 local sharedNames, seen = { "Addon", "ADDON_NAME" }, {}
 local function addName(name)

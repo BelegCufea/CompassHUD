@@ -85,8 +85,8 @@ local speechSwitch -- the Speech tab's on/off
 
 local PATH_KEY = "\001"
 
--- A group's options in the order the window shows them
-local function sortedKeys(args, path)
+-- A group's options in the order the window shows them (its keys, and their names as plain text)
+function sortedOptionKeys(args, path)
     local keys, orders, names = {}, {}, {}
     for key, option in pairs(args) do
         keys[#keys + 1] = key
@@ -149,7 +149,7 @@ local function joinNames(a, b)
 end
 
 local function indexGroup(group, path, where, section)
-    local keys, names = sortedKeys(group.args, path)
+    local keys, names = sortedOptionKeys(group.args, path)
     local boxSection = section
     local switch -- the last on/off before a setting in its section: most often what shows or hides it
     for _, key in ipairs(keys) do
