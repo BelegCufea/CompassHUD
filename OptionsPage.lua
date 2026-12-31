@@ -842,6 +842,12 @@ end
 
 local scrollPositions = {} -- [path of the open tab] = how far it is scrolled
 local openTab
+local openTabPath
+
+-- The path of the open tab (or of the page, without tabs); nil while no page is drawn
+function openOptionsTab()
+    return shownPath and openTabPath
+end
 
 local function createPage()
     scroll = FlatUI.scrollFrame(area, ROW_HEIGHT * 2, SCROLL_ROOM, function(position)
@@ -864,7 +870,7 @@ function drawOptionsPage(frame, path, title)
     local width = area:GetWidth() - SCROLL_ROOM
     if titleLine then placePageLine(titleLine, title) end
     local top = placeTabs(strips, area, 0, width)
-    openTab = pathKey(tabPath)
+    openTab, openTabPath = pathKey(tabPath), { unpack(tabPath) }
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", 0, -top)
     scroll:SetPoint("BOTTOMRIGHT", -SCROLL_ROOM, 0)

@@ -754,7 +754,8 @@ function Addon:RefreshConfig()
     -- current ones here; it shows them again on its next pass if they are enabled
     self:HideGroupIcons()
     self:UpdateHUDSettings()
-    refreshOptionsWindow() -- (OptionsWindow.lua)
+    stopFindingOption() -- (OptionsWindow.lua)
+    refreshOptionsWindow()
 end
 
 function Addon:OnEnable()

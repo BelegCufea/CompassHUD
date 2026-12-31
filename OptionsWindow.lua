@@ -21,6 +21,8 @@ local RESULT_ROWS = 12  -- in view (fewer in a low window)
 local RESULT_COUNT = 40 -- found at most
 local RESULTS_WIDTH = 520
 local FLASH_SECONDS = 2.4
+local FINDING_HEIGHT = 42
+local VISITED_COUNT = 50 -- how far Back goes
 
 -- (OptionsControls.lua)
 local COLORS = FlatUI.colors
@@ -125,8 +127,26 @@ local function drawPage()
     drawOptionsPage(window.pageArea, currentPath, window.title)
 end
 
+-- Above the page: the line of the search under way (finding), then the Back button and the title
+local visited = {} -- the tabs opened before this one (their paths), for Back
+local finding      -- { entry = the setting looked for, step = the switch in the way now }
+
+local function layoutTop()
+    local top = -HEADER_HEIGHT - (finding and FINDING_HEIGHT + 8 or 0)
+    local canGoBack = #visited > 0
+    window.finding:SetShown(finding ~= nil)
+    window.back:SetShown(canGoBack)
+    window.back:ClearAllPoints()
+    window.back:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 12, top - 11)
+    window.title:ClearAllPoints()
+    window.title:SetPoint("TOPLEFT", SIDEBAR_WIDTH + (canGoBack and 42 or 18), top - 14)
+    window.pageArea:ClearAllPoints()
+    window.pageArea:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 16, top - 44)
+    window.pageArea:SetPoint("BOTTOMRIGHT", -12, 22)
+end
+
 -- Opens the page the path leads to, on the path's tab
-local function openPath(path)
+local function openPath(path, isBack)
     local depth = math.min(optionsPageDepth(path), #path)
     -- the groups below it on the way that aren't tabs are pages of their own
     local group = groupAt(path, depth)
@@ -138,11 +158,17 @@ local function openPath(path)
         end
         group, depth = child, depth + 1
     end
+    local from = openOptionsTab()
     currentPath = { unpack(path, 1, depth) }
     selectOptionTabs(path)
     drawPage()
+    local to = openOptionsTab()
+    if from and to and not isBack and not samePath(from, to) then
+        visited[#visited + 1] = from
+        if #visited > VISITED_COUNT then table.remove(visited, 1) end
+        layoutTop()
+    end
 end
-FlatUI.openPath = openPath
 
 ------------------------------------------------------------------------------------------------
 -- Scrolling to a setting and flashing it
@@ -177,6 +203,113 @@ local function showOption(option)
     flash:SetPoint("BOTTOMRIGHT", row, 6, 0)
     flash.row, flash.option, flash.elapsed = row, option, 0
     flash:Show()
+end
+
+-- Opens the page of a setting (an entry of the search) and flashes it there
+local function openEntry(entry)
+    openPath(entry.path)
+    if entry.isGroup then return end
+    -- (the page's positions settle on the next frame)
+    C_Timer.After(0.05, function()
+        if window:IsShown() then showOption(entry.option) end
+    end)
+end
+
+------------------------------------------------------------------------------------------------
+-- Finding a setting that is hidden now: a line above the page keeps saying what is looked for and which
+-- switch is in the way. Once that is turned, the next one opens, and at last the setting itself.
+------------------------------------------------------------------------------------------------
+
+local function entryName(entry)
+    return entry.section ~= "" and entry.section .. ": " .. entry.name or entry.name
+end
+
+-- What to do with the switch in the way
+local function stepText(entry)
+    local kind, what = entry.option.type, "Change"
+    if kind == "toggle" then
+        what = readOption("get", entry.option, entry.path) and "Turn off" or "Turn on"
+    elseif kind == "range" then
+        what = "Set above 0:"
+    end
+    return ("%s \"%s\" (%s)"):format(what, entryName(entry), entry.where)
+end
+
+local function stopFinding()
+    if not finding then return end
+    finding = nil
+    layoutTop()
+end
+
+-- Looks up what is in the way now; true if a page was opened for it (another switch, or the setting)
+local function followFinding()
+    if not finding or FlatUI.dragging then return false end
+    local step = shownOptionFor(finding.entry)
+    if not step then
+        stopFinding()
+        return false
+    end
+    local found = samePath(step.path, finding.entry.path)
+    local moved = found or not finding.step or not samePath(step.path, finding.step.path)
+    finding.step = step
+    window.finding.name:SetText("Finding: " .. entryName(finding.entry) .. "  (" .. finding.entry.where .. ")")
+    window.finding.step:SetText(stepText(step))
+    if found then finding = nil end
+    layoutTop()
+    if moved then openEntry(step) end
+    return moved
+end
+
+-- Pages opened by hand end the search under way
+local function openPage(path)
+    stopFinding()
+    openPath(path)
+end
+FlatUI.openPath = openPage
+
+local function goBack()
+    stopFinding()
+    local from = openOptionsTab()
+    while #visited > 0 do
+        local path = table.remove(visited)
+        -- (its page may be gone by now, or it leads to this same tab: a switch turned since shows it)
+        if visibleOptionDepth(path) >= math.min(optionsPageDepth(path), #path) then
+            openPath(path, true)
+            if not samePath(from, openOptionsTab()) then break end
+        end
+    end
+    layoutTop()
+end
+
+local function createTop()
+    local line = CreateFrame("Button", nil, window, "BackdropTemplate")
+    window.finding = line
+    flatBackdrop(line, COLORS.card)
+    line:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 16, -HEADER_HEIGHT - 10)
+    line:SetPoint("TOPRIGHT", -12, -HEADER_HEIGHT - 10)
+    line:SetHeight(FINDING_HEIGHT)
+    fill(line, "HIGHLIGHT", COLORS.text, 0.06):SetAllPoints()
+    line.name = newText(line, 13, COLORS.gold)
+    line.name:SetPoint("TOPLEFT", 10, -6)
+    line.name:SetPoint("TOPRIGHT", -34, -6)
+    line.step = newText(line, 12, COLORS.text)
+    line.step:SetPoint("BOTTOMLEFT", 10, 6)
+    line.step:SetPoint("BOTTOMRIGHT", -34, 6)
+    -- back to the switch, after looking at another tab
+    line:SetScript("OnClick", function() openEntry(finding.step) end)
+    local stop = lineButton(line, 24, { { -4, -4, 4, 4 }, { -4, 4, 4, -4 } })
+    stop:SetPoint("RIGHT", -6, 0)
+    stop:SetScript("OnClick", stopFinding)
+
+    window.back = lineButton(window, 24, { { 3, 6, -3, 0 }, { -3, 0, 3, -6 } })
+    window.back:SetScript("OnClick", goBack)
+    window.back:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:SetText("Back", unpack(COLORS.gold))
+        GameTooltip:Show()
+    end)
+    window.back:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    window.back:HookScript("OnHide", function() GameTooltip:Hide() end)
 end
 
 ------------------------------------------------------------------------------------------------
@@ -268,14 +401,8 @@ local function pickResult(number)
         return
     end
     closeResults()
-    local shown = shownOptionFor(entry)
-    openPath(shown and shown.path or { unpack(entry.path, 1, visibleOptionDepth(entry.path)) })
-    if shown and not shown.isGroup then
-        -- (the page's positions settle on the next frame)
-        C_Timer.After(0.05, function()
-            if window:IsShown() then showOption(shown.option) end
-        end)
-    end
+    finding = { entry = entry }
+    followFinding()
 end
 
 local function updateResults()
@@ -371,7 +498,7 @@ local function createSidebar(parent)
             addHighlight(row)
             row:SetScript("OnClick", function()
                 closeResults()
-                openPath(item.path)
+                openPage(item.path)
             end)
         end
         rows[i] = row
@@ -491,7 +618,7 @@ local function createWindow()
     sideLine:SetWidth(1)
 
     window.title = newText(window, 18, COLORS.text)
-    window.title:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 18, -HEADER_HEIGHT - 14)
+    createTop()
 
     window.search = createSearch(window)
     window.results = createResults(window, window.search)
@@ -503,9 +630,7 @@ local function createWindow()
     createSidebar(window.sidebar.content)
 
     window.pageArea = CreateFrame("Frame", nil, window)
-    window.pageArea:SetPoint("TOPLEFT", SIDEBAR_WIDTH + 16, -HEADER_HEIGHT - 44)
-    window.pageArea:SetPoint("BOTTOMRIGHT", -12, 22)
-
+    layoutTop()
     window.pageArea:SetScript("OnSizeChanged", function() refreshOptionsWindow() end)
 
     local grip = lineButton(window, 16, { { -5, -6, 6, 5 }, { 1, -6, 6, -1 } })
@@ -522,6 +647,7 @@ local function createWindow()
     window:SetScript("OnHide", function()
         window:StopMovingOrSizing()
         closeResults()
+        stopFinding()
         stopFlash()
         releaseOptionsPage()
     end)
@@ -535,7 +661,8 @@ local function redrawSoon()
     redrawPending = true
     C_Timer.After(0, function()
         redrawPending = nil
-        drawPage()
+        if not window:IsShown() then return end
+        if not followFinding() then drawPage() end
     end)
 end
 AceConfigRegistry.RegisterCallback("CompassHUDOptionsWindow", "ConfigTableChange", function(_, appName)
@@ -545,6 +672,9 @@ AceConfigRegistry.RegisterCallback("CompassHUDOptionsWindow", "ConfigTableChange
 end)
 -- (Addon:RefreshConfig)
 refreshOptionsWindow = redrawSoon
+
+-- Another profile: its switches are other ones (Addon:RefreshConfig)
+stopFindingOption = stopFinding
 
 function isOptionsWindowShown()
     return window ~= nil and window:IsShown()
