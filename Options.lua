@@ -1371,7 +1371,7 @@ Addon.Options = {
                             type = "select",
                             order = 70,
                             name = "Voice",
-                            width = 1.6,
+                            arg = { wide = true }, -- (the voices' names are long)
                             values = function() return getSpeechVoices() end,
                             disabled = function() return not Options.SpeechEnabled end,
                         },

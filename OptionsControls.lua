@@ -37,6 +37,7 @@ local TEXT_SIZE = 13
 local SLIDER_WIDTH, VALUE_WIDTH = 130, 56
 local FIELD_WIDTH = 190  -- dropdown, key
 local FIELD_HEIGHT = 24
+local WIDE_FIELD_LEFT = 180 -- where a field that fills its line starts (text fields, arg.wide)
 local SWITCH_WIDTH, SWITCH_HEIGHT = 32, 16
 local DISC = [[Interface\AddOns\]] .. ADDON_NAME .. [[\Media\Rounded\Disc]]
 local LABEL_GAP = 14
@@ -685,12 +686,15 @@ function controls.range(parent)
     return row
 end
 
+local function isWide(setting)
+    return type(setting.option.arg) == "table" and setting.option.arg.wide or false
+end
+
 -- setting.items = the choices (see openList), setting.picture = { texture, coords } of the chosen one
 function controls.select(parent)
     local row = newRow("Frame", parent)
     local field = CreateFrame("Button", nil, row, "BackdropTemplate")
-    field:SetSize(FIELD_WIDTH, FIELD_HEIGHT)
-    field:SetPoint("RIGHT")
+    field:SetHeight(FIELD_HEIGHT)
     fieldBorder(field)
     local chosen = newText(field, TEXT_SIZE, COLORS.text)
     chosen:SetPoint("LEFT", 8, 0)
@@ -713,6 +717,14 @@ function controls.select(parent)
         self.setting = setting
         self.value = setting.get()
         self.label:SetText(setting.name)
+        -- (arg.wide: a line of its own, and the field as wide as a text field's; so is its list)
+        field:ClearAllPoints()
+        field:SetPoint("RIGHT")
+        if isWide(setting) then
+            field:SetPoint("LEFT", row, "LEFT", WIDE_FIELD_LEFT, 0)
+        else
+            field:SetWidth(FIELD_WIDTH)
+        end
         local text = ""
         for _, item in ipairs(setting.items) do
             if item.value == self.value then text = item.text end
@@ -730,6 +742,7 @@ function controls.select(parent)
         end
     end
     function row:NeededWidth()
+        if isWide(self.setting) then return math.huge end
         return textWidth(self.setting.name) + LABEL_GAP + FIELD_WIDTH + (self.setting.picture and 30 or 0)
     end
     return row
@@ -876,7 +889,7 @@ function controls.input(parent)
     local field = CreateFrame("EditBox", nil, row, "BackdropTemplate")
     field:SetHeight(FIELD_HEIGHT)
     field:SetPoint("RIGHT")
-    field:SetPoint("LEFT", row, "LEFT", 180, 0)
+    field:SetPoint("LEFT", row, "LEFT", WIDE_FIELD_LEFT, 0)
     field:SetFont((GameFontHighlight:GetFont()), TEXT_SIZE, "")
     field:SetTextColor(unpack(COLORS.text))
     field:SetTextInsets(8, 100, 0, 0)

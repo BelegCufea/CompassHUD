@@ -432,9 +432,18 @@ local function newSetting(item)
     end
     if item.unnamed then
         setting.title, setting.name = item.name, ""
-    elseif item.more then
-        setting.title = item.name -- (the tooltip's, without the count)
-        setting.name = ("%s   |cff8e9caf+%d %s|r"):format(item.name, item.more, item.more == 1 and "setting" or "settings")
+    else
+        local name = item.name
+        -- (arg.warning: experimental, or worth a second thought; the tooltip says why)
+        if type(option.arg) == "table" and option.arg.warning then
+            name = WARNING_ICON .. " " .. WARNING_COLOR .. name .. "|r"
+        end
+        if item.more then
+            name = ("%s   |cff8e9caf+%d %s|r"):format(name, item.more, item.more == 1 and "setting" or "settings")
+        end
+        if name ~= item.name then
+            setting.title, setting.name = item.name, name -- (title = the tooltip's, only the name)
+        end
     end
     if type(setting.desc) ~= "string" then setting.desc = nil end
     if option.type == "select" then
