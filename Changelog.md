@@ -8,7 +8,7 @@
 
 - **The options are sorted into new pages**, by what you want to change: `Looks`, `Appearance`, `Size & visibility`, `Marker settings`, `Tracked target`, `Quest areas & glow`, `Minimap icons`, `Party & raid`, `Speech`, `Tracking key`, `Addons`, `General` and `Profiles`. What changes the most comes first on each page. Your settings stay as they were.
 - **Clearer names**: many options have a new name, e.g. `Track the marker you face` for the supertrack keybind.
-- **Tracking key** (`Tracking key`): the key that tracks the marker you are facing has a page of its own.
+- **Tracking key** (`Tracking key`): the key that tracks the marker you are facing has a page of its own. It only tracks what is in front of you now, not something beside or behind you; `Facing angle` sets how far to the side still counts.
 - **Everything about another addon is on its own page** (`Addons`), and nothing mentions an addon you don't have loaded. Text to speech and the tracking key for an addon's icons are turned on there.
 - **Questie** (`Addons → Questie`): two tabs, `Minimap icons` and `Quest areas`. `Keep the game's quest areas on for the glow` is on the second one, works without the icons, and is only in effect while the glow is on.
 - **Look and texts** (`Minimap icons` and the icons under `Addons`): a tab of its own for `Use shared marker settings`. While it is on, you see what the shared settings are, with a button to edit them. Turn it off, and the page's own settings show up right below; `Copy the shared settings` starts them from the shared ones.

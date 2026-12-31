@@ -255,6 +255,7 @@ Addon.Defaults = {
         POITrackWQFilter           = "All",
         POITrackWQWholeZone        = false,
         POITrackSTRetexture        = true,
+        SupertrackDegrees          = 30, -- the tracking key: how far beside the facing a marker may be
         POITrackWorldmapTexture    = true,
         POITrackWaypointRoundIcons = true,
     },

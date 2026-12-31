@@ -293,7 +293,7 @@ local layout = {
             hidden = trackingKeyHasIcons,
         } },
         { key = "ToMinimapIcons", option = linkTo("Open Minimap icons", nil, "MinimapIcons") },
-        "POITrackWaypointNote", "SupertrackSourcesDesc",
+        "POITrackWaypointNote", "SupertrackDegrees", "SupertrackSourcesDesc",
         { header = "Pins made with this key" },
         "POITrackTextureNote", "POITrackWorldmapTexture", "POITrackSTRetexture", "POITrackWaypointRoundIcons",
     },

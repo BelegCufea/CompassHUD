@@ -104,7 +104,7 @@ local OTHER_SETTINGS = {
     "GroupShowAllZones", "GroupOffset", "GroupStay", "GroupScale", "GroupZoneOffset", "GroupZoneScale",
     "GroupPartyNameShow", "GroupPartyNameOffset", "GroupRaidNameShow", "GroupRaidNameOffset",
     "POITrackFilter", "POITrackQuestWhich", "POITrackQuestCurrentZone", "POITrackQuestIcon",
-    "POITrackWholeZone", "POITrackWQFilter", "POITrackWQWholeZone", "POITrackSTRetexture",
+    "POITrackWholeZone", "POITrackWQFilter", "POITrackWQWholeZone", "POITrackSTRetexture", "SupertrackDegrees",
     "POITrackWorldmapTexture",
 }
 

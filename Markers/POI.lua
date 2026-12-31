@@ -334,6 +334,10 @@ local function faceTrackedIcon()
             best, bestModule = node, module
         end
     end
+    -- in front of the player and on the part of the way around the compass shows, not beside or behind
+    if best and math.abs(best.angle) > math.rad(math.min(Options.SupertrackDegrees, Options.Degrees / 2)) then
+        return nil
+    end
     return best, bestModule
 end
 
@@ -341,6 +345,10 @@ function supertrackPOITrack()
     if not player.uiMapID or not Addon:IsEnabled() then return end
 
     local poi, module = faceTrackedIcon()
+    if not poi then
+        UIErrorsFrame:AddMessage("CompassHUD: no marker to track in front of you.", 1, 0.82, 0)
+        return
+    end
     -- a source with its own way of tracking (TomTom: the crazy arrow)
     if poi and module.supertrack and module.supertrack(poi) then
         return

@@ -2015,11 +2015,21 @@ SupertrackKeybindOptions = {
                 SaveBindings(GetCurrentBindingSet())
             end,
         },
+        SupertrackDegrees = {
+            type = "range",
+            order = 15,
+            name = "Facing angle",
+            desc = "The key only tracks a marker at most this many degrees left or right of the direction you are facing, and never one the compass doesn't reach (its field of view).",
+            min = 1,
+            max = 180,
+            softMax = 90,
+            step = 1,
+        },
         SupertrackSourcesDesc = {
             type = "description",
             order = 20,
             name = function()
-                return "The marker closest to the direction you are facing is tracked. Minimap icons always count while they are shown"
+                return "Of the markers within that angle, the one closest to the direction you are facing is tracked. Minimap icons always count while they are shown"
                     .. (anyAddonPage() and "; the icons of addons when \"Track with the key\" is on on their page." or ".")
             end,
             width = "full",

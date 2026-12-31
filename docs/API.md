@@ -150,7 +150,8 @@ The table given to `scan:Add` becomes the marker. Its fields:
 
 The keybinding `Track the marker you face` (the `Track with the key` setting on
 the source's options page, on by default) acts on the marker closest to the
-facing direction among all sources:
+facing direction among all sources, if it is within the angle the player set
+(`Tracking key → Facing angle`, 30° to each side by default):
 
 1. your `supertrack(marker)`, if it returns true (e.g. CompassHUD's TomTom source sets the crazy
    arrow);
