@@ -16,7 +16,7 @@ While influenced by their ideas, I wrote my own code from scratch—avoiding too
 - Fully movable and resizable compass strip.
 - Optional numeric heading display.
 - Ready-made looks for the whole compass (try them live, keep or revert), and looks shared as text.
-- Support for predefined or custom compass textures, or a strip built from configurable letters and degree marks.
+- A compass strip built from configurable letters, degrees and ticks.
 - Plethora of markers to be displayed on the compass:
   - the quest, map pin, POI or vignette you are tracking (supertracking), each quest type with its own look,
   - your corpse while you are a ghost,
@@ -86,7 +86,7 @@ Most settings have a tooltip with more details when you hover over them.
 
 - The `Appearance` tab styles the HUD frame (opacity, border, background, edge line). `Rounded corners` rounds the frame's corners (in pixels, 0 for square); with rounded corners the border is a plain line in the border color, since a border texture's art has square corners. The heading box and the party/raid name plates have their own `Rounded corners`. `Shadow` puts a soft shadow around the compass, with its size and color; it fades toward the edges with the background and border, and the quest-area glow follows rounded corners too. Its `Facing marker` section styles the marker in the middle of the compass, where you are facing: on or off, its shape (the gold tick, an arrow, a triangle, a chevron, a diamond, a short line, or a line through the whole compass), on the top, the bottom or both edges, its color, size, line thickness and how far it sits from the edge. `Fade toward the edges` fades the compass and everything on it out toward the left and right edge: where the fading starts, the opacity before fading and at the edge, how it fades, and which parts fade (background and border, compass, edge lines, minimap tracking, supertracker, party/raid, markers held at the edge). Its `Pointer font` section sets a default font, size, outline and color for all pointer texts. A text with its own custom font enabled keeps using that one. Party/raid names keep their own color setting. `Max title width` sets how wide a line of a name may be on the supertracker pointers and all icon markers (0 = no limit). `Long names below the compass` and `Long names above the compass` set how long names of pointers and markers are shown on each side: `One line` (the default above, where there is often no room for more; the next stop or route step in brackets after the name), `Separate lines` (the default below: the quest, what to do and the next stop on a line each; a line that is too wide is cut off with "...") or `Separate lines, wrap long ones` (it continues on the next line instead; without a max title width, the Polestar pointer wraps like the label of Polestar's own arrow).
 
-- The `Custom HUD` tab lets you choose between the compass texture or a strip built from its parts: main cardinal directions (N, E, S, W), ordinal directions (NE, SE, ...) and degrees, each with its own font, color and position. It also holds the numeric heading display (frame, font, decimal points, north shown as 0 or 360).
+- The `Custom HUD` tab styles the parts of the compass strip: main cardinal directions (N, E, S, W), ordinal directions (NE, SE, ...) and degrees, each with its own font, color and position. It also holds the numeric heading display (frame, font, decimal points, north shown as 0 or 360).
 
 ![Custom](https://i.imgur.com/ElQIDGp.png)
 
@@ -185,22 +185,6 @@ Each addon has its own section under `Tracking`, shown when the addon is loaded.
 *Questie icons on the compass, and their settings:*</br>
 ![QuestieInAction](https://i.imgur.com/hJeXf5u.png)
 ![QuestieSettings](https://i.imgur.com/qHnkZhv.png)
-
-### Miscellaneous
-
-#### Custom compass strip textures
-You can use your own.<br>
-It must be 2048x16, have 720 degrees starting from N(orth), and be in BLP or TGA format (see `CompassHUD.tga` in the Media folder for reference).
-
-Save your file somewhere in the `Interface\Addons` folder (outside any addon folder to avoid deletion on update).
-
-In your SavedVariables file located at `WTF\Account\<AccountID>\SavedVariables\CompassHUD.lua`, add:</br>
-*`CompassTextureTexture = [[Interface\Addons\]] .. {your file name without extension}`*</br>
-just after the line containing:</br>
-*`["PositionX"]`*
-
-Check that you put it in the correct profile. Edit the file only while the game is closed (or logged out), as the game overwrites it on logout.
-
 
 ## For addon authors
 

@@ -158,31 +158,6 @@ local function layoutEdgeLine(key, shown, point, relativePoint, y)
     end
 end
 
--- The compass texture as faded slices (HUD.compassSlices), when the compass fades.
-local function layoutCompassSlices(fade)
-    local slices = HUD.compassSlices
-    if not fade then
-        if slices then
-            for _, slice in ipairs(slices) do slice:Hide() end
-        end
-        return
-    end
-    slices = slices or {}
-    HUD.compassSlices = slices
-    local inset = Options.BorderThickness + 1
-    local sliceWidth = (HUD:GetWidth() - 2 * inset) / FADE_SLICES
-    for i = 1, FADE_SLICES do
-        local slice = slices[i] or HUD:CreateTexture(nil, "BORDER")
-        slices[i] = slice
-        slice:SetTexture(Options.CompassTextureTexture)
-        slice:ClearAllPoints()
-        slice:SetPoint("TOPLEFT", HUD, "TOPLEFT", inset + (i - 1) * sliceWidth, -inset)
-        slice:SetPoint("BOTTOMRIGHT", HUD, "BOTTOMLEFT", inset + i * sliceWidth, inset)
-        setSliceGradient(slice, i, 1, 1, 1, 1)
-        slice:Show()
-    end
-end
-
 -- The HUD's backdrop (BackdropTemplate pieces): the background (Center) and the top and bottom
 -- border (TopEdge/BottomEdge) span the width, so they are hidden and drawn as faded slices with
 -- the piece's texture and coordinates; corners and side borders sit at the edge and get its
@@ -282,23 +257,13 @@ function fadeHUDFrame()
     end
 end
 
--- Turns the compass strip to the facing: coord is the middle of the strip in texture coordinates.
--- With fading, the compass texture's slices and the opacity of the custom compass' letters,
--- degrees and ticks (by their place on the strip) follow.
+-- Turns the compass strip to the facing: coord is the middle of the strip, 0-1 of its width (720
+-- degrees). With fading, the opacity of its letters, degrees and ticks follows (by their place on it).
 function rotateCompassStrip(coord)
-    HUD.compassTexture:SetTexCoord(coord - adjCoord, coord + adjCoord, 0, 1)
-    local slices = HUD.compassSlices
-    if slices and slices[1]:IsShown() then
-        local step = 2 * adjCoord / FADE_SLICES
-        for i, slice in ipairs(slices) do
-            local left = coord - adjCoord + (i - 1) * step
-            slice:SetTexCoord(left, left + step, 0, 1)
-        end
-    end
     local custom = HUD.compassCustom
     custom.mask:ClearAllPoints()
     custom.mask:SetPoint('TOP', custom, 'TOP', (1/2 - coord) * textureWidth, 0)
-    local fade = Options.EdgeFade and Options.EdgeFadeCompass and Options.UseCustomCompass
+    local fade = Options.EdgeFade and Options.EdgeFadeCompass
     if not fade and not custom.faded then return end
     custom.faded = fade
     -- place on the strip: (degree / 720 + 1/2 - coord) * textureWidth, half the visible width
@@ -372,15 +337,6 @@ end
 function updateCompassHUD()
     local scale = Options.Scale * Options.VerticalScale
     layoutFacingMarker()
-
-    -- compass texture
-    HUD.compassTexture = HUD.compassTexture or HUD:CreateTexture(nil, "BORDER")
-    HUD.compassTexture:SetTexture(Options.CompassTextureTexture)
-    HUD.compassTexture:ClearAllPoints()
-    HUD.compassTexture:SetPoint('TOPLEFT', HUD, 'TOPLEFT', Options.BorderThickness + 1, -Options.BorderThickness - 1)
-    HUD.compassTexture:SetPoint('BOTTOMLEFT', HUD, 'BOTTOMLEFT', Options.BorderThickness + 1, Options.BorderThickness + 1)
-    HUD.compassTexture:SetPoint('TOPRIGHT', HUD, 'TOPRIGHT', -Options.BorderThickness - 1, -Options.BorderThickness - 1)
-    HUD.compassTexture:SetPoint('BOTTOMRIGHT', HUD, 'BOTTOMRIGHT', -Options.BorderThickness - 1, Options.BorderThickness + 1)
 
     -- static frame to display compass leters and numbers with clipchildren
     HUD.compassCustom = HUD.compassCustom or CreateFrame('Frame', nil, HUD)
@@ -556,11 +512,6 @@ function updateCompassHUD()
     HUD.heading.text:SetFont(headingFont, Options.HeadingFontSize * scale, Options.HeadingFontFlags)
     HUD.heading.text:SetTextColor(Options.HeadingFontColor.r, Options.HeadingFontColor.g, Options.HeadingFontColor.b, Options.HeadingFontColor.a)
 
-    -- a fading compass texture is drawn as slices (rotateCompassStrip turns them)
-    local fadeTexture = Options.EdgeFade and Options.EdgeFadeCompass and not Options.UseCustomCompass
-    layoutCompassSlices(fadeTexture)
-    HUD.compassTexture:SetShown(not Options.UseCustomCompass and not fadeTexture)
-    HUD.compassCustom:SetShown(Options.UseCustomCompass)
     HUD.heading:SetShown(Options.HeadingEnabled)
 
     -- pointers

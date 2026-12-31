@@ -678,7 +678,7 @@ Addon.Options = {
                                     type = "toggle",
                                     order = 61,
                                     name = "Compass",
-                                    desc = "The compass texture, or the letters, degrees and ticks of the custom compass.",
+                                    desc = "The compass's letters, degrees and ticks.",
                                     disabled = function() return not Options.EdgeFade end,
                                 },
                                 EdgeFadeLines = {
@@ -823,22 +823,14 @@ Addon.Options = {
                 },
                 CompassHUD = {
                     type = "group",
-                    arg = { switch = "UseCustomCompass" },
                     order = 30,
                     name = "Custom HUD",
                     args = {
-                        UseCustomCompass = {
-                            type = "toggle",
-                            name = "Use Custom compass",
-                            width = "full",
-                            order = 10,
-                        },
                         CustomCompass = {
                             type = "group",
                             order = 20,
-                            name = "Custom compass",
+                            name = "Letters, degrees and ticks",
                             inline = true,
-                            hidden = function() return not Addon.db.profile.UseCustomCompass end,
                             args = {
                                 MainCardinal = {
                                     type = "group",

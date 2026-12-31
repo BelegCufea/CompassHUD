@@ -41,8 +41,6 @@ local LOOK_SETTINGS = {
     -- fade toward the edges
     "EdgeFade", "EdgeFadeStart", "EdgeFadeInner", "EdgeFadeOuter", "EdgeFadeCurve", "EdgeFadeFrame", "EdgeFadeCompass",
     "EdgeFadeLines", "EdgeFadeMarkers", "EdgeFadeGroup", "EdgeFadePointers", "EdgeFadeHeld",
-    -- compass strip: texture, or custom letters (CompassCustom*)
-    "UseCustomCompass", "CompassTextureTexture",
     -- heading box
     "HeadingTransparency", "HeadingBorder", "HeadingBorderThickness", "HeadingBorderColor",
     "HeadingBackground", "HeadingBackgroundColor", "HeadingCornerRadius", "HeadingFont", "HeadingFontSize",
@@ -311,7 +309,6 @@ end
 -- The custom letters: main (N, E, S, W), secondary (NE, ...) and degrees, each { font, size,
 -- flags, color } or false (not shown).
 local function letterSettings(settings, main, secondary, degrees)
-    settings.UseCustomCompass = true
     for part, style in pairs({ Main = main, Secondary = secondary, Degrees = degrees }) do
         if style then
             settings["CompassCustom" .. part .. "Font"] = style.font
@@ -829,6 +826,25 @@ local function serialize(value)
     return "{" .. table.concat(parts, ",") .. "}"
 end
 
+-- The strip could be a picture instead of letters (UseCustomCompass off, up to 2.6.3): a profile that used
+-- it gets the default letters, and so does its own look kept for "Restore" (migrateProfile).
+function dropCompassPicture()
+    local function toLetters(settings)
+        if settings.UseCustomCompass == false then
+            for key, value in pairs(Addon.Defaults.profile) do
+                if key:find("^CompassCustom") then settings[key] = copy(value) end
+            end
+        end
+        settings.UseCustomCompass, settings.CompassTextureTexture = nil, nil
+    end
+    toLetters(Options)
+    if Options.LookBackup then toLetters(Options.LookBackup.keys) end
+    -- without the two settings, or a kept look would count as changed and replace the player's own one
+    if Options.LookKept then
+        Options.LookKept = Options.LookKept:gsub(",UseCustomCompass=%a+", ""):gsub(",CompassTextureTexture=[^,}]*", "")
+    end
+end
+
 local function tryLook(look)
     if not lookTry then
         local snapshot = takeSnapshot()
@@ -887,11 +903,21 @@ local LibDeflate = LibStub("LibDeflate")
 -- The format's version: raised only when a look setting is renamed, removed or changes its meaning,
 -- with a conversion from the version before in LOOK_CONVERSIONS. A setting added to the look needs
 -- neither: an older look text lacks it (the default is used), an older CompassHUD skips it.
-local LOOK_FORMAT = 1
+local LOOK_FORMAT = 2
 local SHARE_PREFIX = "CompassHUD-Look:" .. LOOK_FORMAT .. ":"
 -- [version] = function(data) turning a look text's data { s = settings, p = pointer fields } of that
 -- version into the next one's
-local LOOK_CONVERSIONS = {}
+local LOOK_CONVERSIONS = {
+    -- the strip was a picture (UseCustomCompass off) or letters; now always letters
+    [1] = function(data)
+        if data.s.UseCustomCompass == false then
+            for key in pairs(data.s) do
+                if type(key) == "string" and key:find("^CompassCustom") then data.s[key] = nil end
+            end
+        end
+        data.s.UseCustomCompass, data.s.CompassTextureTexture = nil, nil
+    end,
+}
 local MAX_SHARE_LENGTH = 20000 -- characters of pasted text
 local MAX_STRING_SETTING = 300 -- characters of one text setting (font names, texture paths)
 

@@ -5,13 +5,17 @@
 - **Everything about another addon is on its own page** (`Tracking`), and nothing mentions an addon you don't have loaded. Text to speech and the supertrack keybind for an addon's icons are turned on there.
 - **Questie** (`Tracking → Questie`): two tabs, `Minimap icons` and `Quest areas`. `Keep the game's quest areas on for the glow` is on the second one, works without the icons, and is only in effect while the glow is on.
 - **Markers and texts** (each icon section under `Tracking`): a tab of its own for `Use shared marker settings`. Turn it off there, and the section's own settings show up right below.
-- **What is off shows no settings**: a page or tab with its own on/off (each pointer, each section under `Tracking`, `Heading`, `Glow`, `Speech`, `Custom HUD`) has it at the top, and nothing else shows while it is off. The same goes for groups like `Distance text` and `Shadow`.
+- **What is off shows no settings**: a page or tab with its own on/off (each pointer, each section under `Tracking`, `Heading`, `Glow`, `Speech`) has it at the top, and nothing else shows while it is off. The same goes for groups like `Distance text` and `Shadow`.
 - **TomTom** (`Tracking → TomTom`): `Waypoints` and `Crazy arrow` are two tabs, each with its own on/off.
 - **Polestar's pages** (`Tracking → Polestar`): the settings are sorted into groups.
 - **Pointer presets** (`Supertracker → Pointers → Presets`): `Set` no longer changes the TomTom, Polestar and Shortest Path pointers, and the preview has a line per pointer type.
 - **Shortest Path's pin and Polestar's arrow as textures**: offered only for their own pointers. Where you chose one before, it stays.
 - **Copy settings from** (`Supertracker → Pointers`, each type): now at the top of the page, one for everything. It asks whether to copy the textures, the texts or both.
 - *For addon authors*: a marker source's text to speech switch is only on its own page, where `speech.name` and `speech.desc` are its label and description; an option can start a group with `section` ([docs/API.md](docs/API.md)).
+
+## Removed
+
+- **The old compass picture** (`Custom HUD → Use Custom compass` turned off): the compass always has its letters, degrees and ticks now, which you can style. If you used the picture, you get the default letters. Using a picture of your own by editing the settings file is gone too.
 
 ## Fixed
 

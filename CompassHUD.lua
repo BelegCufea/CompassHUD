@@ -632,6 +632,7 @@ function migrateProfile()
         Options.UseCurrentMap = nil
     end
     Options.UseRoutes = nil
+    dropCompassPicture() -- (Looks.lua)
 end
 
 -- Size by pixels: the scales follow from the wanted HUD size (border included), so everything
