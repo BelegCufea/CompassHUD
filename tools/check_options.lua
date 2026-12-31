@@ -577,6 +577,39 @@ local function checkPlayer(addons, switches, forever)
     if not ok then report("the check itself failed: " .. failure) end
 end
 
+-- Another addon's list that isn't there yet while it is hidden: searching for something beside it must not
+-- count as the addon's error (five turn its markers off)
+local function checkFailingList()
+    local function report(problem)
+        problems[#problems + 1] = problem
+        where[problem] = "a source whose list fails while hidden"
+    end
+    local ok, failure = xpcall(function()
+        local game = newGame({}, false, report)
+        local Addon = loadAddon(game)
+        local data = {} -- (data.choices never comes)
+        local function notYet() return data.choices == nil end
+        game.CompassHUD.RegisterMarkerSource({
+            id = "CheckFailing", name = "Check", scan = nothing,
+            options = {
+                { key = "Pick", type = "select", name = "Pick one", default = "a", disabled = notYet,
+                    values = function() return { a = data.choices.a } end },
+                { key = "Zork", type = "toggle", name = "Zorkable", default = false, disabled = notYet },
+            },
+        })
+        for _ = 1, 3 do Addon.env.searchOptions("zorkable", math.huge) end
+        local found
+        for _, source in ipairs(Addon.env.markerModules) do
+            if source.prefix == "CheckFailing" then
+                found = true
+                if source.failed then report("searching turned the source off") end
+            end
+        end
+        if not found then report("the check's source isn't registered") end
+    end, debug.traceback)
+    if not ok then report("the check itself failed: " .. failure) end
+end
+
 local names = {}
 for name in pairs(ADDONS) do names[#names + 1] = name end
 table.sort(names)
@@ -593,6 +626,7 @@ player(names, NO_TEXTURES)
 player({}, "on", true)
 player(names, "on", true)
 for _, name in ipairs(names) do player({ name }, "on") end
+checkFailingList()
 
 for _, problem in ipairs(problems) do print(problem .. "   [" .. where[problem] .. "]") end
 print(("%d problems (%d combinations of addons and switches checked)"):format(#problems, players))

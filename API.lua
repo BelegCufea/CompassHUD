@@ -247,7 +247,14 @@ local function sourceOptionArgs(source, handle, options, defaults)
             Addon:UpdateHUDSettings()
         end
         local values = option.values
-        if type(values) == "function" then values = protect(source, values) end
+        if type(values) == "function" then
+            local counted = protect(source, values)
+            values = function(...)
+                -- (only a question, maybe while the list is hidden: like 'disabled' below)
+                if optionProbe and not source.failed then return option.values(...) end
+                return counted(...)
+            end
+        end
         local arg = {
             type = kind,
             order = 14 + index / 100,
@@ -257,7 +264,7 @@ local function sourceOptionArgs(source, handle, options, defaults)
             values = values,
         }
         -- marked like CompassHUD's own experimental options (docs/OPTIONS.md)
-        if option.experimental then
+        if option.experimental == true then
             arg.arg = { warning = true }
             arg.desc = WARNING_COLOR .. "Experimental.|r" .. (type(option.desc) == "string" and " " .. option.desc or "")
         end

@@ -173,7 +173,7 @@ view:
 ## Your own settings
 
 `options` is a list of settings shown on the source's page (General tab, in list
-order; while the source is off, its page shows only `Enabled`). Each is stored in CompassHUD's profile as `<id><key>`.
+order; while the source is off, `Enabled` is the only control shown). Each is stored in CompassHUD's profile as `<id><key>`.
 
 | Field | |
 |---|---|
@@ -185,7 +185,7 @@ order; while the source is off, its page shows only `Enabled`). Each is stored i
 | `min`, `max`, `step`, `isPercent` | range: the slider's ends (default 0 and 1), its step, and `isPercent = true` to show 0.5 as "50%". |
 | `disabled` | function(handle) → boolean: hidden while it returns true (greyed out in CompassHUD 2.5), e.g. a setting that only matters while another is on. It is called often, also to try what another setting would show: it must only read. Added in CompassHUD 2.5.0. |
 | `section` | A heading above this setting; the ones after it stay under it until the next `section`. Added after CompassHUD 2.6.3 (older versions ignore it). |
-| `experimental` | `true` for a setting that may not work well for everybody: a warning triangle before its name, and its tooltip starts with "Experimental." (don't write that into `desc` yourself). Let it be off by default. Added after CompassHUD 2.6.3 (older versions ignore it). |
+| `experimental` | `true` (exactly that) for a setting that may not work well for everybody: a warning triangle before its name (a `multiselect`: before its heading), and its tooltip starts with "Experimental." (don't write that into `desc` yourself). It only marks the setting: choose a safe `default` yourself (a toggle: off). Added after CompassHUD 2.6.3 (older versions ignore it). |
 | `onChange` | function(handle): called after the player changed it. |
 | `look` | `true` for a setting that changes how the markers look (a size, a color, a ring), not which ones are shown: it becomes part of the looks (shared with `Looks → Export`, set to its default by a ready-made look). Not for a multiselect. Added after CompassHUD 2.5.0 (older versions ignore it). |
 
@@ -278,8 +278,8 @@ end)
 a type you do not handle.
 - A hidden pointer counts as not tracked: no "you're there" effect, no text to speech for it, and
   nothing else (a TomTom waypoint, a minimap icon at the target) is hidden in its favour. The
-  game's own marker in the world stays as it is, and so does the compass's glow inside a quest's
-  area.
+  game's own marker in the world stays as it is (only a map pin of Polestar's still gets the look
+  chosen on CompassHUD's Polestar page), and so does the compass's glow inside a quest's area.
 - `fn` is called on every compass update, so keep it cheap (no tables, no searching). An error
   counts as no veto; it is not reported again (with CompassHUD's Debug setting on, the first one
   shows in the chat).

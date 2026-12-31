@@ -60,6 +60,11 @@ local CONTROL_TYPES = {
     toggle = true, range = true, select = true, color = true, input = true, execute = true, keybinding = true,
 }
 
+-- The name of an experimental setting (arg.warning)
+local function warningName(name)
+    return WARNING_ICON .. " " .. WARNING_COLOR .. name .. "|r"
+end
+
 local function readPicture(option, path)
     local texture, width, height = readOption("image", option, path)
     if type(texture) ~= "string" and type(texture) ~= "number" then return end
@@ -193,7 +198,9 @@ local function addItems(items, group, path, boxes, inBox)
                 end
             elseif kind == "multiselect" then
                 placePicture()
-                items[#items + 1] = { kind = "subtitle", text = name }
+                -- (the warning mark once, not on every choice)
+                local warning = type(option.arg) == "table" and option.arg.warning
+                items[#items + 1] = { kind = "subtitle", text = warning and warningName(name) or name }
                 local values = readOption("values", option, optionPath)
                 for _, choice in ipairs(FlatUI.listItems(type(values) == "table" and values or {}, readOption("sorting", option, optionPath))) do
                     items[#items + 1] = {
@@ -395,7 +402,9 @@ local function changeOption(item, ...)
         -- (a slider being dragged and an open color picker keep their controls: drawn again at the end)
         if option.type ~= "color" then redraw() end
     end
-    local confirm = readOption("confirm", option, path, unpack(values, 1, count))
+    local confirm, failed = readOption("confirm", option, path, unpack(values, 1, count))
+    -- (whether to ask isn't known: nothing is changed)
+    if failed == READ_FAILED then return end
     if confirm then
         FlatUI.ask(type(confirm) == "string" and confirm or readOption("confirmText", option, path)
             or readOption("desc", option, path) or item.name, apply)
@@ -436,8 +445,8 @@ local function newSetting(item)
     else
         local name = item.name
         -- (arg.warning: experimental, or worth a second thought; the tooltip says why)
-        if type(option.arg) == "table" and option.arg.warning then
-            name = WARNING_ICON .. " " .. WARNING_COLOR .. name .. "|r"
+        if type(option.arg) == "table" and option.arg.warning and item.choice == nil then
+            name = warningName(name)
         end
         if item.more then
             name = ("%s   |cff8e9caf+%d %s|r"):format(name, item.more, item.more == 1 and "setting" or "settings")

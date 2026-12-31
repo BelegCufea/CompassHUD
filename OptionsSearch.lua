@@ -10,6 +10,8 @@ local table, math = table, math
 -- Words for the same thing: typing one finds the others too. Holds the options' old names (HUD,
 -- supertracker, TTA, ...), so they still lead to the renamed settings.
 local SAME_WORDS = {
+    -- (before the groups with a part of it)
+    { "track the marker you face", "toggle supertracking for minimap icon" },
     { "tracked target", "supertracker", "supertracked", "supertrack" },
     { "tracking key", "supertrack keybind", "supertracker keybinding" },
     { "track with the key", "use supertracker keybinding" },
@@ -75,6 +77,9 @@ local INHERITED = { get = true, set = true, func = true, confirm = true, validat
 -- Texts: a string is the value itself, for the others it is the name of the handler's method
 local LITERAL = { name = true, desc = true, confirmText = true, usage = true, image = true, width = true, fontSize = true }
 
+-- The second result of readOption("confirm") after an error: not the same as "don't ask"
+READ_FAILED = {}
+
 -- An option's member (name, get, hidden, ...) as AceConfig would read it: found up the tree,
 -- called when it is a function or a method's name. An error is reported and counts as nothing.
 function readOption(member, option, path, ...)
@@ -105,7 +110,7 @@ function readOption(member, option, path, ...)
     if not results[1] then
         if optionProbe then error(results[2], 0) end -- (to withValue: the answer isn't known)
         geterrorhandler()(results[2])
-        return nil
+        return nil, member == "confirm" and READ_FAILED or nil
     end
     return unpack(results, 2, 6)
 end
@@ -494,9 +499,14 @@ end
 
 -- The choices of a list worth trying. Of borders and backgrounds "None" and one other: there can be
 -- hundreds, and nothing depends on which one it is.
+-- Only a question, also for a list that is hidden now (its choices may not be there yet): a function that
+-- fails gives none, and it isn't counted against another addon's source (optionProbe, API.lua).
 local function choicesToTry(list)
-    local choices = readOption("values", list.option, list.path)
-    if type(choices) ~= "table" then return {} end
+    local probing = optionProbe
+    optionProbe = true
+    local ok, choices = pcall(readOption, "values", list.option, list.path)
+    optionProbe = probing
+    if not ok or type(choices) ~= "table" then return {} end
     if not isFrameTexture(list.option) then return choices end
     local tried = { None = choices.None }
     for choice, text in pairs(choices) do
@@ -584,9 +594,8 @@ end
 function openingChoice(entry, list)
     if isFrameTexture(list.option) then return nil end -- (any but "None")
     local values, key = switchValue(list)
-    local choices = values and readOption("values", list.option, list.path)
     local opening
-    for choice, text in pairs(type(choices) == "table" and choices or {}) do
+    for choice, text in pairs(values and choicesToTry(list) or {}) do
         if withValue(values, key, choice, isShown, entry) then
             if opening then return nil end
             opening = text

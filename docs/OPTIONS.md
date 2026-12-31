@@ -108,6 +108,9 @@ The key is the setting's name in the profile, so it needs no `get` and `set`: th
 `Options.<key>` and calls `Addon:UpdateHUDSettings()`. Write your own only for something else (a color, a
 value in another table), and call `Addon:UpdateHUDSettings()` in your `set` too.
 
+The option only stores the value. The code that uses it has to read it, with both answers, and notice when it
+matters: for this example `shouldShowHUD` (`CompassHUD.lua`), asked again when the group changes.
+
 **3. Its place** (`OptionsLayout.lua`). Its line's place in the table is its place on the page:
 
 ```lua
@@ -177,14 +180,14 @@ are hidden. For that to work:
 
 - The switch (a toggle or a dropdown) is **in the same card and above** what depends on it.
 - It is a plain setting of the profile or of a pointer type. A value in another table needs
-  `arg = { store = "<table>", storeKey = <key> }`, as the minimap icon filters have.
+  `arg = { store = "<table>", storeKey = <key> }`, as the minimap icon filters have (toggles only).
 - A setting that should stay beside its switch instead of under it gets `arg = { flat = true }`, and
   `arg.section` to say what it belongs to.
 - What belongs to a border or background is hidden while that is "None": `disabled = noTexture("Border")`
   (`Options.lua`). Border and background lists count as switches; fonts and other long lists don't.
 - A child can have children. Two levels are enough; with more, make a box or a tab.
 
-If the setting depends on something else than a switch near it, see [The search](#the-search).
+If the setting depends on something other than a switch near it, see [The search](#the-search).
 
 When a whole feature is missing in a client (no text to speech, no quest areas), the page shows one short
 note instead of being empty: `SpeechUnavailable`, `GlowUnavailable`.
@@ -207,7 +210,7 @@ steady = {
   triangle and the start of the tooltip come from that.
 - `arg = { warning = true }` puts the warning triangle before its name and colors the name.
 - The tooltip starts with "Experimental." in `WARNING_COLOR`, then says what it does and what may go wrong.
-- It is **off by default**.
+- It is **off by default**; a dropdown or slider starts at a value that changes nothing or is known to work.
 - The name doesn't say "experimental": the triangle does.
 - Settings that only show while it is on need no mark of their own.
 - The changelog entry says "experimental" too.
@@ -230,7 +233,8 @@ window's navy.
   (`addAddonSpeech`), the choices of `Route provider`, World Quest Tracker's choice in the world quest
   filter, and the ElvUI and EllesmereUI looks.
 - A setting that belongs to the other addon is read and written through that addon, and the tooltip says
-  that it changes the setting there (`Hide Polestar's arrow`).
+  that it changes the setting there (`Hide Polestar's arrow`). It has no default of ours and no place in the
+  look lists.
 
 An addon that brings markers registers with `CompassHUD.RegisterMarkerSource` ([API.md](API.md)). That makes
 its page, on/off, speech and tracking key switches, and marker settings. Its own settings go into `options`,
@@ -239,7 +243,7 @@ under a `section` heading if there are several kinds.
 ## Marker settings and pointer types
 
 **Every marker source** (minimap icons, Questie, ...) uses the settings of `Marker settings → Shared icons`
-while its `Use shared marker settings` is on, else its own ones. A setting they all should have goes into
+while its `Use shared marker settings` is on. Otherwise it uses its own settings. A setting they all should have goes into
 `markerSettingsArgs` (`Options.lua`) and `markerSourceDefaults` (`Defaults.lua`), and the code reads it with
 `markerSetting(source, "<name>")`. If it is worth knowing at a glance, add it to `sharedSettingsSummary`.
 
@@ -306,14 +310,15 @@ the player to the switch in the way. The search knows:
 
 ```lua
 arg = { needs = "GlowEaseAfter" }                              -- next to it
-arg = { needs = { "QuestAreas", "GlowBox", "GlowEnabled" } }   -- elsewhere: its path
+arg = { needs = { "QuestAreas", "GlowBox", "GlowEnabled" } }   -- elsewhere, or on a box: its path
 ```
 
 A hidden setting that no switch would show is left out of the results. That is right for an addon that isn't
 loaded, and a mistake for anything else.
 
 The choices of a dropdown whose `values` is a function are searched only with `arg = { findChoices = true }`.
-Don't set it on lists of textures: these can name other addons.
+Don't set it on lists of textures: these can name other addons. A tooltip given by a function isn't searched:
+what players may look for belongs in the name, or in a tooltip that is plain text.
 
 ## Renaming, moving, removing
 
@@ -336,7 +341,7 @@ Don't set it on lists of textures: these can name other addons.
 | `wide = true` | box | never beside another card |
 | `flat = true` | setting | stays beside its switch, not under it |
 | `section = "<text>"` | setting | what it belongs to, for the search |
-| `needs = "<key>"` or `{ path }` | setting, box | what has to be on (or not 0) for it to show |
+| `needs = "<key>"` or `{ path }` | setting, box (only `{ path }`) | what has to be on (or not 0) for it to show |
 | `shared = "<key>"` | tab | shows its tabs while that toggle is **off** |
 | `findChoices = true` | select | the search also reads choices that a function gives |
 | `noSearch = true` | setting, button | left out of the search |
@@ -350,12 +355,12 @@ Don't set it on lists of textures: these can name other addons.
 
 - `luacheck .` and `luajit -bl <file>`.
 - `luajit tools/check_options.lua` from the repo's root (about 20 seconds, no game needed). It loads the
-  addon with a stand-in for the game, with and without the other addons and with every on/off on and off,
-  and lists what breaks these rules: a setting without a place, a default or a place in the look lists, a
-  wrong `arg`, a switch below what it hides, a hidden setting the search can't lead to, a mention of an
-  addon that isn't loaded, texts that don't follow the rules. A new `arg` field, or support for another addon,
+  addon with a stand-in for the game in about 20 sample configurations (with and without the other addons,
+  the on/offs at their defaults, all on, all off), and lists what breaks these rules: a setting without a
+  place, a default or a place in the look lists, a wrong `arg`, a switch below what it hides, a hidden
+  setting the search can't lead to, a mention of an addon that isn't loaded, texts that don't follow the rules. A new `arg` field, or support for another addon,
   has to be added there too. What it can't judge: the right page, a clear text, whether a button should ask,
-  how it looks.
+  how it looks, and whether the setting does anything: it changes no settings and doesn't run the compass.
 - In game, with `General → Debug` on, log in: nothing reported about the layout or the looks.
 - Open the page, turn every switch in the way off and on, and look at what shows.
 - Search for the setting while it is hidden, and follow the steps it gives.
