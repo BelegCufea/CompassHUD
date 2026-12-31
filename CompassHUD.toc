@@ -51,4 +51,6 @@ Glow.lua
 CompassHUD.lua
 EditMode.lua
 Speech.lua
+OptionsSearch.lua
+OptionsWindow.lua
 databroker.lua

@@ -19,12 +19,15 @@ local settings = {
             tooltip:AddLine(" ")
             tooltip:AddLine("|cnGREEN_FONT_COLOR:Left-click:|r options in a movable window", 1, 1, 1)
             tooltip:AddLine("|cnGREEN_FONT_COLOR:Right-click:|r options in the game's settings", 1, 1, 1)
+            tooltip:AddLine("|cnGREEN_FONT_COLOR:Shift + left-click:|r new options window (prototype)", 1, 1, 1)
             tooltip:Show()
         end
     end,
     OnClick = function(self, button)
         if button == "RightButton" then
             Addon:OpenGameSettings()
+        elseif IsShiftKeyDown() then
+            Addon:ToggleOptionsWindow()
         else
             Addon:ToggleOptions()
         end
