@@ -92,7 +92,7 @@ local USED_ADDON = C_AddOns.IsAddOnLoaded("GatherMate2") and "GatherMate2" or "G
 CompassHUD.RegisterMarkerSource({
     id = "GatherMate",
     name = USED_ADDON,
-    description = "Shows gathering nodes from " .. USED_ADDON .. ". Which node types is decided by " .. USED_ADDON .. "'s own settings.",
+    description = "Show gathering nodes from " .. USED_ADDON .. ". Choose which types to show in " .. USED_ADDON .. "'s settings.",
     what = "node",
     -- GatherMate2 if loaded, else GatherLite
     isAvailable = function() return (GatherMate2 or GatherLite) and true or false end,

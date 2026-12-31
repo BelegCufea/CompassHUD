@@ -387,7 +387,7 @@ local function changeOption(item, ...)
     if option.type ~= "execute" then
         local validate = readOption("validate", option, path, unpack(values, 1, count))
         if validate == false or type(validate) == "string" then
-            FlatUI.ask(type(validate) == "string" and validate or option.usage or (item.name .. ": not a valid value."))
+            FlatUI.ask(type(validate) == "string" and validate or option.usage or ("Enter a valid value for " .. item.name .. "."))
             return
         end
     end

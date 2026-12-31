@@ -143,7 +143,7 @@ end
 
 local function trackingKeyText()
     local key = GetBindingKey("COMPASSHUD_SUPERTRACK")
-    return (key and GetBindingText(key) or "no key yet") .. ": track the marker you face"
+    return (key and GetBindingText(key) or "not bound") .. ": track the marker you face"
 end
 
 local layout = {
@@ -156,15 +156,15 @@ local layout = {
         } },
         "Enabled",
         { feature = "Looks", detail = "try a ready-made look", path = { "Looks" } },
-        { feature = "Move and resize", detail = "size, place and when the compass shows", path = { "Size" }, switch = "Lock", caption = "Locked" },
-        { feature = "Speech", detail = "read aloud the marker you face", path = { "Speech" }, switch = "SpeechEnabled" },
+        { feature = "Move and resize", detail = "size, position and when the compass appears", path = { "Size" }, switch = "Lock", caption = "Locked" },
+        { feature = "Speech", detail = "hear the name of the marker you face", path = { "Speech" }, switch = "SpeechEnabled" },
         { header = "On the compass" },
         { feature = "Tracked target", detail = "your quest, map pin or waypoint", path = { "TrackedTarget", "Pointers" } },
         { feature = "Quest area glow", detail = "the compass glows inside a quest's area", path = { "QuestAreas" }, switch = "GlowEnabled" },
         { feature = "Minimap icons", detail = "flight masters, rares, dungeons, ...", path = { "MinimapIcons" }, switch = "POITrackEnabled" },
         { feature = "Party", detail = "where your party members are", path = { "Group", "Party" }, switch = "GroupShowParty" },
         { feature = "Raid", detail = "where your raid members are", path = { "Group", "Raid" }, switch = "GroupShowRaid" },
-        { feature = "Heading", detail = "the direction as a number", path = { "Appearance", "Heading" }, switch = "HeadingEnabled" },
+        { feature = "Heading", detail = "your direction in degrees", path = { "Appearance", "Heading" }, switch = "HeadingEnabled" },
         { feature = "Tracking key", detail = trackingKeyText, path = { "TrackingKey" } },
     },
 
@@ -178,7 +178,7 @@ local layout = {
             "Border", "BorderThickness", "BorderColor", "CornerRadius",
             "LineGroup", "ShadowGroup",
             { header = "Related" },
-            { key = "ToMarkerText", option = linkTo("Marker texts", "Units, long names and the font of the markers' texts.", "Markers", "Text") },
+            { key = "ToMarkerText", option = linkTo("Marker texts", "Units, long names and the default marker font.", "Markers", "Text") },
             { key = "ToMarkerSize", option = linkTo("Marker size", "How big the markers are, and what happens to them at the compass's edge.", "Markers", "Size") },
         },
         { key = "Directions", name = "Directions",
@@ -186,7 +186,7 @@ local layout = {
         },
         { key = "Heading", name = "Heading", from = "Heading", switch = "HeadingEnabled",
             "HeadingTrueNorth", "HeadingDecimals",
-            { header = "Place and size" },
+            { header = "Position and size" },
             "HeadingScale", "HeadingWidth", "HeadingPosition", "HeadingTransparency", "HeadingStrataLevel",
             { header = "Text" },
             "HeadingFont", "HeadingFontSize", "HeadingFontFlags", "HeadingFontColor", "HeadingFontPositionV", "HeadingFontPositionH",
@@ -199,15 +199,15 @@ local layout = {
     { key = "Size", name = "Size & visibility", from = "Settings",
         { header = "Size" },
         "Scale", "SizeMode", "HorizontalScale", "Width", "VerticalScale", "Height", "ResetSize",
-        { header = "Place" },
+        { header = "Position" },
         "Lock", "Center", "Reset",
         { header = "When it shows" },
         "Visibility", "HideAtNPC",
         { header = "Layer" },
         "Strata", "Level",
         { header = "Related" },
-        { key = "ToMarkerSize", option = linkTo("Marker size", "The markers keep their size when the compass's size changes.", "Markers", "Size") },
-        { key = "ToFieldOfView", option = linkTo("Field of view", "How much of the way around you the compass shows.", "Appearance", "Directions") },
+        { key = "ToMarkerSize", option = linkTo("Marker size", "Width and Height leave marker size unchanged. Scale resizes the whole compass, including markers.", "Markers", "Size") },
+        { key = "ToFieldOfView", option = linkTo("Field of view", "Choose how much of your surroundings the compass shows, in degrees.", "Appearance", "Directions") },
     },
 
     { title = "Markers" },
@@ -250,7 +250,7 @@ local layout = {
         { header = "Texts inside a quest area" },
         "Target/HereAreaText", "Target/AreaDistanceGlyph", "Target/AreaDistanceGlyphCustom",
         { header = "Related" },
-        { key = "ToRoute", option = linkTo("Route & arrival", "What shows when you are close to the target. The text for a quest area shows only while that is on.", "TrackedTarget", "Route") },
+        { key = "ToRoute", option = linkTo("Route & arrival", "Turn on \"Show when you're there\" under Route & arrival to show the quest area message instead of Arrival time.", "TrackedTarget", "Route") },
     },
     { key = "MinimapIcons", name = "Minimap icons", whole = "MinimapIcons" },
     { key = "Group", name = "Party & raid", tabs = {
@@ -268,7 +268,7 @@ local layout = {
         { header = "Voice" },
         "SpeechVoice", "SpeechTest", "SpeechRate", "SpeechVolume", "SpeechChannelNote",
         "SpeechSources",
-        { header = "When and how much" },
+        { header = "Timing and details" },
         "SpeechDistance", "SpeechOnlyShownNames", "SpeechDegrees", "SpeechDelay",
     },
     { key = "TrackingKey", name = "Tracking key", from = "Key",
@@ -281,7 +281,7 @@ local layout = {
         } },
         { key = "ToMinimapIcons", option = linkTo("Open Minimap icons", nil, "MinimapIcons") },
         "POITrackWaypointNote", "SupertrackDegrees", "SupertrackSourcesDesc",
-        { header = "Pins made with this key" },
+        { header = "Pins placed with this key" },
         "POITrackTextureNote", "POITrackWorldmapTexture", "POITrackSTRetexture", "POITrackWaypointRoundIcons",
     },
 

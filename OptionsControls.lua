@@ -898,7 +898,7 @@ function controls.input(parent)
     addTooltip(row, field)
     local hint = newText(field, 11, COLORS.dim)
     hint:SetPoint("RIGHT", -8, 0)
-    hint:SetText("Enter to apply")
+    hint:SetText("Press Enter to apply")
     hint:Hide()
 
     field:SetScript("OnTextChanged", function(_, byPlayer) if byPlayer then hint:Show() end end)

@@ -55,7 +55,7 @@ poiNodes = registerMarkerSource({
         order = 20,
         default = true,
         name = "Minimap icons",
-        desc = "The icons of the Minimap icons page (turn them on there).",
+        desc = "Read out minimap icons you face. Turn them on on the Minimap icons page.",
     },
     -- tracked = the icon the supertrack keybinding set a user waypoint for (supertrackPOITrack)
 })
@@ -356,7 +356,7 @@ function supertrackPOITrack()
     local poi, module
     if not player.inInstance then poi, module = faceTrackedIcon() end
     if not poi then
-        UIErrorsFrame:AddMessage("CompassHUD: no marker to track in front of you.", 1, 0.82, 0)
+        UIErrorsFrame:AddMessage("CompassHUD couldn't find a marker to track in front of you.", 1, 0.82, 0)
         return
     end
     -- a source with its own way of tracking (TomTom: the crazy arrow)

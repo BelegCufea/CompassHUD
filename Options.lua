@@ -4,7 +4,6 @@ local ADDON_NAME, Addon = ...
 setfenv(1, Addon.env)
 
 local pairs, ipairs, type = pairs, ipairs, type
-local string = string
 
 local Const = Addon.CONST
 local AceDBOptions      = LibStub("AceDBOptions-3.0")
@@ -17,14 +16,14 @@ speechSourceArgs = {
     SpeechSourcesDesc = {
         type = "description",
         order = 1,
-        name = "Of everything selected here, the one closest to the direction you are facing is read out. Icons are only read out while they are shown.",
+        name = "CompassHUD reads the selected marker closest to the direction you're facing. Icons must be visible to be read aloud.",
         width = "full",
     },
     SpeechSupertracked = {
         type = "toggle",
         order = 10,
         name = "Tracked target",
-        desc = "The quest, map pin, POI or vignette you are tracking.",
+        desc = "Read out the quest, pin or point of interest you're tracking, or your corpse when you're dead.",
         width = 1,
     },
 }
@@ -43,7 +42,7 @@ local LONG_NAMES = {
     WRAP = "Separate lines, wrap long ones",
 }
 local LONG_NAMES_SORTING = { "ONE", "LINES", "WRAP" }
-local LONG_NAMES_DESC = "|cnNORMAL_FONT_COLOR:One line:|r the whole name on one line, the next stop or route step in brackets after it. Cut off with \"...\" at the maximum name width.\n\n|cnNORMAL_FONT_COLOR:Separate lines:|r the quest, what to do and the next stop on a line each. Each line is cut off with \"...\" at the maximum name width.\n\n|cnNORMAL_FONT_COLOR:Separate lines, wrap long ones:|r a line longer than the maximum name width continues on the next one. Needs a maximum name width."
+local LONG_NAMES_DESC = "|cnNORMAL_FONT_COLOR:One line|r puts the next stop or route step in parentheses after the name.\n\n|cnNORMAL_FONT_COLOR:Separate lines|r puts the quest, objective and next stop on their own lines.\n\nBoth shorten long lines with \"...\" at the maximum width.\n\n|cnNORMAL_FONT_COLOR:Separate lines, wrap long ones|r continues long lines on the next line. Set Maximum name width above 0 to wrap."
 
 Addon.Options = {
     type = "group",
@@ -70,7 +69,7 @@ Addon.Options = {
                         Enabled = {
                             type = "toggle",
                             name = "CompassHUD on",
-                            desc = "Turned off, the compass and everything it does are gone, for this profile. The minimap button stays, so you can turn it on again.",
+                            desc = "Turn CompassHUD on or off for this profile. You can always reopen the options through the game's settings.",
                             width = "full",
                             order = 00,
                             set = function(_, value)
@@ -120,22 +119,22 @@ Addon.Options = {
                         },
                         UseMeters = {
                             type = "toggle",
-                            name = "Use Meters instead of Yards",
-                            desc = "If enabled, distances will be shown in meters instead of yards. (1 yard = 0.9144 meters)",
+                            name = "Use meters",
+                            desc = "Show distances in meters instead of yards. One yard equals 0.9144 meters.",
                             width = 1.5,
                             order = 28,
                         },
                         RoundDistance = {
                             type = "toggle",
                             name = "Show distances as whole numbers",
-                            desc = "If enabled, distances under 1000 are rounded to whole yards/meters instead of showing a decimal (e.g. 46 instead of 45.6).",
+                            desc = "Round distances below 1,000 to the nearest yard or meter, such as 46 instead of 45.6.",
                             width = 1.5,
                             order = 28.5,
                         },
                         StraightArrivalTime = {
                             type = "toggle",
                             name = "Arrival time for a straight path",
-                            desc = "If enabled, the arrival time is how long it takes to get there going straight at the target at your current speed (the old way; accurate when flying, too short on winding roads).\n\nIf disabled, the arrival time counts in detours: it compares how much closer you got with how far you moved over the last 45 seconds.",
+                            desc = "Estimate how long it will take to reach the target at your current speed in a straight line. This can underestimate travel time on winding roads.\n\nTurn it off to account for detours based on your progress over the last 45 seconds.",
                             width = 1.5,
                             order = 28.6,
                         },
@@ -155,8 +154,8 @@ Addon.Options = {
                         Degrees = {
                             type = "range",
                             order = 40,
-                            name = "Field of View",
-                            desc = "Adjusts the horizontal width of the compass display. Higher values show more directions at once. (45-360)",
+                            name = "Field of view",
+                            desc = "Choose how many degrees the compass shows. Higher values show more directions at once.",
                             min = 45,
                             max = 360,
                             softMin = 90,
@@ -300,14 +299,14 @@ Addon.Options = {
                             type = "input",
                             order = 500,
                             name = "When the compass shows",
-                            desc = "This works like a macro, you can run different situations to get the compass to show/hide differently.\nExample: '[petbattle][combat] hide;show' to hide in combat and during pet battles.",
+                            desc = "Use macro conditions to show or hide the compass. For example, '[petbattle][combat] hide;show' hides it during pet battles or combat and shows it otherwise.",
                             width = "full",
                         },
                         HideAtNPC = {
                             type = "toggle",
                             order = 501,
                             name = "Hide while an NPC window is open",
-                            desc = "Hide the compass while you use an auction house, merchant, bank, mailbox, trainer or another window opened by talking to an NPC or using an object (talking to an NPC counts too). The macro conditions of \"When the compass shows\" can't tell when such a window is open.",
+                            desc = "Hide the compass during NPC conversations and while windows such as the auction house, bank, mailbox or merchant are open. Macro conditions can't detect these windows.",
                             width = "full",
                         },
                         Center = {
@@ -410,7 +409,7 @@ Addon.Options = {
                             type = "range",
                             order = 72,
                             name = "Rounded corners",
-                            desc = "How round the corners are, in pixels; 0 for square corners. With rounded corners the border is a plain line in the border color.",
+                            desc = "Set the corner radius in pixels. Use 0 for square corners. Rounded corners use a solid border in the selected color.",
                             min = 0,
                             max = 16,
                             step = 1,
@@ -527,7 +526,7 @@ Addon.Options = {
                                     type = "select",
                                     order = 20,
                                     name = "Shape",
-                                    desc = "Gold tick and Arrow are the game's own pictures: white keeps their colors, other colors tint them. The other shapes take the color as it is.",
+                                    desc = "White preserves the original colors of Gold tick and Arrow. Other colors tint them. The remaining shapes use the exact color you choose.",
                                     values = function()
                                         local values = {}
                                         for key, shape in pairs(facingMarkerShapes) do values[key] = shape.name end
@@ -604,7 +603,7 @@ Addon.Options = {
                                     type = "range",
                                     order = 70,
                                     name = "Vertical adjustment",
-                                    desc = "Moves the marker out from the edge (more) or into the compass (less). A line through the compass gets longer or shorter at both ends.",
+                                    desc = "Increase to move the marker outward or decrease to move it inward. For Line through the compass, this adjusts both ends.",
                                     min = -32,
                                     max = 32,
                                     softMin = -16,
@@ -625,7 +624,7 @@ Addon.Options = {
                                     type = "toggle",
                                     order = 10,
                                     name = "Fade toward the edges",
-                                    desc = "The compass and everything on it fades out toward the left and right edge. Works well with the \"CompassHUD gradient\" background.",
+                                    desc = "Fade the selected parts of the compass toward both edges. Works well with the \"CompassHUD gradient\" background.",
                                     width = "full",
                                 },
                                 EdgeFadeStart = {
@@ -725,7 +724,7 @@ Addon.Options = {
                                     type = "toggle",
                                     order = 70,
                                     name = "Also markers held at the edge",
-                                    desc = "Pointers and party/raid members that stay at the edge while their target is outside the field of view. Off: they keep their full opacity, so they stay easy to see.",
+                                    desc = "Fade markers held at the edge when they're outside the field of view. Turn this off to skip edge fading for those markers.",
                                     width = "full",
                                     disabled = function() return not Options.EdgeFade end,
                                 },
@@ -740,7 +739,7 @@ Addon.Options = {
                                 PointerFontDesc = {
                                     type = "description",
                                     order = 1,
-                                    name = "|cnACCOUNT_WIDE_FONT_COLOR:For the texts of every marker on the compass. A text with a custom font of its own keeps it, and party and raid names keep their own color.|r",
+                                    name = "|cnACCOUNT_WIDE_FONT_COLOR:Markers with a custom font keep it. Party and raid names keep their own colors.|r",
                                     fontSize = "medium",
                                     width = "full",
                                 },
@@ -748,7 +747,7 @@ Addon.Options = {
                                     type = "toggle",
                                     order = 10,
                                     name = "Use a default marker font",
-                                    desc = "For the texts of every marker without a custom font of its own. If disabled, the game's default font (GameFontNormal) is used.",
+                                    desc = "When off, markers without a custom font use the game's default font (GameFontNormal).",
                                     width = "full",
                                 },
                                 PointerFont = {
@@ -806,7 +805,7 @@ Addon.Options = {
                                     type = "range",
                                     order = 70,
                                     name = "Maximum name width",
-                                    desc = "How wide a line of a pointer's or marker's name may be, below and above the compass. What happens to a longer one is set with \"Long names\". 0 = no limit.",
+                                    desc = "Set the maximum width of each name line above and below the compass. Choose how to handle longer names under Long names. Set to 0 for no limit.",
                                     width = 1.5,
                                     min = 0,
                                     max = 1000,
@@ -849,7 +848,7 @@ Addon.Options = {
                                 MainCardinal = {
                                     type = "group",
                                     order = 10,
-                                    name = "Main cardinal directions (N, E, S, W)",
+                                    name = "Cardinal directions (N, E, S, W)",
                                     inline = true,
                                     arg = { switch = "CompassCustomMainVisible" },
                                     args = {
@@ -1005,7 +1004,7 @@ Addon.Options = {
                                         CompassCustomDegreesSpan = {
                                             type = "range",
                                             order = 18,
-                                            name = "Degrees interval",
+                                            name = "Degree interval",
                                             min = 5,
                                             max = 90,
                                             softMin = 5,
@@ -1064,12 +1063,12 @@ Addon.Options = {
                                 CompassCustomTicksPosition = {
                                     type = "select",
                                     order = 90,
-                                    name = "Ticks position",
+                                    name = "Tick position",
                                     values = {
-                                        [""] = "hide ticks",
-                                        ["TOP"] = "on top",
-                                        ["BOTTOM"] = "on bottom",
-                                        ["BOTH"] = "both on top and bottom",
+                                        [""] = "No ticks",
+                                        ["TOP"] = "Top",
+                                        ["BOTTOM"] = "Bottom",
+                                        ["BOTH"] = "Top and bottom",
                                     },
                                 },
                                 CompassCustomTicksForce = {
@@ -1096,14 +1095,14 @@ Addon.Options = {
                         },
                         HeadingTrueNorth = {
                             type = "toggle",
-                            name = "Display north as 360",
+                            name = "Show north as 360°",
                             order = 5,
                         },
                         HeadingDecimals = {
                             type = "range",
                             order = 10,
-                            name = "Decimal points",
-                            desc = "-1 = to nearest 5, -2 to nearset 10 degree",
+                            name = "Decimal places",
+                            desc = "Use -1 to round to the nearest 5° or -2 to round to the nearest 10°.",
                             min = -2,
                             max = 3,
                             step = 1,
@@ -1158,7 +1157,7 @@ Addon.Options = {
                             type = "range",
                             order = 35,
                             name = "Order within layer",
-                            desc = "Positive number will bring the heading in foreground, negative to background.",
+                            desc = "Positive values bring the heading in front of the compass. Negative values move it behind the compass.",
                             min = -100,
                             max = 100,
                             step = 1,
@@ -1222,7 +1221,7 @@ Addon.Options = {
                             type = "range",
                             order = 85,
                             name = "Rounded corners",
-                            desc = "How round the corners are, in pixels; 0 for square corners. With rounded corners the border is a plain line in the border color.",
+                            desc = "Set the corner radius in pixels. Use 0 for square corners. Rounded corners use a solid border in the selected color.",
                             min = 0,
                             max = 16,
                             step = 1,
@@ -1302,7 +1301,7 @@ Addon.Options = {
                         SpeechDesc = {
                             type = "description",
                             order = 1,
-                            name = "|cnACCOUNT_WIDE_FONT_COLOR:Reads out the name of what is in front of you on the compass, with the game's text to speech. Each one is read once, when you turn to face it.|r\n",
+                            name = "|cnACCOUNT_WIDE_FONT_COLOR:The game's text to speech reads a marker's name when you face it. Keep facing it and you'll hear it only once.|r\n",
                             fontSize = "medium",
                             width = "full",
                         },
@@ -1342,7 +1341,7 @@ Addon.Options = {
                             type = "toggle",
                             order = 31,
                             name = "Only read out names shown on the compass",
-                            desc = "Read something out only while its name is shown on the compass. With a texts visibility angle, that is only the icon showing its texts (Marker settings -> Shared icons -> Texts, or the page of those icons).",
+                            desc = "Skip markers whose names are hidden. To change when names appear, adjust Text visibility angle under Marker settings -> Shared icons -> Texts or on the marker's own page.",
                             width = "full",
                             disabled = function() return not Options.SpeechEnabled end,
                         },
@@ -1350,7 +1349,7 @@ Addon.Options = {
                             type = "range",
                             order = 50,
                             name = "Facing angle",
-                            desc = "Something counts as in front of you when it is at most this many degrees left or right of the direction you are facing.",
+                            desc = "Set how many degrees to either side count as facing a marker.",
                             min = 1,
                             max = 45,
                             step = 1,
@@ -1360,7 +1359,7 @@ Addon.Options = {
                             type = "range",
                             order = 60,
                             name = "Delay (seconds)",
-                            desc = "How long you have to face something before it is read out, so turning quickly does not read out everything you pass.",
+                            desc = "How long you need to face a marker before its name is read aloud. A longer delay skips markers you turn past quickly.",
                             min = 0,
                             max = 3,
                             step = 0.1,
@@ -1404,7 +1403,7 @@ Addon.Options = {
                         SpeechChannelNote = {
                             type = "description",
                             order = 100,
-                            name = "\nThe game plays text to speech outside its sound channels (Master, Dialog, ...), so it has its own volume here.",
+                            name = "\nText to speech has its own volume, separate from the game's sound channels.",
                             width = "full",
                         },
                     },
@@ -1434,15 +1433,14 @@ Addon.Options = {
                             type = "toggle",
                             order = 10,
                             name = "Glow inside quest areas",
-                            desc = "Makes the compass glow while you are inside the area of a quest (the highlighted area on the map).",
                             width = "full",
                             disabled = function() return not glowAvailable() end,
                         },
                         GlowEaseAfter = {
                             type = "range",
                             order = 25,
-                            name = "Ease off after (seconds)",
-                            desc = "This many seconds after you entered a quest area the glow eases down to a weaker one, so you still see that you are inside. It is full again when you enter an area again. 0 keeps it at full strength while you are inside.",
+                            name = "Dim after (seconds)",
+                            desc = "The glow starts at full strength each time you enter a quest area. Set how long it stays bright before dimming. Set to 0 to keep it at full strength.",
                             width = 1.6,
                             min = 0,
                             max = 60,
@@ -1452,8 +1450,8 @@ Addon.Options = {
                         GlowEaseTo = {
                             type = "range",
                             order = 26,
-                            name = "Ease down to (%)",
-                            desc = "How strong the glow stays after easing off, in percent of its intensity.",
+                            name = "Dim to (%)",
+                            desc = "Choose how much of the original intensity remains after the glow dims.",
                             width = 1.6,
                             min = 0,
                             max = 100,
@@ -1497,7 +1495,7 @@ Addon.Options = {
                                     type = "range",
                                     order = 22,
                                     name = "Inset",
-                                    desc = "How far the glow also reaches inward from the compass's edge, in pixels. The glow is strongest at the edge and fades both outward (Size) and inward. 0: only outward. It shows through a see-through background.",
+                                    desc = "How far the glow extends inside the border, in pixels. Set to 0 for an outward glow only. The inner glow shows through a transparent background.",
                                     min = 0,
                                     max = 30,
                                     step = 1,
@@ -1529,7 +1527,7 @@ Addon.Options = {
                                     type = "toggle",
                                     order = 1,
                                     name = "Also glow in the area of other watched quests",
-                                    desc = "The game only tells whether you are inside the area of a quest you watch (track), so quests that are not watched cannot be included.",
+                                    desc = "The game can only detect areas for quests you're watching.",
                                     width = "full",
                                 },
                                 GlowOtherSame = {
@@ -1569,7 +1567,7 @@ Addon.Options = {
                                     type = "range",
                                     order = 22,
                                     name = "Inset",
-                                    desc = "How far the glow also reaches inward from the compass's edge, in pixels. The glow is strongest at the edge and fades both outward (Size) and inward. 0: only outward. It shows through a see-through background.",
+                                    desc = "How far the glow extends inside the border, in pixels. Set to 0 for an outward glow only. The inner glow shows through a transparent background.",
                                     min = 0,
                                     max = 30,
                                     step = 1,
@@ -1627,7 +1625,7 @@ SupertrackerOptions = {
                 StayArrow = {
                     type = "toggle",
                     name = "Arrow at the edge",
-                    desc = "A small arrow next to a marker that stays at the edge, toward the side where its target lies. Only for icons without Edge rotation: the others turn sideways themselves.",
+                    desc = "Show a small arrow toward an off-screen target when its marker stays at the compass edge. Icons with Edge rotation turn instead.",
                     width = 1.5,
                     order = 60,
                     -- (also for markers that stay at the edge, e.g. Polestar's leg end)
@@ -1676,7 +1674,7 @@ SupertrackerOptions = {
                 RouteProvider = {
                     type = "select",
                     name = "Route provider",
-                    desc = "Who plans the route: the addons you have loaded that can.",
+                    desc = "Choose which loaded addon plans your route.",
                     values = function() return routeProviders() or {} end,
                     width = 1,
                     order = 65,
@@ -1694,7 +1692,7 @@ SupertrackerOptions = {
                 HideFar = {
                     type = "toggle",
                     name = "Hide pointers to other continents",
-                    desc = "Hide pointers that are located on other continents or in zones that require map transitions.",
+                    desc = "Hide pointers when their destination is on another continent. A route can still point to a local stop.",
                     width = 1.5,
                     order = 66,
                 },
@@ -1702,7 +1700,7 @@ SupertrackerOptions = {
                 HereShow = {
                     type = "toggle",
                     name = "Show when you're there",
-                    desc = "When you are close to the target, or inside the area of the tracked quest (where the compass glows), the arrival time says \"Here\" or \"In area\" (if the arrival time is shown for that pointer; the distance stays), and the effect below shows on the pointer.\n\nRight at the target the pointer also stops jumping around the compass: it keeps the direction from when you arrived and is not held at the edge.",
+                    desc = "When you get close or enter the tracked quest area, the pointer shows your chosen effect. If Arrival time is visible, the text below or the quest area message replaces it. Distance stays visible.\n\nUp close, the pointer holds its direction and no longer stays at the edge.",
                     width = 1.5,
                     order = 71,
                 },
@@ -1753,7 +1751,7 @@ SupertrackerOptions = {
                     type = "input",
                     name = "Text inside a quest area",
                     arg = { needs = { "TrackedTarget", "Route", "HereShow" } }, -- (for the search)
-                    desc = "Shown in place of the arrival time while you are inside the tracked quest's area.",
+                    desc = "Replaces Arrival time inside the tracked quest area. If you're also close enough to the target, Text when close takes priority.",
                     width = 1.5,
                     order = 76,
                     disabled = function() return not Addon.db.profile.HereShow or not glowAvailable() end,
@@ -1761,7 +1759,7 @@ SupertrackerOptions = {
                 AreaDistanceGlyph = {
                     type = "select",
                     name = "Sign before the distance",
-                    desc = "Outside a quest's area the distance is to the edge of the area (like the game's own arrow). Inside it is to the quest's place in the middle of the area, and this sign stands before it, so the jump at the edge is not taken for a mistake.",
+                    desc = "Outside the quest area, distance is measured to its edge. Inside, it switches to the quest location. This symbol marks the change.",
                     values = function()
                         local values = {}
                         for key, glyph in pairs(areaDistanceGlyphs) do
@@ -1846,7 +1844,7 @@ end
 
 -- Filter tab of the minimap icons: one row per icon type (show + any distance), and a box for
 -- each type with options of its own. The values are kept in POITrackFilter / POITrackWholeZone.
-local ANY_DISTANCE_DESC = "Show these icons at any distance, not only within the scanning radius: everything the game lists for the current map (for flight points this can be the whole continent)."
+local ANY_DISTANCE_DESC = "Ignore the scanning radius for these icons. The game may list flight points for the entire continent."
 
 -- a checkbox for one entry of the POITrackFilter or POITrackWholeZone table (arg.store: where its value
 -- is, for the search)
@@ -1925,7 +1923,6 @@ local poiTrackFilterArgs = {
                 type = "select",
                 order = 1,
                 name = "Show",
-                desc = "Which world quests are shown.",
                 width = 1.0,
                 arg = { findChoices = true },
                 values = function() return getPOIFrackWQFilter() end,
@@ -1963,7 +1960,7 @@ local poiTrackFilterArgs = {
                 type = "toggle",
                 order = 3,
                 name = "Only this zone",
-                desc = "Only quests in the zone you are in. Without it, quests of neighboring places shown on the map are included too (e.g. Stormwind while in Elwynn Forest).",
+                desc = "Limit quests to your current zone. Turn this off to include nearby areas shown on the same map, such as Stormwind in Elwynn Forest.",
                 width = 1.0,
             },
             POITrackQuestWhich = {
@@ -1980,7 +1977,7 @@ local poiTrackFilterArgs = {
                 type = "select",
                 order = 5,
                 name = "Icon",
-                desc = "Like the tracked target: the icons you set for each quest type's pointer.\nGame quest icons: the game's quest marks.",
+                desc = "\"Like the tracked target\" uses the pointer icon for each quest type. \"Game quest icons\" uses the game's quest markers.",
                 width = 1.0,
                 values = { pointer = "Like the tracked target", game = "Game quest icons" },
                 sorting = { "pointer", "game" },
@@ -2000,14 +1997,14 @@ SupertrackKeybindOptions = {
         POITrackWaypointNote = {
             type = "description",
             order = 9,
-            name = "|cnACCOUNT_WIDE_FONT_COLOR:The key tracks the minimap icon or marker you are facing, as if you had clicked it on the world map. When the game can't track it itself, a map pin is set there instead. Pressed again, it stops tracking it.|r\n\n",
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:Press the key to track the marker you face. Press it again while facing the same marker to stop tracking it. For markers the game can't track directly, CompassHUD tries to place a map pin.|r\n\n",
             fontSize = "medium",
         },
         POITrackKeyBinding = {
             order = 10,
             type = "keybinding",
-            name = "Key: " .. BINDING_NAME_COMPASSHUD_SUPERTRACK,
-            desc = "Press it to track the minimap icon or marker you are facing, press it again to stop.",
+            name = BINDING_NAME_COMPASSHUD_SUPERTRACK,
+            desc = "Click, then press the key you want. Esc cancels. The x next to the key clears it.",
             width = "full",
             get = function()
                 return GetBindingKey("COMPASSHUD_SUPERTRACK")
@@ -2041,7 +2038,7 @@ SupertrackKeybindOptions = {
             type = "range",
             order = 15,
             name = "Facing angle",
-            desc = "The key only tracks a marker at most this many degrees left or right of the direction you are facing, and never one the compass doesn't reach (its field of view).",
+            desc = "Set how many degrees to either side count as in front of you. The key stays within the compass's field of view.",
             min = 1,
             max = 180,
             softMax = 90,
@@ -2051,8 +2048,8 @@ SupertrackKeybindOptions = {
             type = "description",
             order = 20,
             name = function()
-                return "Of the markers within that angle, the one closest to the direction you are facing is tracked. Minimap icons always count while they are shown"
-                    .. (anyAddonPage() and "; the icons of addons when \"Track with the key\" is on on their page." or ".")
+                return "The key picks the marker closest to the direction you're facing. Minimap icons count automatically."
+                    .. (anyAddonPage() and " For addon markers, turn on \"Track with the key\" on the addon's page." or "")
             end,
             width = "full",
         },
@@ -2064,7 +2061,7 @@ SupertrackKeybindOptions = {
         POITrackTextureNote = {
             type = "description",
             order = 109,
-            name = "|cnACCOUNT_WIDE_FONT_COLOR:Only for a map pin the key sets. Everything else you track looks as set for its pointer type.|r\n\n",
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:These settings apply only to map pins placed with the tracking key. Other targets use their own pointer settings.|r\n\n",
             fontSize = "medium",
         },
         POITrackWorldmapTexture = {
@@ -2083,7 +2080,7 @@ SupertrackKeybindOptions = {
             type = "toggle",
             order = 130,
             name = "Round icons",
-            desc = "With the marker's own icon, a square game icon (an item, spell or reward, e.g. a rare's loot) is shown round with a ring on the pointer and the game's diamond.",
+            desc = "Show square icons, such as items and spells, in a circular frame when using the marker's own icon.",
             disabled = function() return not Options.POITrackWorldmapTexture end,
         },
     },
@@ -2108,7 +2105,7 @@ GroupOptions = {
                 },
                 GroupAlert = {
                     type = "description",
-                    name = WARNING_COLOR .. "Not in instances (dungeons, raids, delves): the compass is hidden there.|r",
+                    name = WARNING_COLOR .. "The compass hides in instances where the game can't report which way you're facing.|r",
                     fontSize = "medium",
                     image = "Interface/EncounterJournal/UI-EJ-WarningTextIcon",
                     order = 1,
@@ -2116,7 +2113,6 @@ GroupOptions = {
                 GroupShowParty = {
                     type = "toggle",
                     name = "Show markers for party members",
-                    desc = "Show markers for party members on the compass.",
                     width = "full",
                     order = 10,
                     set = function(info, value)
@@ -2133,7 +2129,7 @@ GroupOptions = {
                 GroupPartyFullName = {
                     type = "toggle",
                     name = "Party members' full names",
-                    desc = "Show party members' first name and surname. Off: first name only.",
+                    desc = "Include surnames. Turn this off to show first names only.",
                     width = 1.5,
                     order = 15,
                     hidden = function() return not IS_FOREVER end,
@@ -2142,7 +2138,6 @@ GroupOptions = {
                 GroupShowRaid = {
                     type = "toggle",
                     name = "Show markers for raid members",
-                    desc = "Show markers for raid members on the compass.",
                     width = "full",
                     order = 20,
                     set = function(info, value)
@@ -2158,7 +2153,7 @@ GroupOptions = {
                 GroupRaidFullName = {
                     type = "toggle",
                     name = "Raid members' full names",
-                    desc = "Show raid members' first name and surname. Off: first name only.",
+                    desc = "Include surnames. Turn this off to show first names only.",
                     width = 1.5,
                     order = 25,
                     hidden = function() return not IS_FOREVER end,
@@ -2168,7 +2163,7 @@ GroupOptions = {
                 GroupStay = {
                     type = "toggle",
                     name = "Party and raid stay at the compass's edge",
-                    desc = "A member outside the compass stays at its edge, on the side where they are.",
+                    desc = "Keep party and raid markers at the nearest compass edge when members are outside your field of view.",
                     width = "full",
                     order = 30,
                 },
@@ -2176,7 +2171,7 @@ GroupOptions = {
                     type = "range",
                     order = 40,
                     name = "Update throttle",
-                    desc = "Interval between checking group members' positions relative to the 'Update Frequency' on the General page.\nIf set to 6 (default) and 'Update Frequency' is set to 60 (default), then positions will be updated 60/6 = 10 times per second.",
+                    desc = "Choose how many compass updates to wait between position checks. At the default 60 updates per second, a value of 6 checks positions 10 times per second. Change Update frequency on General.",
                     width = "full",
                     min = 1,
                     max = 100,
@@ -2253,7 +2248,7 @@ GroupOptions = {
                     type = "input",
                     order = 140,
                     name = "Custom icon (atlas ID)",
-                    desc = "The game's name (atlas ID) of the icon. You can enter any other one.",
+                    desc = "Enter the game's atlas name for the icon you want to use.",
                     width = "full",
                     get = function()
                         return Addon.db.profile.GroupTexture
@@ -2268,7 +2263,7 @@ GroupOptions = {
                     type = "toggle",
                     order = 150,
                     name = "Edge rotation",
-                    desc = "When enabled, the marker will flip when at the top side of the compass and rotate 90° when on the edge.",
+                    desc = "Flip the icon above the compass and rotate it 90° at the edge.",
                     get = function(info)
                         return Addon.db.profile[info[#info]] and Addon.db.profile[info[#info]] > 0
                     end,
@@ -2279,13 +2274,13 @@ GroupOptions = {
                 HeaderGroupShowAllZones = {
                     type = "header",
                     order = 200,
-                    name = "Group member on different map",
+                    name = "Group member on another map",
                     arg = { switch = "GroupShowAllZones" },
                 },
                 DescGroupShowAllZone = {
                     type = "description",
                     order = 200.1,
-                    name = "|cnACCOUNT_WIDE_FONT_COLOR:Typically on a different continent, zone behind portal, underground zone etc. These markers may not point to the right direction.|r"
+                    name = "|cnACCOUNT_WIDE_FONT_COLOR:Markers for members on another continent, underground or beyond a portal may point in the wrong direction.|r"
                 },
                 GroupShowAllZones = {
                     type = "toggle",
@@ -2375,7 +2370,7 @@ GroupOptions = {
                     type = "input",
                     order = 240,
                     name = "Custom icon (atlas ID)",
-                    desc = "The game's name (atlas ID) of the icon. You can enter any other one.",
+                    desc = "Enter the game's atlas name for the icon you want to use.",
                     width = "full",
                     get = function()
                         return Addon.db.profile.GroupZoneTexture
@@ -2391,7 +2386,7 @@ GroupOptions = {
                     type = "toggle",
                     order = 250,
                     name = "Edge rotation",
-                    desc = "When enabled, the marker will flip when at the top side of the compass and rotate 90° when on the edge.",
+                    desc = "Flip the icon above the compass and rotate it 90° at the edge.",
                     get = function(info)
                         return Addon.db.profile[info[#info]] and Addon.db.profile[info[#info]] > 0
                     end,
@@ -2514,7 +2509,7 @@ GroupOptions = {
                             type = "range",
                             order = 85,
                             name = "Rounded corners",
-                            desc = "How round the corners are, in pixels; 0 for square corners. With rounded corners the border is a plain line in the border color.",
+                            desc = "Set the corner radius in pixels. Use 0 for square corners. Rounded corners use a solid border in the selected color.",
                             width = 1,
                             min = 0,
                             max = 16,
@@ -2694,7 +2689,7 @@ GroupOptions = {
                             type = "range",
                             order = 285,
                             name = "Rounded corners",
-                            desc = "How round the corners are, in pixels; 0 for square corners. With rounded corners the border is a plain line in the border color.",
+                            desc = "Set the corner radius in pixels. Use 0 for square corners. Rounded corners use a solid border in the selected color.",
                             width = 1,
                             min = 0,
                             max = 16,
@@ -2784,8 +2779,8 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
         [prefix .. "Radius"] = {
             type = "range",
             order = 20,
-            name = "Scanning radius",
-            desc = "Only " .. what .. "s within this distance are shown. 0 = the whole zone.",
+            name = "Scanning radius (yards)",
+            desc = "Set to 0 for the whole zone. Markers set to show at any distance ignore this limit.",
             min = 0,
             max = 10000,
             softMax = 2000,
@@ -2797,7 +2792,7 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
             type = "range",
             order = 210,
             name = "Update throttle",
-            desc = "Interval between scans for " .. what .. "s, relative to the 'Update Frequency' on the General page.\nAt 30 with an 'Update Frequency' of 60 (defaults), they are scanned twice per second.",
+            desc = "Choose how many compass updates to wait between scans. At the default 60 updates per second, a value of 30 scans twice per second. Change Update frequency on General.",
             min = 1,
             max = 300,
             softMax = 120,
@@ -2807,7 +2802,7 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
             type = "toggle",
             order = 40,
             name = "Hide " .. what .. " at the tracked target",
-            desc = "While the game tracks a target at the place of a " .. what .. " (within 10 yards), only its pointer is shown. The " .. what .. " comes back as soon as the game tracks something else. The tracking key can still stop tracking it.",
+            desc = "Hide this marker when the tracked target's pointer is within 10 yards. You can still face the hidden marker and press the tracking key to stop tracking it.",
             width = "full",
         },
         ["Header" .. prefix .. "Node"] = { type = "header", order = 50, name = "Icon" },
@@ -2821,14 +2816,14 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
         },
         [prefix .. "RoundIcons"] = {
             type = "toggle", order = 80, name = "Round icons",
-            desc = "The game's square icons (items, spells, rewards, e.g. a world quest's reward or a rare's loot) are shown round with a ring. Icons with a shape of their own stay as they are.",
+            desc = "Show square icons such as items, spells and rewards in a circular frame. Other shapes stay the same.",
             width = "full",
         },
         ["Header" .. prefix .. "Opacity"] = { type = "header", order = 100, name = "Opacity" },
         [prefix .. "OpacityDescription"] = {
             type = "description",
             order = 110,
-            name = "Farther " .. what .. "s fade from the maximum to the minimum opacity at the scanning radius (1000 yards when it is 0).",
+            name = "Markers fade from Maximum opacity to Minimum opacity as they approach the scanning radius. With a radius of 0, the fade ends at 1,000 yards.",
             fontSize = "medium",
         },
         [prefix .. "OpacityMin"] = {
@@ -2840,8 +2835,8 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
             min = 0, max = 1, step = 0.01, isPercent = true,
         },
         [prefix .. "OpacityMinRadius"] = {
-            type = "range", order = 140, name = "Full opacity within",
-            desc = what:gsub("^%l", string.upper) .. "s closer than this keep the maximum opacity.",
+            type = "range", order = 140, name = "Fade starts at (yards)",
+            desc = "Closer markers use Maximum opacity.",
             min = 0, max = 2000, softMax = 500, step = 1,
         },
     }
@@ -2850,8 +2845,8 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
         [prefix .. "TextsDegrees"] = {
             type = "range",
             order = 10,
-            name = "Texts visibility angle",
-            desc = "Texts are shown only on the " .. what .. " you face within this angle. 0 = texts on every " .. what .. ".",
+            name = "Text visibility angle",
+            desc = "Show text on the marker you face within this many degrees to either side. Set to 0 to show text on every marker.",
             min = 0,
             max = 360,
             softMax = 30,
@@ -2860,8 +2855,8 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
         [prefix .. "OpacitySelected"] = {
             type = "range",
             order = 20,
-            name = "Opacity of visible texts",
-            desc = "Opacity of the " .. what .. " whose texts are shown.",
+            name = "Faced marker opacity",
+            desc = "Sets the opacity of the whole marker when its text appears.",
             min = 0.1,
             max = 1,
             step = 0.01,
@@ -2877,7 +2872,7 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
 end
 
 local USE_SHARED_NAME = "Use shared marker settings"
-local USE_SHARED_DESC = "Use the settings of Marker settings -> Shared icons (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of its own. Turn it off to set them here."
+local USE_SHARED_DESC = "Use the radius, update rate, visibility, position, size, opacity and text settings from Marker settings -> Shared icons. Turn this off to customize them here."
 
 -- The shared marker settings in a few lines, for the sections that use them
 local function sharedSettingsSummary()
@@ -2949,7 +2944,7 @@ local function ownMarkerSettingsTab(order, prefix, switchKey, desc, set, markers
                         type = "execute",
                         order = 2,
                         name = "Edit shared settings",
-                        desc = "Opens Marker settings -> Shared icons. A change there counts for every section that uses them.",
+                        desc = "Changes under Marker settings -> Shared icons affect every marker that uses shared settings.",
                         arg = { noSearch = true },
                         func = editSharedSettings,
                     },
@@ -2959,7 +2954,7 @@ local function ownMarkerSettingsTab(order, prefix, switchKey, desc, set, markers
                 type = "execute",
                 order = 3,
                 name = "Copy the shared settings",
-                desc = "Sets everything on the two tabs below to what the shared settings are now, to go on from there.",
+                desc = "Replace the settings on both tabs below with a copy of the current shared settings. Future changes to shared settings won't affect this copy.",
                 arg = { noSearch = true },
                 hidden = usesShared,
                 confirm = true,
@@ -3014,7 +3009,8 @@ function markerModuleOptions(prefix, info)
             type = "toggle",
             order = 21,
             name = "Track with the key",
-            desc = "The tracking key also tracks the " .. what .. " you face, with its name and icon (a quest in your quest log is tracked as the quest).",
+            desc = prefix == "TomTom" and "Use the tracking key to set or clear the crazy arrow's target."
+                or "Let the tracking key select this " .. what .. " when you face it. If it represents a quest in your log, the key tracks the quest directly.",
             width = 1.2,
         },
         ["Speech" .. prefix] = {
@@ -3022,8 +3018,7 @@ function markerModuleOptions(prefix, info)
             order = 22,
             -- (the source's own name and text for it: registerMarkerSource's 'speech', docs/API.md)
             name = "Use text to speech" .. (info.speechName and " (" .. info.speechName .. ")" or ""),
-            desc = (info.speechDesc or "Read out the " .. what .. " you face.")
-                .. " Text to speech itself is turned on on the Speech page.",
+            desc = info.speechDesc or "Read out the " .. what .. " you face.",
             width = 1.2,
             disabled = function() return not speechOn() end,
         },
@@ -3109,7 +3104,7 @@ local function minimapIconsOptionsPage()
         },
         POITrackAlert = {
             type = "description",
-            name = WARNING_COLOR .. "Be aware that this option will eat your FPS!|r",
+            name = WARNING_COLOR .. "Showing many minimap icons can lower your frame rate.|r",
             fontSize = "medium",
             image = "Interface/EncounterJournal/UI-EJ-WarningTextIcon",
             order = 1,
@@ -3138,7 +3133,7 @@ local function minimapIconsOptionsPage()
                 args = poiTrackFilterArgs,
             },
             Markers = ownMarkerSettingsTab(30, own, "POITrackUseMinimapSettings",
-                USE_SHARED_DESC .. "\nTurned off, the icons start from the shared settings.", setUseShared, markers, texts),
+                USE_SHARED_DESC .. " When you turn this off, only local settings still at their defaults take the shared values.", setUseShared, markers, texts),
         },
     }
     addPageSwitch(page, "POITrackEnabled")
@@ -3175,7 +3170,7 @@ end
 function Addon:CopyPointerSettings(from, to)
     local source, target = Addon.db.profile.Pointers[from], Addon.db.profile.Pointers[to]
     if not source or not target or source == target then return end
-    local question = ("What do you want to copy from \"%s\" to \"%s\"?\n\nIt replaces what \"%s\" has now. Icon: also its height, and whether the waypoint diamond shows it. Texts: also which of them are shown."):format(
+    local question = ("What would you like to copy from \"%s\" to \"%s\"?\n\nThis replaces the selected settings for \"%s\". Icon includes size, rotation, vertical position and waypoint diamond styling. Texts includes which lines appear, their positions and fonts."):format(
         source.name, target.name, target.name)
     local function copy(what)
         for _, field in ipairs(COPIED_POINTER_FIELDS[what]) do
@@ -3433,7 +3428,7 @@ function Addon:ConstructDefaultsAndOptions()
         PresetsDesc = {
             type = "description",
             order = 1,
-            name = "A set of icons for all kinds of targets at once. It replaces the icons you chose for single kinds.",
+            name = "A set gives every kind of target its icon at once. This replaces individual icon choices and resets icon scale and rotation.",
             fontSize = "medium",
         },
     }
@@ -3468,7 +3463,7 @@ function Addon:ConstructDefaultsAndOptions()
                     order = 30,
                     name = "Use these icons",
                     hidden = function() return presetInUse(presetName) end,
-                    desc = "Gives all kinds of targets these icons. It replaces the icons you chose for single kinds.",
+                    desc = "Apply this set to every kind of target. This replaces individual icon choices and resets icon scale and rotation.",
                     func = function()
                         applyTexturePreset(presetName)
                         Addon:UpdateHUDSettings()
@@ -3700,7 +3695,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "toggle",
             order = 140,
             name = "Edge rotation",
-            desc = "When enabled, the pointer will flip when at the top side of the compass and rotate 90° when on the edge.",
+            desc = "Flip the icon above the compass and rotate it 90° at the edge.",
             width = "full",
             get = function(info)
                 return Addon.db.profile.Pointers[pointerKey][info[#info]] and Addon.db.profile.Pointers[pointerKey][info[#info]] > 0
@@ -3713,7 +3708,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "input",
             order = 150,
             name = "Custom icon (atlas ID)",
-            desc = "The game's name (atlas ID) of the icon. You can enter any other one.",
+            desc = "Enter the game's atlas name for the icon you want to use.",
             width = "full",
             get = function()
                 return Addon.db.profile.Pointers[pointerKey].atlasID
@@ -3776,7 +3771,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "toggle",
             order = 240,
             name = "Edge rotation",
-            desc = "When enabled, the pointer will flip when at the top side of the compass and rotate 90° when on the edge.",
+            desc = "Flip the icon above the compass and rotate it 90° at the edge.",
             width = "full",
             get = function(info)
                 return Addon.db.profile.Pointers[pointerKey][info[#info]] and Addon.db.profile.Pointers[pointerKey][info[#info]] > 0
@@ -3789,7 +3784,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "input",
             order = 250,
             name = "Custom icon (atlas ID)",
-            desc = "The game's name (atlas ID) of the icon. You can enter any other one.",
+            desc = "Enter the game's atlas name for the icon you want to use.",
             width = "full",
             get = function()
                 return Addon.db.profile.Pointers[pointerKey].atlasAltID
@@ -4054,14 +4049,14 @@ function Addon:ConstructDefaultsAndOptions()
             ArrowDescription = {
                 type = "description",
                 order = 0,
-                name = "The waypoint of TomTom's crazy arrow is shown as a pointer, like the target the game tracks.\n",
+                name = "Show a pointer to TomTom's crazy arrow waypoint.\n",
                 fontSize = "medium",
             },
             HideTomTomAtTarget = {
                 type = "toggle",
                 order = 1,
                 name = "Hide duplicate TomTom pointer",
-                desc = "If the crazy arrow's waypoint is at the same place (within 10 yards) as the quest, map pin or POI the game is tracking, show only the game's pointer. The TomTom pointer comes back as soon as the game tracks something else.",
+                desc = "Hide the TomTom pointer when its waypoint is within 10 yards of the tracked target and that target's pointer is enabled.",
                 width = "full",
                 get = function() return Options.HideTomTomAtTarget end,
                 set = function(_, value)
@@ -4073,8 +4068,7 @@ function Addon:ConstructDefaultsAndOptions()
                 type = "toggle",
                 order = 1.5,
                 name = "Lead the way with a route",
-                desc = "Step by step (flight master, dock, portal) instead of straight at the waypoint.\n"
-                    .. "Planner: Tracked target -> Route & arrival -> Route provider.",
+                desc = "Follow the route to the waypoint one stop at a time. Choose the planner under Tracked target -> Route & arrival -> Route provider.",
                 width = "full",
                 disabled = function() return not routeProviders() end,
                 get = function() return Options.TomTomRoute end,
@@ -4088,7 +4082,7 @@ function Addon:ConstructDefaultsAndOptions()
                 type = "toggle",
                 order = 2,
                 name = "Use text to speech",
-                desc = "Read out the crazy arrow's waypoint when you face it. Text to speech itself is turned on on the Speech page.",
+                desc = "Read out the crazy arrow's waypoint when you face it.",
                 width = "full",
                 disabled = function() return not speechOn() end,
                 get = function() return Options.SpeechTomTomArrow end,
@@ -4101,7 +4095,7 @@ function Addon:ConstructDefaultsAndOptions()
         type = "toggle",
         order = 5,
         name = "Use TomTom's arrow",
-        desc = "Show the arrow of TomTom's minimap theme (the one at the minimap edge) for the pointer, both in progress and for a turn-in, instead of the icons below. It points at the compass, and sideways toward the waypoint when the pointer stays at the compass edge.",
+        desc = "Use the arrow from TomTom's minimap theme for both active waypoints and turn-ins. It points toward the compass and turns sideways at the edge.",
         width = "full",
         get = function() return Options.Pointers[arrowKey].worldmapTexture end,
         set = function(_, value)
@@ -4164,7 +4158,7 @@ function Addon:ConstructDefaultsAndOptions()
                             QuestAreasNote = {
                                 type = "description",
                                 order = 1,
-                                name = "This is for the glow, which is off now (Quest areas & glow page).",
+                                name = "Turn on the glow under Quest areas & glow to use this setting.",
                                 fontSize = "medium",
                                 hidden = function() return Options.GlowEnabled end,
                             },
@@ -4172,7 +4166,7 @@ function Addon:ConstructDefaultsAndOptions()
                                 type = "toggle",
                                 order = 10,
                                 name = "Keep the game's quest areas on for the glow",
-                                desc = "Questie's icon themes 'Questie' and 'pfQuest' switch the game's own quest areas off, and then there is no area for the compass to glow in. This keeps them on while the glow is on.\n\nThe game's own quest markers then appear on the map and minimap next to Questie's icons. It is set when you switch this or the glow, at login and after you change Questie's icon theme; switching this or the glow off puts back what Questie's theme wants.",
+                                desc = "Questie's \"Questie\" and \"pfQuest\" themes hide the game's quest areas. Keep them visible so the compass can glow.\n\nYou'll also see the game's quest markers alongside Questie's on the map and minimap. CompassHUD reapplies this setting at login and when you change themes. Turning it or the glow off restores Questie's theme setting.",
                                 width = "full",
                                 arg = { needs = { "QuestAreas", "GlowBox", "GlowEnabled" } }, -- (for the search)
                                 disabled = function() return not Options.GlowEnabled end,

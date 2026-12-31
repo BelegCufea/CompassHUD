@@ -366,14 +366,14 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
                     ModuleDescription = {
                         type = "description",
                         order = 0,
-                        name = "|cnACCOUNT_WIDE_FONT_COLOR:Shortest Path Forever's journey as a pointer that follows the walking path bend by bend, like its direction arrow.|r\n",
+                        name = "|cnACCOUNT_WIDE_FONT_COLOR:Follow your Shortest Path Forever journey on the compass. The pointer follows the walking path around bends.|r\n",
                         fontSize = "medium",
                     },
                     lookAhead = {
                         type = "range",
                         order = 20,
                         name = "Look ahead",
-                        desc = "How far along the path (in yards) the pointer looks to find the way: farther turns earlier into bends and ignores more small wiggles, nearer follows the path more closely. Before a sharp turn it points at the corner. 0: it points at the next bend.",
+                        desc = "Set how many yards ahead to look. Higher values anticipate bends and smooth out small turns. Lower values follow the path more closely. At sharp turns the pointer aims at the corner. Set to 0 to point at the next bend.",
                         min = 0, max = 100, step = 5,
                         width = "full",
                     },

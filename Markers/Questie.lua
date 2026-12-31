@@ -147,8 +147,8 @@ end
 source = CompassHUD.RegisterMarkerSource({
     id = "Questie",
     name = "Questie",
-    description = "Shows the icons Questie places on the minimap. Which ones is decided by Questie's own settings.",
-    enabledDesc = "Questie has no public interface for its icons, so a Questie update may turn this off until CompassHUD is updated.",
+    description = "Show the minimap icons you've enabled in Questie.",
+    enabledDesc = "A Questie update may temporarily prevent CompassHUD from showing these markers because Questie has no public interface for its icons.",
     what = "icon",
     isAvailable = questieLoaded,
     options = {

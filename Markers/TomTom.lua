@@ -71,7 +71,7 @@ local source
 source = CompassHUD.RegisterMarkerSource({
     id = "TomTom",
     name = "TomTom",
-    description = "Shows your TomTom waypoints on the current map. The crazy arrow's waypoint is shown as the TomTom pointer instead. The tracking key makes the waypoint you face the crazy arrow's target, or clears the arrow when you face its waypoint.",
+    description = "Show TomTom waypoints on the compass. The crazy arrow's waypoint uses its own pointer. With \"Track with the key\" on, face a waypoint and press the tracking key to point the crazy arrow at it. Press it again while facing that waypoint to clear the arrow.",
     what = "waypoint",
     isAvailable = tomTomLoaded,
     defaults = {
@@ -82,7 +82,7 @@ source = CompassHUD.RegisterMarkerSource({
             key = "OtherZones",
             type = "toggle",
             name = "Waypoints from other zones",
-            desc = "Also show waypoints set on other maps of the continent you are on (e.g. in the zone around a city). Off: only waypoints set on the map you are on.",
+            desc = "Include waypoints on other maps of your current continent, such as the zone around a city. Turn this off to use only your current map.",
             default = true,
         },
         {
@@ -90,7 +90,7 @@ source = CompassHUD.RegisterMarkerSource({
             key = "AnyDistance",
             type = "toggle",
             name = "Any distance",
-            desc = "Show waypoints at any distance, beyond the scanning radius (also when using the shared marker settings). Far ones fade to the minimum opacity.",
+            desc = "Ignore the scanning radius, even when using shared settings. Distant waypoints fade to Minimum opacity.",
             default = true,
         },
     },

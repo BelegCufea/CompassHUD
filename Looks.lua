@@ -646,35 +646,35 @@ looks = {
     {
         id = "Clean",
         name = "Clean",
-        desc = "Flat and dark with a thin border, white and grey letters, no degree numbers. Fits modern and minimal interfaces.",
+        desc = "Flat and dark with a thin border, white and gray letters, no degree numbers. Fits modern and minimal interfaces.",
         settings = cleanSettings,
         text = WHITE_TEXT,
     },
     {
         id = "Fade",
         name = "Fade",
-        desc = "No frame: a dark band behind the letters that fades out to both sides, white letters.",
+        desc = "White letters on a dark band that fades at both edges. No frame.",
         settings = fadeSettings,
         text = WHITE_TEXT,
     },
     {
         id = "Horizon",
         name = "Horizon",
-        desc = "No frame: letters between two thin lines on a faint dark band, no degree numbers; everything on the compass fades away toward the sides.",
+        desc = "Two thin lines frame the letters on a faint dark band. The compass fades at both edges. No degree numbers.",
         settings = horizonSettings,
         text = WHITE_TEXT,
     },
     {
         id = "Glass",
         name = "Glass",
-        desc = "A dark band with a thin border, white and grey letters; the whole compass fades out toward the sides.",
+        desc = "A dark band with a thin border, white and gray letters. The whole compass fades out toward the sides.",
         settings = glassSettings,
         text = WHITE_TEXT,
     },
     {
         id = "Soft",
         name = "Soft",
-        desc = "A dark panel with rounded corners and a soft shadow instead of a border, white and grey letters.",
+        desc = "White and gray letters on a dark panel with rounded corners and a soft shadow. No border.",
         settings = softSettings,
         text = WHITE_TEXT,
     },
@@ -688,7 +688,7 @@ looks = {
     {
         id = "Night",
         name = "Night",
-        desc = "Dark glass with a cyan line below, cyan main letters.",
+        desc = "Dark glass with cyan cardinal directions and a cyan line along the bottom.",
         settings = nightSettings,
         text = { font = "Arial Narrow", size = 12, flags = "OUTLINE", color = rgb(0.80, 0.92, 0.96) },
     },
@@ -716,7 +716,7 @@ looks = {
     {
         id = "Forever",
         name = "Forever",
-        desc = "In the style of WoW: Forever: dark leather, copper trim and antique gold lettering.",
+        desc = "Dark leather, copper trim and antique gold lettering in the style of WoW: Forever.",
         settings = foreverSettings,
         text = FOREVER_TEXT,
     },
@@ -730,7 +730,7 @@ looks = {
     {
         id = "ElvUI",
         name = "ElvUI",
-        desc = "Matches your ElvUI: its pixel border and transparent backdrop, its font and accent color. Read from ElvUI when you apply it, so try it again after changing ElvUI's colors.",
+        desc = "Use ElvUI's pixel border, transparent backdrop, font and accent color. Try this look again after changing ElvUI's settings.",
         available = function() return elvUI() ~= nil end,
         settings = elvUISettings,
         text = elvUIText,
@@ -738,7 +738,7 @@ looks = {
     {
         id = "EllesmereUI",
         name = "EllesmereUI",
-        desc = "Matches EllesmereUI's default Clean theme: its dark, square panel with a thin border, its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its font or accent color.",
+        desc = "Use the dark square panel, thin border, font and accent color of EllesmereUI's default Clean theme. Try this look again after changing its font or accent color.",
         available = function() return ellesmere() ~= nil end,
         settings = function() return ellesmereSettings() end,
         text = ellesmereText,
@@ -746,7 +746,7 @@ looks = {
     {
         id = "EllesmereUISoft",
         name = "EllesmereUI Soft",
-        desc = "Matches EllesmereUI's Soft theme: its dark panel with rounded corners and a soft shadow, its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its theme.",
+        desc = "Use the rounded dark panel, soft shadow, font and accent color of EllesmereUI's Soft theme. Try this look again after changing its font or accent color.",
         available = function() return ellesmere() ~= nil end,
         settings = function() return ellesmereSettings("soft") end,
         text = ellesmereText,
@@ -754,7 +754,7 @@ looks = {
     {
         id = "EllesmereUIClass",
         name = "EllesmereUI Class",
-        desc = "Matches EllesmereUI's Class theme: its dark panel with a thin border in your class color, its font and accent color. The class color is the one of the character you apply it on.",
+        desc = "Use EllesmereUI's Class theme with its dark panel, font and accent color. The thin border uses the class color of the character applying the look.",
         available = function() return ellesmere() ~= nil end,
         settings = function() return ellesmereSettings("class") end,
         text = ellesmereText,
@@ -985,20 +985,20 @@ local function importLook(text)
     local version, body = text:match("^CompassHUD%-Look:(%d+):(.*)$")
     version = tonumber(version)
     if not version then
-        return nil, "That is not a CompassHUD look: it should start with " .. SHARE_PREFIX
+        return nil, "This doesn't look like a CompassHUD export. Paste the entire text, starting with CompassHUD-Look:"
     end
     if version < 1 then
         return nil, "The look is incomplete or damaged. Copy the entire text and try again."
     end
     if version > LOOK_FORMAT then
-        return nil, "That look was made with a newer CompassHUD: update CompassHUD to import it."
+        return nil, "Update CompassHUD to import this look. It was created with a newer version."
     end
     local decoded = LibDeflate:DecodeForPrint(body)
     local inflated = decoded and LibDeflate:DecompressDeflate(decoded)
     local ok, data
     if inflated then ok, data = AceSerializer:Deserialize(inflated) end
     if not (ok and type(data) == "table") then
-        return nil, "The look text is damaged or incomplete: copy it again, all of it."
+        return nil, "The look is incomplete or damaged. Copy the entire text and try again."
     end
     -- an older look text: its settings as they are named and meant now
     for from = version, LOOK_FORMAT - 1 do
@@ -1044,7 +1044,7 @@ local importedLook -- the look imported last ("Your own look" shows Keep/Revert 
 local function showExportWindow()
     FlatUI.textDialog({
         title = "Your look",
-        note = "Ctrl+C to copy, then share or keep it. Only the look, never size, position or what the compass shows.",
+        note = "Press Ctrl+C to copy your look. Compass size, position and tracking choices aren't included.",
         text = exportLook(),
     })
 end
@@ -1053,7 +1053,7 @@ end
 local function showImportWindow()
     FlatUI.textDialog({
         title = "Use a shared look",
-        note = "Paste a look (Ctrl+V), then Try.",
+        note = "Press Ctrl+V to paste a look, then select Try.",
         button = "Try",
         done = function(text)
             local look, result = importLook(text)
@@ -1075,7 +1075,7 @@ local PREVIEW_BACKGROUNDS = {
     Sand   = { name = "Sand", color = { 0.80, 0.68, 0.45 } },
     Sky    = { name = "Sky", color = { 0.45, 0.65, 0.85 } },
     Grass  = { name = "Grass", color = { 0.30, 0.45, 0.20 } },
-    Stone  = { name = "Stone (mid grey)", color = { 0.45, 0.45, 0.45 } },
+    Stone  = { name = "Stone (medium gray)", color = { 0.45, 0.45, 0.45 } },
     Night  = { name = "Night (dark)", color = { 0.04, 0.05, 0.08 } },
     Marble = { name = "Marble (light texture)", texture = [[Interface\FrameGeneral\UI-Background-Marble]] },
     Rock   = { name = "Rock (dark texture)", texture = [[Interface\FrameGeneral\UI-Background-Rock]] },
@@ -1311,14 +1311,14 @@ local looksArgs = {
     LooksDesc = {
         type = "description",
         order = 1,
-        name = "|cnACCOUNT_WIDE_FONT_COLOR:Ready-made looks for the whole compass: frame, letters, fonts, colors and pointer icons. They don't change its size, position or what it shows. Try one: it is shown on the compass right away, then Keep it or Revert to the look you had. Tweak it further in the other tabs.|r\n",
+        name = "|cnACCOUNT_WIDE_FONT_COLOR:Looks change the frame, directions, fonts, colors and pointer icons. Your compass size, position and tracking choices stay the same. Select Try to preview a look, then Keep or Revert. Customize it further on the other pages.|r\n",
         fontSize = "medium",
     },
     PreviewBackground = {
         type = "select",
         order = 2,
         name = "Preview background",
-        desc = "A plain background behind the compass and its texts, to see how a look reads on light, dark or busy surroundings. Only while you choose looks: it is not saved and goes away with Off or /reload.",
+        desc = "Preview the compass against a light, dark or textured background. It stays until you select Off or reload the UI.",
         values = function()
             local values = {}
             for key, background in pairs(PREVIEW_BACKGROUNDS) do values[key] = background.name end
@@ -1334,7 +1334,7 @@ local looksArgs = {
         type = "toggle",
         order = 3,
         name = "Sample markers",
-        desc = "(Debug) The compass faces north and shows a fixed sample pointer and markers instead of the real ones, styled with the current look. For pictures of the looks; not saved, Off or /reload brings the real ones back.",
+        desc = "(Debug) Fix the heading at 22° and show sample markers for screenshots. Turn this off or reload the UI to return to live markers.",
         hidden = function() return not Options.Debug or noPreview() end,
         get = function() return lookSamples end,
         set = function(_, value) setLookSamples(value) end,
@@ -1352,7 +1352,7 @@ local looksArgs = {
             Desc = {
                 type = "description",
                 order = 1,
-                name = "Restore brings back the look you had before you first tried one here, also after you kept another. Export shows your current look as text to share or keep; Import tries a look someone shared.",
+                name = "Restore brings back your saved look, even after you keep a preset. Export shows your current look as shareable text. Import lets you try a shared look.",
                 fontSize = "medium",
             },
             Restore = {
@@ -1366,7 +1366,6 @@ local looksArgs = {
                 type = "execute",
                 order = 3,
                 name = "Keep",
-                desc = "Keep the shared look.",
                 func = keepLook,
                 hidden = function() return not trying(importedLook) end,
             },
@@ -1433,7 +1432,6 @@ for index, look in ipairs(looks) do
                 type = "execute",
                 order = 3,
                 name = "Keep",
-                desc = "Keep this look.",
                 func = keepLook,
                 hidden = function() return not trying(look) end,
             },

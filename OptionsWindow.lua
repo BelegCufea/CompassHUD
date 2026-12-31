@@ -355,7 +355,7 @@ local function fillResultRow(row, result)
         local tab = groupAt(entry.path, 4)
         tab = tab and tab.type == "group" and " > " .. tab.name or ""
         where = onThisPage and "This page" .. tab
-            or #result.entries .. " pointer types" .. tab .. "  (choose one next)"
+            or #result.entries .. " pointer types" .. tab .. "  (choose a type)"
     end
     local hidden = result.hidden
     if onThisPage then hidden = visibleOptionDepth(entry.path) < #entry.path end
@@ -446,7 +446,7 @@ local function updateResults()
         window.results:Hide()
         return
     end
-    resultsNote = more and "There are more: type another word to narrow it down." or nil
+    resultsNote = more and "Type another word to narrow the results." or nil
     drawResults()
 end
 
@@ -758,7 +758,7 @@ function Addon:AddToGameSettings()
     title:SetText(APP_NAME)
     local text = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12)
-    text:SetText("The options are in a window of their own.")
+    text:SetText("Open CompassHUD to change its settings.")
     local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     button:SetSize(180, 26)
     button:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -14)

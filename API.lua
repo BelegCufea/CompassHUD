@@ -106,7 +106,7 @@ local function call(source, fn, ...)
     geterrorhandler()(result)
     if source.errors >= MAX_ERRORS and not source.failed then
         source.failed = true
-        Addon:Print(string.format("The marker source \"%s\" kept failing and is turned off until the next /reload.", source.publicName))
+        Addon:Print(string.format("CompassHUD turned off \"%s\" after repeated errors. Reload the UI to try again.", source.publicName))
         restyleMarkerSource(source)
     end
     return false
@@ -391,7 +391,7 @@ function API.RegisterMarkerSource(def)
         speechName = speechName,
         speechDesc = speechDesc,
     })
-    addAddonSpeech(markerSpeechOption(source), name .. (speechName and " (" .. speechName .. ")" or ""), speechDesc or "Its icons on the compass.", unavailable)
+    addAddonSpeech(markerSpeechOption(source), name .. (speechName and " (" .. speechName .. ")" or ""), speechDesc or "Read out these markers when you face them.", unavailable)
 
     -- registered after CompassHUD set up its settings (another addon): add them now
     if Addon.db then

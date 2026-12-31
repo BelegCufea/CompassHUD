@@ -248,8 +248,8 @@ local function arrowColor()
 end
 
 -- The icon Polestar shows on the minimap at the leg end (the flight master's, the dock's, ...):
--- the closest one within the leg end's "Take over icons within" (yards), or nil; none while
--- "Take over the icon at its place" is off.
+-- the closest one within the leg end's "Within (yards)", or nil; none while
+-- "Use a nearby icon" is off.
 local function legEndIcon(Pins, C, legPlace)
     if not legSource:GetSetting("TakeOver") then return end
     local near = legSource:GetSetting("TakeOverYards") or 0
@@ -290,8 +290,8 @@ end
 legSource = CompassHUD.RegisterMarkerSource({
     id = "PolestarLegEnd",
     name = "Polestar leg end",
-    description = "A marker where Polestar's arrow leads: the flight master, dock or portal where the travel leg under way ends, else the goal. It is shown at any distance. Turn off \"Use shared marker settings\" to give it a look of its own.",
-    enabledDesc = "Polestar has no public interface for its map pins, so a Polestar update may turn this off until CompassHUD is updated.",
+    description = "Mark the next stop on Polestar's route, or the destination on the last leg. This marker appears at any distance. Turn off \"Use shared marker settings\" to customize it.",
+    enabledDesc = "Polestar updates may temporarily prevent CompassHUD from showing this marker because Polestar has no public interface for its map pins.",
     what = "leg end",
     isAvailable = polestarIconsLoaded,
     options = {
@@ -318,21 +318,21 @@ legSource = CompassHUD.RegisterMarkerSource({
             section = "On the compass",
             type = "toggle",
             name = "Stay at the compass's edge",
-            desc = "When the leg end is outside the compass, it stays at the edge on the side where it lies, as the pointers can (with a small arrow while \"Arrow at the edge\" is on).",
+            desc = "Keep the marker at the compass edge when it's outside your field of view. Turn on \"Arrow at the edge\" to show which way to turn.",
             default = true,
         },
         {
             key = "TakeOver",
             type = "toggle",
-            name = "Take over the icon at its place",
-            desc = "When Polestar shows one of its minimap icons where the leg ends (the flight master, the dock, ...), the leg end shows that icon instead of Polestar's target mark, and the icon is not shown a second time.",
+            name = "Use a nearby icon",
+            desc = "If a Polestar minimap icon is close enough to the leg end, use it for the leg end and hide the duplicate.",
             default = true,
         },
         {
             key = "TakeOverYards",
             type = "range",
             name = "Within (yards)",
-            desc = "Yards from the leg end: the closest of Polestar's icons this near is taken over.",
+            desc = "Use the closest Polestar minimap icon within this many yards of the leg end.",
             min = 5, max = 60, step = 1,
             default = 20,
             disabled = function(handle) return not handle:GetSetting("TakeOver") end,
@@ -382,8 +382,8 @@ legSource = CompassHUD.RegisterMarkerSource({
 destinationSource = CompassHUD.RegisterMarkerSource({
     id = "PolestarDestination",
     name = "Polestar destination",
-    description = "A marker at Polestar's final target, the goal of the whole trip, also while the trip goes on by flight master, boat or portal first. It is Polestar's own target pin, shown at any distance. On the last leg the leg end marker is the same place: then only the leg end is shown, while it is on. Turn off \"Use shared marker settings\" to give it a look of its own.",
-    enabledDesc = "Polestar has no public interface for its map pins, so a Polestar update may turn this off until CompassHUD is updated.",
+    description = "Mark Polestar's final destination at any distance, even when you still have stops ahead. On the last leg, the Leg end marker takes its place if enabled. Turn off \"Use shared marker settings\" to customize this marker.",
+    enabledDesc = "Polestar updates may temporarily prevent CompassHUD from showing this marker because Polestar has no public interface for its map pins.",
     what = "destination",
     isAvailable = polestarIconsLoaded,
     options = {
@@ -410,7 +410,7 @@ destinationSource = CompassHUD.RegisterMarkerSource({
             section = "On the compass",
             type = "toggle",
             name = "Stay at the compass's edge",
-            desc = "When the destination is outside the compass, it stays at the edge on the side where it lies, as the pointers can (with a small arrow while \"Arrow at the edge\" is on).",
+            desc = "Keep the marker at the compass edge when it's outside your field of view. Turn on \"Arrow at the edge\" to show which way to turn.",
             default = true,
         },
     },
@@ -448,8 +448,8 @@ destinationSource = CompassHUD.RegisterMarkerSource({
 source = CompassHUD.RegisterMarkerSource({
     id = "PolestarIcons",
     name = "Polestar icons",
-    description = "Shows the icons Polestar places on the minimap: those Polestar's own settings show there. Its target pin is the Destination tab's.",
-    enabledDesc = "Polestar has no public interface for its icons, so a Polestar update may turn this off until CompassHUD is updated.",
+    description = "Show the minimap icons enabled in Polestar. To show its target pin, use the Destination tab.",
+    enabledDesc = "Polestar updates may temporarily prevent CompassHUD from showing these markers because Polestar has no public interface for its icons.",
     what = "icon",
     isAvailable = polestarIconsLoaded,
     speech = { default = false },

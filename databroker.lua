@@ -3,7 +3,7 @@ local ADDON_NAME = ...
 
 local LibDataBroker = LibStub("LibDataBroker-1.1")
 
-local ldbLabelText = "A compass tape for your UI"
+local ldbLabelText = "A compass that shows your heading and nearby markers"
 
 local settings = {
     type = "data source",

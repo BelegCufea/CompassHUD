@@ -32,7 +32,7 @@ end
 
 -- Options values: the game's voice first, then every voice the system offers.
 function getSpeechVoices()
-    local list = { [GAME_VOICE] = "Game setting (Text to Speech voice)" }
+    local list = { [GAME_VOICE] = "Game's selected voice" }
     for _, voice in ipairs(GetTtsVoices and GetTtsVoices() or {}) do
         list[voice.voiceID] = voice.name
     end
@@ -51,7 +51,7 @@ end
 local function textFor(name, distance)
     if not Options.SpeechDistance or not distance then return name end
     local value = math.floor(distance * (Options.UseMeters and 0.9144 or 1) + 0.5)
-    return name .. ", " .. value .. (Options.UseMeters and " meters" or " yards")
+    return name .. ", " .. value .. (Options.UseMeters and " meter" or " yard") .. (value == 1 and "" or "s")
 end
 
 -- With "Only names shown on the compass": whether a name text is visible right now (its icon
