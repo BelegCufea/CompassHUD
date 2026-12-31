@@ -54,6 +54,7 @@ Speech.lua
 OptionsSearch.lua
 OptionsLayout.lua
 OptionsControls.lua
+OptionsColor.lua
 OptionsPage.lua
 OptionsWindow.lua
 databroker.lua

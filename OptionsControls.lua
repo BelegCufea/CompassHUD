@@ -123,6 +123,7 @@ local function useField(frame, inUse)
     frame.inUse = inUse
     frame:SetBackdropBorderColor(unpack(inUse and COLORS.cyan or COLORS.line))
 end
+FlatUI.fieldBorder, FlatUI.useField = fieldBorder, useField
 
 -- The description of the row, shown while the mouse is over the row or any part of it
 local function showTooltip(row)
@@ -734,17 +735,10 @@ function controls.select(parent)
     return row
 end
 
--- The game's color picker while it was opened from here: { picked = its swatchFunc }
-local colorPicker
-
 -- Closes everything that would still change a setting later: when the profile changes (the answer
 -- would go into the new profile) and when the window closes
 function cancelOptionDialogs()
-    local picker = colorPicker
-    colorPicker = nil -- (its functions do nothing from now on)
-    if picker and ColorPickerFrame:IsShown() and ColorPickerFrame.swatchFunc == picker.picked then
-        ColorPickerFrame:Hide()
-    end
+    FlatUI.closeColorPicker()
     if question then question:Hide() end
     StaticPopup_Hide(copyPointersDialogName)
     closeList()
@@ -765,33 +759,10 @@ function controls.color(parent)
 
     row:SetScript("OnClick", function()
         local setting = row.setting
-        local r, g, b, a = setting.get()
-        r, g, b, a = r or 1, g or 1, b or 1, a or 1
-        local picker = {}
-        local function change(newR, newG, newB, newA)
-            if colorPicker ~= picker then return end
-            if not setting.hasAlpha then newA = 1 end
-            setting.set(newR, newG, newB, newA)
-            -- (the row may show another setting by now)
-            if row.setting == setting then swatch:SetColorTexture(newR, newG, newB, newA) end
-        end
-        local function picked()
-            local newR, newG, newB = ColorPickerFrame:GetColorRGB()
-            change(newR, newG, newB, ColorPickerFrame:GetColorAlpha())
-        end
-        ColorPickerFrame:Hide()
-        picker.picked = picked
-        colorPicker = picker
-        ColorPickerFrame:SetFrameStrata("FULLSCREEN_DIALOG")
-        ColorPickerFrame:SetFrameLevel(FlatUI.root:GetFrameLevel() + 500)
-        ColorPickerFrame:SetClampedToScreen(true)
-        ColorPickerFrame:SetupColorPickerAndShow({
-            r = r, g = g, b = b, opacity = a,
-            hasOpacity = setting.hasAlpha,
-            swatchFunc = picked,
-            opacityFunc = picked,
-            cancelFunc = function() change(r, g, b, a) end,
-        })
+        FlatUI.pickColor(setting, field, function(r, g, b, a) -- (OptionsColor.lua)
+            -- (the row may show another setting by now, or this one as a new table)
+            if row.setting and row.setting.option == setting.option then swatch:SetColorTexture(r, g, b, a) end
+        end)
     end)
 
     function row:Fill(setting)
