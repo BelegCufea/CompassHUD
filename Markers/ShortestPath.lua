@@ -372,8 +372,8 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
                     lookAhead = {
                         type = "range",
                         order = 20,
-                        name = "Look ahead",
-                        desc = "Set how many yards ahead to look. Higher values anticipate bends and smooth out small turns. Lower values follow the path more closely. At sharp turns the pointer aims at the corner. Set to 0 to point at the next bend.",
+                        name = "Look ahead (yards)",
+                        desc = "Higher values anticipate bends and smooth out small turns. Lower values follow the path more closely. At sharp turns the pointer aims at the corner. Set to 0 to point at the next bend.",
                         min = 0, max = 100, step = 5,
                         width = "full",
                     },

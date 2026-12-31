@@ -1397,8 +1397,8 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
             lookAhead = {
                 type = "range",
                 order = 27,
-                name = "Look ahead",
-                desc = "Set how many yards ahead to look. Higher values anticipate bends and smooth out small turns. Lower values follow the path more closely. At sharp turns the pointer aims at the corner. Set to 0 for smoothing alone.",
+                name = "Look ahead (yards)",
+                desc = "Higher values anticipate bends and smooth out small turns. Lower values follow the path more closely. At sharp turns the pointer aims at the corner. Set to 0 for smoothing alone.",
                 min = 0, max = 100, step = 5,
                 width = "full",
                 disabled = function() return not Options.Pointers[pointerKey].steady end,

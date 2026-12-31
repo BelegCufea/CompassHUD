@@ -241,8 +241,8 @@ WaypointUIOptions = {
         ModuleDescription = {
             type = "description",
             order = 0,
-            name = "|cnACCOUNT_WIDE_FONT_COLOR:WaypointUI shows your tracked target in the world, on a label above it and at the screen edge. Use the icon CompassHUD puts on the waypoint diamond there too; WaypointUI's frame stays. Turn on \"Use this icon on the waypoint diamond\" for each pointer type under Tracked target → Pointers → Icon. Pins placed with the tracking key have their own settings under Tracking key."
-                .. (polestarLoaded() and " For Polestar's pins, see Polestar → Map pin." or "") .. "|r\n",
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:WaypointUI shows your tracked target in the world, on a label above it and at the screen edge. Use the icon CompassHUD puts on the waypoint diamond there too; WaypointUI's frame stays. Turn on \"Use this icon on the waypoint diamond\" for each kind of target under Tracked target -> Pointers -> Icon. Pins placed with the tracking key have their own settings under Tracking key."
+                .. (polestarLoaded() and " For Polestar's pins, see Polestar -> Map pin." or "") .. "|r\n",
             fontSize = "medium",
         },
         WaypointUIEnabled = {

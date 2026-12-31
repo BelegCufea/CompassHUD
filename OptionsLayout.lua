@@ -1,7 +1,8 @@
 -- Where every setting is: the pages, tabs and boxes of the options, as one table ('layout'). The settings
 -- themselves (names, get/set, when they are hidden) are defined in Options.lua, Looks.lua and the files
 -- under Markers/, each in a group of its own; here they are taken out of those groups by name and put
--- where a player looks for them. To move a setting, move its line.
+-- where a player looks for them. To move a setting, move its line. How to add one, and the rules for
+-- names, on/offs, experimental options, ...: docs/OPTIONS.md.
 --
 -- The rule on every level (pages, tabs, boxes, settings): what is more general or changes more things
 -- stands above the specific. Everything about another addon is on that addon's page.
@@ -132,11 +133,11 @@ local function nameBox(member) -- the names of party or raid members
         member == "GroupParty" and "Settings/GroupPartyFullName" or "Settings/GroupRaidFullName",
         member .. "NameOffset",
         { header = "Font" },
-        member .. "NameClassColor", member .. "NameFontColor",
         member .. "NameCustomFont", member .. "NameFont", member .. "NameFontSize", member .. "NameFontFlags",
-        { header = "Border and background" },
-        member .. "NameBorder", member .. "NameBorderThickness", member .. "NameBorderClass", member .. "NameBorderColor",
+        member .. "NameClassColor", member .. "NameFontColor",
+        { header = "Background and border" },
         member .. "NameBackground", member .. "NameBackgroundClass", member .. "NameBackgroundColor",
+        member .. "NameBorder", member .. "NameBorderThickness", member .. "NameBorderClass", member .. "NameBorderColor",
         member .. "NameCornerRadius",
     }
 end
@@ -189,10 +190,10 @@ local layout = {
             { header = "Position and size" },
             "HeadingScale", "HeadingWidth", "HeadingPosition", "HeadingTransparency", "HeadingStrataLevel",
             { header = "Text" },
-            "HeadingFont", "HeadingFontSize", "HeadingFontFlags", "HeadingFontColor", "HeadingFontPositionV", "HeadingFontPositionH",
-            { header = "Frame" },
-            "HeadingBorder", "HeadingBorderThickness", "HeadingBorderColor",
-            "HeadingBackground", "HeadingBackgroundColor", "HeadingCornerRadius",
+            "HeadingFontPositionV", "HeadingFontPositionH", "HeadingFont", "HeadingFontSize", "HeadingFontFlags", "HeadingFontColor",
+            { header = "Background and border" },
+            "HeadingBackground", "HeadingBackgroundColor",
+            "HeadingBorder", "HeadingBorderThickness", "HeadingBorderColor", "HeadingCornerRadius",
         },
         { key = "Fade", name = "Fade", whole = "Display/EdgeFadeGroup" },
     } },

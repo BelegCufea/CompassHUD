@@ -16,6 +16,7 @@ local SAME_WORDS = {
     { "arrival time", "time to arrive", "tta", "eta" },
     { "waypoint diamond", "re-texture supertracker", "retexture" },
     { "map pin", "re-texture supertracker" },
+    { "minimap button", "minimap icon" },
     { "text visibility angle", "texts visibility angle" },
     { "faced marker opacity", "opacity of visible texts" },
     { "fade starts at", "full opacity within" },

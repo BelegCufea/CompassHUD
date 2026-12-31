@@ -1359,6 +1359,8 @@ local looksArgs = {
                 type = "execute",
                 order = 2,
                 name = "Restore",
+                confirm = true,
+                confirmText = "Bring back your saved look? This replaces the look the compass has now.",
                 func = restoreOwnLook,
                 hidden = function() return not Options.LookBackup or trying(importedLook) end,
             },

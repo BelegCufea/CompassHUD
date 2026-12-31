@@ -85,7 +85,7 @@ Addon.Options = {
                         },
                         Minimap = {
                             type = "toggle",
-                            name = "Show minimap icon",
+                            name = "Show minimap button",
                             width = 1.5,
                             order = 20,
                             get = function(info) return not Addon.db.profile[info[#info]].hide end,
@@ -143,7 +143,7 @@ Addon.Options = {
                             type = "range",
                             order = 30,
                             name = "Update frequency",
-                            desc = "Number of updates per second",
+                            desc = "Number of updates per second.",
                             min = 1,
                             max = 600,
                             softMin = 5,
@@ -467,11 +467,12 @@ Addon.Options = {
                                     order = 10,
                                     name = "Position",
                                     values = {
-                                        [""] = "none",
-                                        ["BOTTOM"] = "on the bottom",
-                                        ["TOP"] = "on the top",
-                                        ["BOTH"] = "both",
+                                        [""] = "None",
+                                        ["TOP"] = "Top",
+                                        ["BOTTOM"] = "Bottom",
+                                        ["BOTH"] = "Top and bottom",
                                     },
+                                    sorting = { "", "TOP", "BOTTOM", "BOTH" },
                                 },
                                 LineThickness = {
                                     type = "range",
@@ -525,6 +526,7 @@ Addon.Options = {
                                 PinShape = {
                                     type = "select",
                                     order = 20,
+                                    arg = { findChoices = true },
                                     name = "Shape",
                                     desc = "White preserves the original colors of Gold tick and Arrow. Other colors tint them. The remaining shapes use the exact color you choose.",
                                     values = function()
@@ -541,9 +543,9 @@ Addon.Options = {
                                     order = 30,
                                     name = "Position",
                                     values = {
-                                        TOP = "on the top",
-                                        BOTTOM = "on the bottom",
-                                        BOTH = "both",
+                                        TOP = "Top",
+                                        BOTTOM = "Bottom",
+                                        BOTH = "Top and bottom",
                                     },
                                     sorting = { "TOP", "BOTTOM", "BOTH" },
                                     disabled = function()
@@ -717,7 +719,7 @@ Addon.Options = {
                                 EdgeFadeGroup = {
                                     type = "toggle",
                                     order = 65,
-                                    name = "Party/raid",
+                                    name = "Party and raid",
                                     disabled = function() return not Options.EdgeFade end,
                                 },
                                 EdgeFadeHeld = {
@@ -1634,6 +1636,7 @@ SupertrackerOptions = {
                 HeaderNavigation = { type = "header", order = 62, name = "Navigation" },
                 OtherZonePointer = {
                     type = "select",
+                    arg = { findChoices = true },
                     name = "Navigation",
                     desc = function()
                         return "Where the pointer leads:\n"
@@ -1758,6 +1761,7 @@ SupertrackerOptions = {
                 },
                 AreaDistanceGlyph = {
                     type = "select",
+                    arg = { findChoices = true },
                     name = "Sign before the distance",
                     desc = "Outside the quest area, distance is measured to its edge. Inside, it switches to the quest location. This symbol marks the change.",
                     values = function()
@@ -2446,14 +2450,14 @@ GroupOptions = {
                         GroupPartyNameBorderClass = {
                             type = "toggle",
                             order = 50,
-                            name = "Class color",
+                            name = "Border in class color",
                             width = 1,
                             disabled = function() return not Addon.db.profile.GroupPartyNameShow end,
                         },
                         GroupPartyNameBorderColor = {
                             type = "color",
                             order = 55,
-                            name = "Custom color",
+                            name = "Border color",
                             width = 1,
                             hasAlpha = true,
                             get = function(info)
@@ -2482,14 +2486,14 @@ GroupOptions = {
                         GroupPartyNameBackgroundClass = {
                             type = "toggle",
                             order = 75,
-                            name = "Class color",
+                            name = "Background in class color",
                             width = 1,
                             disabled = function() return not Addon.db.profile.GroupPartyNameShow end,
                         },
                         GroupPartyNameBackgroundColor = {
                             type = "color",
                             order = 80,
-                            name = "Custom color",
+                            name = "Background color",
                             width = 1,
                             hasAlpha = true,
                             get = function(info)
@@ -2546,7 +2550,7 @@ GroupOptions = {
                         GroupPartyNameCustomFont = {
                             type = "toggle",
                             order = 110,
-                            name = "Custom font",
+                            name = "Use custom font",
                             disabled = function() return not Addon.db.profile.GroupPartyNameShow end,
                         },
                         BlankGroupPartyNameCustomFontName = { type = "description", order = 119, fontSize = "small",name = "",width = "full", },
@@ -2626,14 +2630,14 @@ GroupOptions = {
                         GroupRaidNameBorderClass = {
                             type = "toggle",
                             order = 250,
-                            name = "Class color",
+                            name = "Border in class color",
                             width = 1,
                             disabled = function() return not Addon.db.profile.GroupRaidNameShow end,
                         },
                         GroupRaidNameBorderColor = {
                             type = "color",
                             order = 255,
-                            name = "Custom color",
+                            name = "Border color",
                             width = 1,
                             hasAlpha = true,
                             get = function(info)
@@ -2662,14 +2666,14 @@ GroupOptions = {
                         GroupRaidNameBackgroundClass = {
                             type = "toggle",
                             order = 275,
-                            name = "Class color",
+                            name = "Background in class color",
                             width = 1,
                             disabled = function() return not Addon.db.profile.GroupRaidNameShow end,
                         },
                         GroupRaidNameBackgroundColor = {
                             type = "color",
                             order = 280,
-                            name = "Custom color",
+                            name = "Background color",
                             width = 1,
                             hasAlpha = true,
                             get = function(info)
@@ -2726,7 +2730,7 @@ GroupOptions = {
                         GroupRaidNameCustomFont = {
                             type = "toggle",
                             order = 310,
-                            name = "Custom font",
+                            name = "Use custom font",
                             disabled = function() return not Addon.db.profile.GroupRaidNameShow end,
                         },
                         BlankGroupRaidNameCustomFontName = { type = "description", order = 319, fontSize = "small",name = "",width = "full", },
@@ -3464,6 +3468,8 @@ function Addon:ConstructDefaultsAndOptions()
                     name = "Use these icons",
                     hidden = function() return presetInUse(presetName) end,
                     desc = "Apply this set to every kind of target. This replaces individual icon choices and resets icon scale and rotation.",
+                    confirm = true,
+                    confirmText = "Use the \"" .. presetName .. "\" icons for every kind of target? This replaces your icon choices, their scale and rotation.",
                     func = function()
                         applyTexturePreset(presetName)
                         Addon:UpdateHUDSettings()
