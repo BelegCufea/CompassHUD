@@ -637,7 +637,7 @@ function applyPointerTexture(entry)
         entry.iconTexCoords = moreArgs and moreArgs.texCoords
         color = moreArgs and moreArgs.color
         -- the keybind's waypoint with a square game icon: round with a ring, like a world quest's
-        -- reward (Tracking → Shared settings → Supertrack keybind → Round icons)
+        -- reward (Tracking key → Round icons)
         if moreArgs and moreArgs.squareIcon and Options.POITrackWaypointRoundIcons then
             entry.circle = true
         end

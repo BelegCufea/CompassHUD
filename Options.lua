@@ -2025,8 +2025,8 @@ local poiTrackFilterArgs = {
     },
 }
 
--- Tracking -> Shared settings -> Supertrack keybind: the keybind tracks the faced minimap icon, or
--- a marker of a source with "Use supertracker keybinding" (on the source's own page).
+-- The Tracking key page: the key tracks the faced minimap icon, or a marker of a source with
+-- "Track with the key" (on the source's own page).
 
 SupertrackKeybindOptions = {
     type = "group",
@@ -3132,7 +3132,7 @@ local function copySharedToMinimapIcons()
     end
 end
 
--- Tracking -> Minimap icons: on/off, shared or own settings, filters and texts
+-- The Minimap icons page: on/off, shared or own settings, filters and texts
 local function minimapIconsOptionsPage()
     local own = "MinimapIcon" -- poiNodes.settingsPrefix (Markers/POI.lua, loaded later)
     local markers, texts = markerSettingsArgs(own, "icon", nil, "Name")

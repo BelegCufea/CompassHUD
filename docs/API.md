@@ -3,7 +3,7 @@
 CompassHUD can show markers from other addons on the compass: your addon says where its markers
 are, and CompassHUD does the rest. It draws them along the strip, with their name, distance and
 time to arrive, fades them by distance, and hides them beyond the scanning radius. They also work
-with the supertrack keybinding and text to speech, and get a settings page of their own under
+with the tracking key and text to speech, and get a settings page of their own under
 **Addons**.
 
 CompassHUD's own TomTom, Questie, HandyNotes and gathering markers are built with exactly this
@@ -27,7 +27,7 @@ A complete addon: [docs/example/CompassHUDExample](example/CompassHUDExample). C
 `Addons → Example`.
 
 ```toc
-## Interface: 120105
+## Interface: 120107
 ## Title: My Markers
 ## OptionalDeps: CompassHUD
 ```
@@ -87,7 +87,7 @@ Registers a marker source and returns its [handle](#the-handle). Errors in `def`
 | `titleHeader` | string | Heading of the name text's settings on the Texts tab. Default `"Name"`. |
 | `isAvailable` | function() → boolean | Whether the data your markers come from is there right now. While false, no scans, no markers and no options page. |
 | `title` | function(marker) → string | The name text shown and read out. Default: the marker's `name`. Called when a marker is added and when settings change. |
-| `supertrack` | function(marker) → boolean | The [supertrack keybinding](#the-supertrack-keybinding) on one of your markers: return true when you handled it yourself. |
+| `supertrack` | function(marker) → boolean | The [tracking key](#the-tracking-key) pressed on one of your markers: return true when you handled it yourself. |
 | `bypassesRadius` | function(marker) → boolean | True: the marker is drawn (and can be the faced one) beyond the scanning radius. |
 | `staysOnHUD` | function(marker) → boolean | True: when the marker is outside the compass's field of view, it stays at the compass's edge on its side, as the pointers can (with the small arrow while the player has `Arrow at the edge` on). For one marker that leads somewhere, e.g. CompassHUD's Polestar leg end. Added in CompassHUD 2.5.0. |
 | `defaults` | table | Your defaults for [shared settings](#shared-settings), e.g. `{ Radius = 0 }`. Unknown names are ignored. |
@@ -132,7 +132,7 @@ The table given to `scan:Add` becomes the marker. Its fields:
 
 | Field | |
 |---|---|
-| `mapID`, `mapX`, `mapY` | Its place: map coordinates (0-1) on `mapID`. The supertrack keybinding's waypoint is set on this map. |
+| `mapID`, `mapX`, `mapY` | Its place: map coordinates (0-1) on `mapID`. A map pin set by the tracking key goes on this map. |
 | `x`, `y` | Or its place in world coordinates (yards, HereBeDragons) on the player's continent, when there is no `mapID`. After `Add`, `x` and `y` always hold the world position. |
 | `atlas` | Icon: an atlas name, |
 | `texture` | or a texture path or file ID (a question mark when neither is given). |
@@ -141,18 +141,17 @@ The table given to `scan:Add` becomes the marker. Its fields:
 | `scale` | Size of this icon relative to the source's `Scale` setting (default 1). |
 | `circle` | true: a round icon with a border. |
 | `ring` | `{ r, g, b, a }` (0-1): a ring of that color behind the icon, to make one marker stand out (e.g. CompassHUD's Polestar leg end). Added in CompassHUD 2.5.0. |
-| `name` | The name text (unless `title` says otherwise) and what speech reads out. A line break (`"\n"`) in it, or in what `title` returns, starts a new line, e.g. `"Quest\nWhat to do"`; where the player shows long names on one line, and in speech, it becomes `": "`. Line breaks work after CompassHUD 2.6.2; before, only the first line is shown. |
-| `hidden` | true: not drawn, but it can still be the faced marker for the supertrack keybinding (e.g. CompassHUD's TomTom source hides the crazy arrow's waypoint, which is shown as a pointer, and its keybinding then clears the arrow). Unlike the other fields, it can be changed at any time on the marker `Get` returns. |
-| `questID`, `areaPoiID`, `vignetteGUID` | What the supertrack keybinding tracks, see below. |
+| `name` | The name text (unless `title` says otherwise) and what speech reads out. A line break (`"\n"`) in it, or in what `title` returns, starts a new line, e.g. `"Quest\nWhat to do"`; where the player shows long names on one line, and in speech, it becomes `": "`. Line breaks work since CompassHUD 2.6.3; before, only the first line is shown. |
+| `hidden` | true: not drawn, but it can still be the faced marker for the tracking key (e.g. CompassHUD's TomTom source hides the crazy arrow's waypoint, which is shown as a pointer, and the key then clears the arrow). Unlike the other fields, it can be changed at any time on the marker `Get` returns. |
+| `questID`, `areaPoiID`, `vignetteGUID` | What the tracking key tracks, see below. |
 | `data` | Anything of yours (the marker table is passed to `title`, `supertrack`, `bypassesRadius` and `staysOnHUD`). Keep your own values here: other field names may get a meaning in a later version. |
 
-### The supertrack keybinding
+### The tracking key
 
-The keybinding `Track the marker you face` (the `Track with the key` setting on
-the source's options page, on by default) acts on the marker closest to the
-facing direction among all sources, if it is within the angle the player set
-(`Tracking key → Facing angle`, 30° to each side by default) and inside the compass's field of
-view:
+The key binding `Track the marker you face` (the `Track with the key` setting on the source's
+options page, on by default) acts on the marker closest to the facing direction among all
+sources, if it is within the angle the player set (`Tracking key → Facing angle`, 30° to each side
+by default) and inside the compass's field of view:
 
 1. your `supertrack(marker)`, if it returns true (e.g. CompassHUD's TomTom source sets the crazy
    arrow);
@@ -184,10 +183,10 @@ order; while the source is off, `Enabled` is the only control shown). Each is st
 | `values` | select and multiselect: `{ [key] = label }`, or a function returning it (called whenever the page is drawn). |
 | `min`, `max`, `step`, `isPercent` | range: the slider's ends (default 0 and 1), its step, and `isPercent = true` to show 0.5 as "50%". |
 | `disabled` | function(handle) → boolean: hidden while it returns true (greyed out in CompassHUD 2.5), e.g. a setting that only matters while another is on. It is called often, also to try what another setting would show: it must only read. Added in CompassHUD 2.5.0. |
-| `section` | A heading above this setting; the ones after it stay under it until the next `section`. Added after CompassHUD 2.6.3 (older versions ignore it). |
-| `experimental` | `true` (exactly that) for a setting that may not work well for everybody: a warning triangle before its name (a `multiselect`: before its heading), and its tooltip starts with "Experimental." (don't write that into `desc` yourself). It only marks the setting: choose a safe `default` yourself (a toggle: off). Added after CompassHUD 2.6.3 (older versions ignore it). |
+| `section` | A heading above this setting; the ones after it stay under it until the next `section`. Added in CompassHUD 3.0.0 (older versions ignore it). |
+| `experimental` | `true` (exactly that) for a setting that may not work well for everybody: a warning triangle before its name (a `multiselect`: before its heading), and its tooltip starts with "Experimental." (don't write that into `desc` yourself). It only marks the setting: choose a safe `default` yourself (a toggle: off). Added in CompassHUD 3.0.0 (older versions ignore it). |
 | `onChange` | function(handle): called after the player changed it. |
-| `look` | `true` for a setting that changes how the markers look (a size, a color, a ring), not which ones are shown: it becomes part of the looks (shared with `Looks → Export`, set to its default by a ready-made look). Not for a multiselect. Added after CompassHUD 2.5.0 (older versions ignore it). |
+| `look` | `true` for a setting that changes how the markers look (a size, a color, a ring), not which ones are shown: it becomes part of the looks (shared with `Looks → Export`, set to its default by a ready-made look). Not for a multiselect. Added in CompassHUD 2.6.0 (older versions ignore it). |
 
 A change also asks for a new scan and re-applies the settings (titles are asked again), so most
 sources need no `onChange`. Read the value with `handle:GetSetting(key)`.
@@ -211,7 +210,7 @@ default for any of them in `defaults`, and read them with `GetSetting`.
 |---|---|---|
 | `Enabled` | false | The source is on. |
 | `UseMinimapSettings` | true | Use the settings of `Marker settings → Shared icons` (radius, throttle, hide at the tracked target, position, scale, opacity, texts) instead of the source's own. (The name is from when these were the minimap icons' settings.) |
-| `Supertrack` | true | The supertrack keybinding acts on its markers. |
+| `Supertrack` | true | The tracking key acts on its markers. |
 | `HideAtTarget` | true | A marker at the place of the game's tracked target is not drawn (the target's pointer is). |
 | `Radius` | 1000 | Scanning radius in yards; 0 = the whole zone. |
 | `Interval` | 30 | Scan every this many HUD updates. |
@@ -326,7 +325,7 @@ end)
 
 ## Other entries
 
-- `CompassHUD.SupertrackMinimapIcon()`: does what the supertrack keybinding does.
+- `CompassHUD.SupertrackMinimapIcon()`: does what the tracking key does.
 - `CompassHUDFrame`: the compass frame, e.g. to anchor to. Its children are not part of this
   interface.
 - `CompassHUD.Debug`: CompassHUD's addon object, for inspecting it in DevTool. Not promised:

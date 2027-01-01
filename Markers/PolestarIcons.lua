@@ -3,7 +3,7 @@
 -- spots, ...) as markers of their own module; the end of the travel leg under way (the flight
 -- master, dock or portal Polestar's arrow leads to, from its public Nav.API.Target) and Polestar's
 -- final target (its target pin) as sources of their own, so each can be turned on alone. The pages
--- are tabs of Tracking -> Polestar (polestarOptionsPage, Options.lua).
+-- are tabs of Addons -> Polestar (polestarOptionsPage, Options.lua).
 -- Which icons exist is left to Polestar's own settings: only its layers that it draws on the
 -- minimap (and has not hidden) are read. Polestar draws all its map icons through Polestar.Pins,
 -- whose layers say whether they show on the minimap only when they are set; so Pins.SetLayer and

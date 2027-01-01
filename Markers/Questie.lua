@@ -1,6 +1,6 @@
 -- Questie markers: the icons Questie places on the minimap (available quests, turn-ins, quest
 -- objectives, townsfolk chosen in its menu) as markers of their own module, with own settings
--- (Tracking -> Questie). Which icons exist is left to Questie's own settings: icons it hides
+-- (Addons -> Questie). Which icons exist is left to Questie's own settings: icons it hides
 -- (icon.hidden) are skipped. Questie has no public API for its icons, so its map module is read
 -- directly and every table and field is presence-checked; when something is missing the module
 -- turns itself off for the session.

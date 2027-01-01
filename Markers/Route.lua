@@ -72,7 +72,7 @@ function replanRoute(name)
     refreshTarget(name)
 end
 
--- Whether a pointer's routes are turned on: the game's target (Supertracker -> Navigation) and
+-- Whether a pointer's routes are turned on: the game's target (Tracked target -> Route & arrival) and
 -- TomTom's arrow (TomTom -> Crazy arrow) have a setting each.
 local function routeWanted(name)
     if name == "tomtom" then return Options.TomTomRoute end

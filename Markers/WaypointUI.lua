@@ -1,7 +1,7 @@
 -- WaypointUI (optional): its icon for the tracked target gets the pointer's texture, the same one
--- "Re-texture SuperTracker" puts on the game's diamond (which WaypointUI hides while it shows its
--- own). Turned on and off on the Tracking → WaypointUI page (Options.WaypointUIEnabled); each
--- pointer type's "Re-texture SuperTracker" decides whether its texture is used.
+-- "Use this icon on the waypoint diamond" puts on the game's diamond (which WaypointUI hides while
+-- it shows its own). Turned on and off on the Addons → WaypointUI page (Options.WaypointUIEnabled);
+-- each pointer type's "Use this icon on the waypoint diamond" decides whether its texture is used.
 --
 -- WaypointUI draws the icon on three global frames: WUIWaypointFrame (in the world),
 -- WUIPinpointFrame (the label above it) and WUINavigatorFrame (the arrow at the screen edge). It
@@ -232,12 +232,12 @@ function updateWaypointUITexture(texture, atlas, texCoords, circle, color, tintW
     end
 end
 
--- Whether WaypointUI is loaded (the Tracking → WaypointUI page is shown only then)
+-- Whether WaypointUI is loaded (the Addons → WaypointUI page is shown only then)
 function waypointUILoaded()
     return IsAddOnLoaded("WaypointUI") and true or false
 end
 
--- The Tracking → WaypointUI page (Options.lua); Tracking's get/set write Options[key]
+-- The Addons → WaypointUI page (Options.lua); the inherited get/set write Options[key]
 WaypointUIOptions = {
     type = "group",
     order = 1100, -- with the marker sources (alphabetically)

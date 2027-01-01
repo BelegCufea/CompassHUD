@@ -46,7 +46,7 @@ POI_TRACK_WORLD_QUEST = "WorldQuest" -- world quests have their own bypass toggl
 -- expired, turned in) give their frame back to the pool. The game API records become the nodes.
 poiNodes = registerMarkerSource({
     prefix = "POITrack",
-    -- POITrack<name> are the shared marker settings (Tracking -> Shared settings), which the
+    -- POITrack<name> are the shared marker settings (Marker settings -> Shared icons), which the
     -- minimap icons use by default; their own ones are MinimapIcon<name>
     settingsPrefix = "MinimapIcon",
     defaults = { UseMinimapSettings = true },

@@ -1409,7 +1409,7 @@ for index, look in ipairs(looks) do
         arg = { center = true },
         args = {
             -- Media\Looks\<id>.tga: the compass with sample markers on the Sky preview background
-            -- (made from docs/looks/<id>.png, see TODO.md); a look without one sets picture = false
+            -- (made from docs/looks/<id>.png); a look without one sets picture = false
             Picture = look.picture ~= false and {
                 type = "description",
                 order = 0.5,
