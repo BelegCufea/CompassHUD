@@ -579,12 +579,16 @@ local function nearSwitchFor(entry)
 end
 
 -- The value that opens a gate, nil if it is open: a switch must be on ("Use shared marker settings": off),
--- a slider not 0
+-- a slider not 0, a list not on its "none" choice stored as ""
 local function openingValue(gate, value)
     if gate.shared then
         if value == true then return false end
     elseif value == false then
         return true
+    elseif value == "" then
+        for choice in pairs(choicesToTry(entryAt[gate.key])) do
+            if choice ~= "" then return choice end
+        end
     elseif value == 0 then
         return entryAt[gate.key].option.max
     end

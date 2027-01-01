@@ -327,12 +327,6 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
     local texts = pointerOptions.args.Texts
     -- (the SuperTracker diamond is the game's target's, not this one's)
     textures.args.stRetexture = nil
-    -- a journey has no turn-in: only the progress pointer's texture
-    for _, key in ipairs({ "headerTurnIn", "atlasAltIDPreview", "atlasAltID", "textureAltScale",
-            "textureAltRotate", "atlasAltCustom" }) do
-        textures.args[key] = nil
-    end
-    textures.args.headerProgress.name = "Pointer"
     -- for a texture that points down by itself (Shortest Path's pin, the default)
     textures.args.pointToCompass = {
         type = "toggle",

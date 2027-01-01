@@ -3,6 +3,7 @@
 ## Changed
 
 - **Vertical adjustment of pointers** (`Tracked target → Pointers → Icon`): a positive number now means above the compass, as it does for all other icons. Only the number shown changes, your pointers stay where they are.
+- **Settings without an effect** are now hidden, such as the icon choices while `Use TomTom's arrow` is on, or the `Ready to turn in` icon of map pins and world quests.
 
 # v3.0.0 (1.1.2027)
 

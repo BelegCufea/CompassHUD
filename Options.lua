@@ -46,6 +46,15 @@ local function noTexture(textureKey, orDisabled)
         return Options[textureKey] == "None" or orDisabled ~= nil and orDisabled()
     end
 end
+-- 'disabled' for the corners of a box ('prefix' of its settings): without border and background there
+-- is no box. (Not for the compass itself: its shadow and glow follow the corners too.)
+local function noBox(prefix, orDisabled)
+    return function()
+        return Options[prefix .. "Border"] == "None" and Options[prefix .. "Background"] == "None"
+            or orDisabled ~= nil and orDisabled()
+    end
+end
+local function noEdgeLine() return Options.Line == "" end
 local function noPartyName() return not Options.GroupPartyNameShow end
 local function noRaidName() return not Options.GroupRaidNameShow end
 
@@ -497,10 +506,12 @@ Addon.Options = {
                                     min = 1,
                                     max = 24,
                                     step = 0.5,
+                                    disabled = noEdgeLine,
                                 },
                                 LinePosition = {
                                     type = "range",
                                     order = 30,
+                                    disabled = noEdgeLine,
                                     name = "Vertical adjustment",
                                     min = -16,
                                     max = 16,
@@ -509,6 +520,7 @@ Addon.Options = {
                                 LineColor = {
                                     type = "color",
                                     order = 40,
+                                    disabled = noEdgeLine,
                                     name = "Color",
                                     width = 1/2,
                                     hasAlpha = true,
@@ -716,7 +728,8 @@ Addon.Options = {
                                     type = "toggle",
                                     order = 62,
                                     name = "Edge lines",
-                                    disabled = function() return not Options.EdgeFade end,
+                                    arg = { needs = { "Appearance", "Frame", "LineGroup", "Line" } },
+                                    disabled = function() return not Options.EdgeFade or noEdgeLine() end,
                                 },
                                 EdgeFadeMarkers = {
                                     type = "toggle",
@@ -1093,7 +1106,8 @@ Addon.Options = {
                                     type = "toggle",
                                     order = 100,
                                     name = "Force ticks",
-                                    desc = "Display ticks even if letters or degrees are not visible."
+                                    desc = "Display ticks even if letters or degrees are not visible.",
+                                    disabled = function() return Options.CompassCustomTicksPosition == "" end,
                                 },
                             },
                         },
@@ -1240,6 +1254,7 @@ Addon.Options = {
                         },
                         HeadingCornerRadius = {
                             type = "range",
+                            disabled = noBox("Heading"),
                             order = 85,
                             name = "Rounded corners",
                             desc = "Set the corner radius in pixels. Use 0 for square corners. Rounded corners use a solid border in the selected color.",
@@ -2542,7 +2557,7 @@ GroupOptions = {
                             min = 0,
                             max = 16,
                             step = 1,
-                            disabled = function() return not Addon.db.profile.GroupPartyNameShow end,
+                            disabled = noBox("GroupPartyName", noPartyName),
                         },
                         HeaderGroupPartyFont = { type = "header", order = 89, name = "Font", },
                         GroupPartyNameClassColor = {
@@ -2722,7 +2737,7 @@ GroupOptions = {
                             min = 0,
                             max = 16,
                             step = 1,
-                            disabled = function() return not Addon.db.profile.GroupRaidNameShow end,
+                            disabled = noBox("GroupRaidName", noRaidName),
                         },
                         HeaderGroupPartyFont = { type = "header", order = 289, name = "Font", },
                         GroupRaidNameClassColor = {
@@ -3195,6 +3210,32 @@ for _, text in ipairs({ "distance", "tta", "quest" }) do
     end
 end
 
+-- Targets that are never ready to turn in (setSupertrackTarget always gets completed = false for them):
+-- only their progress icon is ever shown.
+local NEVER_TURNED_IN = {
+    [mapPin] = true, [selectedPin] = true, [corpse] = true, [shortestPath] = true, [polestar] = true,
+    [Enum.QuestClassification.WorldQuest] = true, [Enum.QuestClassification.BonusObjective] = true,
+}
+
+-- Takes the settings without any effect for that pointer type out of its Icon tab ('args')
+local function removeUnusedIconOptions(pointerType, args)
+    if NEVER_TURNED_IN[pointerType] then
+        for _, key in ipairs({ "headerTurnIn", "atlasAltIDPreview", "atlasAltID", "textureAltScale",
+                "textureAltRotate", "atlasAltCustom" }) do
+            args[key] = nil
+        end
+        args.headerCombined.name = "General"
+        args.headerProgress.name = "Pointer"
+    end
+    -- the waypoint diamond only shows the game's own target (updateSuperTrackedTexture)
+    if pointerType == tomTom or pointerType == corpse then
+        args.stRetexture = nil
+    end
+    if pointerType == corpse or pointerType == shortestPath then
+        args.headerCombined.name = "Position" -- (only the vertical adjustment is left there)
+    end
+end
+
 -- Asks what to copy (textures, texts or both), then copies it
 function Addon:CopyPointerSettings(from, to)
     local source, target = Addon.db.profile.Pointers[from], Addon.db.profile.Pointers[to]
@@ -3531,6 +3572,9 @@ function Addon:ConstructDefaultsAndOptions()
             pointersDefaults[questPointerIdent .. k].worldmapTexture = true
             pointersDefaults[questPointerIdent .. k].stRetexture = true
         end
+        if k == tomTom then
+            pointersDefaults[questPointerIdent .. k].worldmapTexture = false -- "Use TomTom's arrow"
+        end
         pointersDefaults[questPointerIdent .. k].showDistance = true
         pointersDefaults[questPointerIdent .. k].showTTA = true
         pointersDefaults[questPointerIdent .. k].showQuest = true
@@ -3837,6 +3881,7 @@ function Addon:ConstructDefaultsAndOptions()
                 Addon:UpdateHUDSettings()
             end,
         }
+        removeUnusedIconOptions(k, pointersOptionsArgs[questPointerIdent .. k].args.Textures.args)
         pointersOptionsArgs[questPointerIdent .. k].args.Texts.args.headerDistance = {
             type = "header",
             order = 19,
@@ -4134,18 +4179,20 @@ function Addon:ConstructDefaultsAndOptions()
         },
     }
     -- the pointer type's worldmapTexture: the texture given with the target (setSupertrackTarget)
-    arrowOptions.args.Textures.args.ArrowTomTomIcon = {
+    arrowOptions.args.Textures.args.worldmapTexture = {
         type = "toggle",
         order = 5,
         name = "Use TomTom's arrow",
         desc = "Use the arrow from TomTom's minimap theme for both active waypoints and turn-ins. It points toward the compass and turns sideways at the edge.",
         width = "full",
-        get = function() return Options.Pointers[arrowKey].worldmapTexture end,
-        set = function(_, value)
-            Options.Pointers[arrowKey].worldmapTexture = value
-            Addon:UpdateHUDSettings()
-        end,
     }
+    -- with it the chosen icons and their rotation do nothing (applyPointerTexture), only the scales count
+    for _, key in ipairs({ "atlasIDPreview", "atlasID", "textureRotate", "atlasCustom",
+            "atlasAltIDPreview", "atlasAltID", "textureAltRotate", "atlasAltCustom" }) do
+        arrowOptions.args.Textures.args[key].disabled = function()
+            return Options.Pointers[arrowKey].worldmapTexture
+        end
+    end
     arrowOptions.args.OffNote = nil -- (its General tab's explanation instead)
     addPageSwitch(arrowOptions, "enabled", nil, arrowKey)
     -- the waypoints and the arrow are turned on and off each on its own: two tabs
@@ -4160,6 +4207,8 @@ function Addon:ConstructDefaultsAndOptions()
     speechSourceArgs.SpeechTomTom.name = "TomTom waypoints"
     addAddonSpeech("SpeechTomTomArrow", "TomTom crazy arrow", "The crazy arrow's waypoint.", tomTomPage.hidden)
     tomTomPage.name, tomTomPage.order = "Waypoints", 10
+    -- (TomTom's waypoint dots are never the square icons "Round icons" is for)
+    tomTomPage.args.Markers.args.Settings.args.TomTomRoundIcons = nil
     -- the Shortest Path pointer's settings: on its own page under Tracking, like TomTom's
     local spfKey = questPointerIdent .. shortestPath
     local spfOptions = pointersOptionsArgs[spfKey]

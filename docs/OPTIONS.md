@@ -151,7 +151,9 @@ The options are ordinary AceConfig tables, drawn by our own window (`OptionsPage
 
 ## On/offs and the settings that depend on them
 
-**What can't be used now is hidden, never greyed out. What is off shows no settings.**
+**What can't be used now is hidden, never greyed out. What is off shows no settings. What has no effect isn't
+shown either:** hidden while another setting overrides it, or left out where it can never do anything (the
+turn-in icon of a map pin).
 
 There are three ways to do it. Use the first one that fits:
 
@@ -342,7 +344,7 @@ what players may look for belongs in the name, or in a tooltip that is plain tex
 | `wide = true` | box | never beside another card |
 | `flat = true` | setting | stays beside its switch, not under it |
 | `section = "<text>"` | setting | what it belongs to, for the search |
-| `needs = "<key>"` or `{ path }` | setting, box (only `{ path }`) | what has to be on (or not 0) for it to show |
+| `needs = "<key>"` or `{ path }` | setting, box (only `{ path }`) | what has to be on (a slider: not 0, a list: not its "none" choice stored as `""`) for it to show |
 | `shared = "<key>"` | tab | shows its tabs while that toggle is **off** |
 | `icons = true` | select | its values are pointer textures (atlas or file): the list shows each one |
 | `center = true` | box | its title, texts, pictures and buttons are centered (not its settings) |

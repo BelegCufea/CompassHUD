@@ -1259,13 +1259,12 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
             } or nil,
         },
     }
-    -- Polestar's target has no turn-in: only the progress pointer's texture
-    for _, key in ipairs({ "headerTurnIn", "atlasAltIDPreview", "atlasAltID", "textureAltScale",
-            "textureAltRotate", "atlasAltCustom" }) do
-        textures.args[key] = nil
-    end
     textures.args.headerCombined.name = "Position"
-    textures.args.headerProgress.name = "Pointer"
+    -- Polestar's arrow that points at the target does not turn at the edge (polestarLook)
+    textures.args.textureRotate.disabled = function()
+        local info = getPointerTextureByAtlasID(Options.Pointers[pointerKey].atlasID)
+        return info and info.polestarDial and Options.Pointers[pointerKey].freeRotate
+    end
     -- the style Polestar paints its arrow in (texture "Polestar's arrow"): the style names are
     -- Polestar's (Nav.arrow.StyleFor)
     textures.args.arrowStyle = {
