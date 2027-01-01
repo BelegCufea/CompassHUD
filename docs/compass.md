@@ -52,8 +52,6 @@ The ElvUI and EllesmereUI looks take their font and colors from that addon when 
 - `Scale` resizes everything. `Width` and `Height` change only the compass, and the markers keep their size. `Size by: Pixels` sets an exact size.
 - Marker size is a setting of its own, under `Marker settings → Size & edges`.
 
-![The compass in the game's Edit Mode](images/edit-mode.png)
-
 ## When it shows
 
 - `When the compass shows` takes macro conditions. By default it hides only in pet battles. `[petbattle][combat] hide;show` also hides it in combat.
