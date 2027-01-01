@@ -11,7 +11,7 @@ Open it from the AddOns menu at the minimap, from `Options → AddOns → Compas
 ![The options window, open on the Overview page](images/options.png)
 
 - **Overview** turns the main features on and off, and all of CompassHUD with the switch in its title.
-- **Search** finds a setting by its name, by what it does, and by its name in older versions. When a setting is hidden because something else is off, the window leads you to the switch you need.
+- **Search** is the fastest way through more than 800 settings. It finds a setting by its name, by what it does, and by its name in older versions. When a setting is hidden because something else is off, the window leads you to the switch you need.
 - What is turned off hides its settings. If you can't find one, its feature is probably off.
 - **Profiles** keeps different setups for different characters.
 

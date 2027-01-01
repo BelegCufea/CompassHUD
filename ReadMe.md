@@ -39,9 +39,15 @@ The compass works right after you install it: track a quest and follow the point
 3. **Move the compass** by dragging it. `Size & visibility` sets its size and locks it in place.
 4. **Turn on what you want to see** on the `Overview` page. Minimap icons and most addon markers are off at first.
 
-![The options window, open on the Overview page](https://raw.githubusercontent.com/BelegCufea/CompassHUD/master/docs/images/options.png)
+## More than 800 settings, one search box
 
-Looking for a setting? Type it into the search box of the options window.
+Yes, really: over 800 individual settings, and more than 1,200 with all the supported addons. Nearly endless possibilities have to live somewhere. You could click through all the pages. Or you could **use the search**, at the top left of the options window:
+
+- **Type what you want**, such as `font`, `border` or `opacity`, and click a result to go straight to the setting.
+- **No need to know its name**: the search also looks at what a setting does, and knows other words for it. `eta` finds the arrival time.
+- **Nothing stays hidden**: when a setting only appears once something else is turned on, the window leads you to that switch.
+
+![The options window, with the search box at the top left](https://raw.githubusercontent.com/BelegCufea/CompassHUD/master/docs/images/options.png)
 
 ## Works with your addons
 
