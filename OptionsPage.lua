@@ -811,9 +811,12 @@ local function placeCard(card, cardLeft, cardTop, width, columns)
             else
                 frame.texture:SetTexCoord(0, 1, 0, 1)
             end
-            frame:SetSize(picture.width, picture.height)
+            -- (a picture wider than the card, in a narrow window, is made smaller)
+            local pictureScale = math.min(1, innerWidth / picture.width)
+            local pictureHeight = picture.height * pictureScale
+            frame:SetSize(picture.width * pictureScale, pictureHeight)
             frame:SetPoint("TOPLEFT", left, -top - 2)
-            top = top + picture.height + 10
+            top = top + pictureHeight + 10
             lineAbove = false
         elseif item.control == "execute" then
             if column > 0 then endLine() end
