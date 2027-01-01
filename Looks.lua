@@ -1415,6 +1415,7 @@ for index, look in ipairs(looks) do
                 image = [[Interface\AddOns\]] .. ADDON_NAME .. [[\Media\Looks\]] .. look.id,
                 imageWidth = 512, -- (the file's own size: any other looks blurred)
                 imageHeight = 128,
+                arg = { center = true },
                 width = "full",
             } or nil,
             Desc = {

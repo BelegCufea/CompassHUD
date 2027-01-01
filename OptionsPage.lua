@@ -73,6 +73,7 @@ local function readPicture(option, path)
         coords = readOption("imageCoords", option, path),
         width = width or option.imageWidth or 32,
         height = height or option.imageHeight or 32,
+        center = type(option.arg) == "table" and option.arg.center,
     }
 end
 
@@ -814,8 +815,11 @@ local function placeCard(card, cardLeft, cardTop, width, columns)
             -- (a picture wider than the card, in a narrow window, is made smaller)
             local pictureScale = math.min(1, innerWidth / picture.width)
             local pictureHeight = picture.height * pictureScale
-            frame:SetSize(picture.width * pictureScale, pictureHeight)
-            frame:SetPoint("TOPLEFT", left, -top - 2)
+            local pictureWidth = picture.width * pictureScale
+            frame:SetSize(pictureWidth, pictureHeight)
+            -- (whole pixels, or a centered picture looks blurred)
+            local indent = picture.center and math.floor((innerWidth - pictureWidth) / 2) or 0
+            frame:SetPoint("TOPLEFT", left + indent, -top - 2)
             top = top + pictureHeight + 10
             lineAbove = false
         elseif item.control == "execute" then
