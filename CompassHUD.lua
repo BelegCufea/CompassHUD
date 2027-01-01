@@ -47,7 +47,14 @@ function updateHeading()
     end
 end
 
+-- Whether pointers and markers can be set up: turned on, and OnEnable has laid out the HUD (another
+-- addon, a setting or a planned route may ask before that, or while the addon is turned off)
+function hudReady()
+    return Addon:IsEnabled() and HUD ~= nil and HUD.pointers ~= nil
+end
+
 function updateHUD(force)
+    if not hudReady() then return end
     -- the looks' sample markers (Looks.lua): the compass is frozen at a fixed heading
     local facing = lookSamples and LOOK_SAMPLE_FACING or (readPlayerFacing() or 0)
     if force or facing ~= currentFacing then
@@ -86,10 +93,19 @@ function onUpdate(_, elapsed)
     updateHUD(false)
 end
 
-function tomtomSetCrazyArrow(self, uid, _dist, title)
-    if not Options.Pointers[questPointerIdent .. tomTom].enabled then return end
-    if not uid then return end
-    if type(uid) ~= "table" then return end
+-- TomTom's arrow target is set only when TomTom sets its arrow, and nothing gives it out later: so it is
+-- remembered also while the addon or the TomTom pointer is off ({ uid, title }; nil = no target).
+tomTomArrow = nil
+
+-- The TomTom pointer onto the remembered target; without one, or with the pointer off, no pointer
+local function showTomTomArrow()
+    if not hudReady() or not TomTom then return end
+    if tomTomArrow and TomTom.IsCrazyArrowEmpty and TomTom:IsCrazyArrowEmpty() then tomTomArrow = nil end
+    if not tomTomArrow or not Options.Pointers[questPointerIdent .. tomTom].enabled then
+        if supertrackTargets[tomTom] then supertrackTargets[tomTom].track = false end
+        return
+    end
+    local uid, title = tomTomArrow.uid, tomTomArrow.title
     local questID = tomTom
     local questType = tomTom
     -- a quest ready to turn in: TomTom's quest objectives title it "Turn in: <quest>" (localized)
@@ -100,27 +116,65 @@ function tomtomSetCrazyArrow(self, uid, _dist, title)
     local completed = type(title) == "string" and title:match(pattern) ~= nil or false
     -- the arrow of TomTom's minimap theme, used with "Use TomTom's arrow" (worldmapTexture)
     setSupertrackTarget(questID, uid[2], uid[3], uid[1], questType, title, completed, nil, tomTomArrowIcon())
-    tomTomActive = TomTom:GetKey(uid)
-    tomTomArrow = { uid = uid, title = title }
     supertrackTargets[tomTom].track = true
 end
 
--- TomTom's arrow target is set only when TomTom sets its arrow. Its route (Markers/Route.lua) is
--- planned again by applying the arrow's waypoint again (map change, after a ride), while it is shown.
-tomTomArrow = nil
+-- The key of the waypoint TomTom's arrow points at, whether the pointer is on or not (nil: none)
+function tomTomArrowKey()
+    if not tomTomArrow or not TomTom or TomTom.IsCrazyArrowEmpty and TomTom:IsCrazyArrowEmpty() then return nil end
+    return TomTom:GetKey(tomTomArrow.uid)
+end
+
+-- TomTom says itself what its arrow points at now (its callback ArrowTargetChanged; uid nil: nothing).
+-- Older versions don't have it: until it has come once, the hooks below have to do.
+local arrowCallback = false
+local function onArrowTargetChanged(_, uid)
+    arrowCallback = true
+    tomTomArrow = type(uid) == "table" and { uid = uid, title = uid.title } or nil
+    showTomTomArrow()
+end
+
+local function tomtomSetCrazyArrow(_, uid, _, title)
+    if type(uid) ~= "table" then return end
+    if arrowCallback then
+        -- the callback came during this call, but without the title; a target TomTom refused isn't the arrow's
+        if not tomTomArrow or tomTomArrow.uid ~= uid or title == nil or title == tomTomArrow.title then return end
+    elseif tomTomArrow and tomTomArrow.uid.corpse and uid ~= tomTomArrow.uid and tomTomArrowKey()
+        and TomTom.profile and TomTom.profile.arrow and TomTom.profile.arrow.stickycorpse then
+        return -- (TomTom's arrow stays on the corpse)
+    end
+    tomTomArrow = { uid = uid, title = title }
+    showTomTomArrow()
+end
+
+-- The arrow's waypoint again: its route (Markers/Route.lua) is planned again that way (map change,
+-- after a ride), and the pointer catches up with what changed while it was off.
 function reapplyTomTomTarget()
-    local tt = supertrackTargets[tomTom]
-    if tomTomArrow and tt and tt.track and TomTom then
-        tomtomSetCrazyArrow(TomTom, tomTomArrow.uid, nil, tomTomArrow.title)
+    showTomTomArrow()
+end
+
+local function tomtomClearWaypoint(_, uid)
+    if arrowCallback or type(uid) ~= "table" or not tomTomArrow then return end
+    local removed = TomTom:GetKey(uid)
+    if removed and removed == TomTom:GetKey(tomTomArrow.uid) then
+        tomTomArrow = nil
+        if supertrackTargets[tomTom] then supertrackTargets[tomTom].track = false end
     end
 end
 
-function tomtomClearWaypoint(self, uid)
-    if not uid then return end
-    if type(uid) ~= "table" then return end
-    local tomTomRemoved = TomTom:GetKey(uid)
-    if tomTomRemoved and tomTomActive == tomTomRemoved and supertrackTargets[tomTom] then
-        supertrackTargets[tomTom].track = false
+-- Hooks TomTom, once (also while the addon is turned off, see tomTomArrow). Shortest Path Forever's
+-- stand-in for a missing TomTom has no GetKey or crazy arrow (hooking a missing function is an error):
+-- its waypoint is shown as a marker only. Not HideWaypoint: it hides the map icons, not the arrow.
+local tomTomListener = {}
+local hookedTomTom
+local function hookTomTom()
+    if not TomTom or TomTom == hookedTomTom or not TomTom.GetKey then return end
+    hookedTomTom = TomTom
+    for method, handler in pairs({ SetCrazyArrow = tomtomSetCrazyArrow, ClearWaypoint = tomtomClearWaypoint }) do
+        if TomTom[method] then hooksecurefunc(TomTom, method, handler) end
+    end
+    if TomTom.callbacks and type(TomTom.RegisterCallback) == "function" then
+        pcall(TomTom.RegisterCallback, tomTomListener, "ArrowTargetChanged", onArrowTargetChanged)
     end
 end
 
@@ -172,10 +226,21 @@ local function onInteractionHide()
     pruneInteractions()
 end
 
+-- The addon is turned off: nothing is watched any more
+function forgetInteractions()
+    wipe(openInteractions)
+    if interactionTicker then
+        interactionTicker:Cancel()
+        interactionTicker = nil
+    end
+end
+
 -- Effective HUD visibility: outside an instance and the Visibility macro condition says "show".
 -- Both the zone handler and the attribute driver go through this, so neither overrides the other.
 -- Before the driver has set the attribute (nil) the HUD counts as shown.
 function shouldShowHUD()
+    -- (the visibility driver, Edit Mode or a setting may ask while the addon is turned off)
+    if not Addon:IsEnabled() then return false end
     -- always shown while the game's Edit Mode is open, so it can be found and moved (EditMode.lua)
     if editModeActive then return true end
     if Options.HideAtNPC and next(openInteractions) then return false end
@@ -302,6 +367,7 @@ end
 questPlace = {}
 
 function resolveSuperTrackedTarget(event)
+    if not hudReady() then return end
     -- (the TomTom pointer follows TomTom's arrow on every update: setSupertrackerPointers)
     local questID = GetSuperTrackedQuestID()
     local completed = false
@@ -519,6 +585,7 @@ function schedulePointerFontRefresh()
     fontRefreshPending = true
     C_Timer.After(0, function()
         fontRefreshPending = false
+        if not hudReady() then return end -- (OnEnable sets every font)
         for _, quest in pairs(supertrackTargets) do
             if quest.frame then
                 updatePointerFrame(quest.frame)
@@ -584,6 +651,34 @@ function Addon:SetVisibility(visible)
     end
 end
 
+-- What the game blocks in combat is done once the fight is over
+local afterCombat = CreateFrame("Frame")
+afterCombat:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    updateVisibilityDriver()
+    updateQuestieAreas() -- (Glow.lua)
+end)
+
+function waitForCombatEnd()
+    afterCombat:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
+
+-- The game's visibility driver gets the Visibility condition (none while the addon is off), only when it
+-- changed.
+local driverCondition
+
+function updateVisibilityDriver()
+    local condition = Addon:IsEnabled() and Options.Visibility or nil
+    if condition == driverCondition then return end
+    if InCombatLockdown() then
+        waitForCombatEnd()
+        return
+    end
+    if driverCondition then UnregisterAttributeDriver(HUD, "state-hudvisibility") end
+    if condition then RegisterAttributeDriver(HUD, "state-hudvisibility", condition) end
+    driverCondition = condition
+end
+
 -- Saves where the HUD is now. GetLeft/GetBottom are nil while the frame has no resolved
 -- position yet; saving nil would bring back the default (-1), which centres the HUD on the
 -- next load. A HUD at the left or bottom edge can report a tiny negative value (float noise),
@@ -595,12 +690,20 @@ function saveHUDPosition()
     Options.PositionY = math.max(bottom, 0)
 end
 
+-- Width and height of the compass by the settings, border included. (The HUD frame may still have
+-- another size: at login, turned off, or right after a change of the profile.)
+function compassSize()
+    return Options.Degrees / 720 * defaultTextureWidth * Options.HorizontalScale + Options.BorderThickness * 2,
+        defaultTextureHeight * Options.VerticalScale + Options.BorderThickness * 2
+end
+
 function Addon:ResetPosition(resetX, resetY)
+    local width, height = compassSize()
     if resetX then
-        Options.PositionX = (UIParent:GetWidth() / Options.Scale - HUD:GetWidth()) / 2
+        Options.PositionX = (UIParent:GetWidth() / Options.Scale - width) / 2
     end
     if resetY then
-        Options.PositionY = (UIParent:GetHeight() - HUD:GetHeight() - 64) / Options.Scale
+        Options.PositionY = (UIParent:GetHeight() - height - 64) / Options.Scale
     end
     HUD:ClearAllPoints()
     HUD:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", Options.PositionX, Options.PositionY)
@@ -632,6 +735,7 @@ function migrateProfile()
         Options.UseCurrentMap = nil
     end
     Options.UseRoutes = nil
+    dropCompassPicture() -- (Looks.lua)
 end
 
 -- Size by pixels: the scales follow from the wanted HUD size (border included), so everything
@@ -644,14 +748,72 @@ local function applyPixelSize()
     Options.VerticalScale = innerHeight / defaultTextureHeight
 end
 
-function Addon:UpdateHUDSettings()
+-- A kind of target that was off when its target was set has no pointer (Supertracker.lua): once it is
+-- turned on, the target is looked up again now, not only when the game or TomTom next says something.
+local function setMissingPointers()
+    local target = activeGameTarget and supertrackTargets[activeGameTarget]
+    if target and not target.frame and target.category
+        and Options.Pointers[pointerTypeOfCategory(target.category)].enabled then
+        resolveSuperTrackedTarget("OPTIONS")
+    end
+    local arrow = supertrackTargets[tomTom]
+    local shown = arrow and arrow.track and arrow.frame and true or false
+    -- (turned off: its waypoint is an ordinary marker again, Markers/TomTom.lua)
+    if tomTomArrow and shown ~= Options.Pointers[questPointerIdent .. tomTom].enabled then reapplyTomTomTarget() end
+end
+
+-- True from a change of the profile until its settings are applied (turned off: when it is turned on)
+local newProfile = false
+
+-- The compass's size, scale and position by the settings
+local function placeHUD()
     if Options.SizeMode == "PIXELS" and Options.Width > 0 and Options.Height > 0 then
         applyPixelSize()
     end
+    local width, height = compassSize()
+    if Options.PositionX < 0 then
+        Addon:ResetPosition(true, true)
+    else
+        local currentScale = round(HUD:GetScale(), 2)
+        local currentWidth = round(HUD:GetWidth(), 2)
+        -- a resize keeps the centre in place; a profile's own position is taken as it was saved (the
+        -- HUD still has the size of the profile before)
+        if currentWidth ~= 0 and not newProfile then
+
+            if currentScale ~= Options.Scale then
+                local diffScale = currentScale / Options.Scale
+                local center = (Options.PositionX + currentWidth / 2) * diffScale
+                Options.PositionX = center - currentWidth / 2
+                Options.PositionY = Options.PositionY * diffScale
+            end
+
+            if currentWidth ~= width then
+                local diffWidth = (currentWidth - width) / 2
+                Options.PositionX = Options.PositionX + diffWidth
+            end
+        end
+
+        HUD:ClearAllPoints()
+        HUD:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", Options.PositionX, Options.PositionY)
+    end
+    newProfile = false
+
+    HUD:SetSize(width, height)
+    HUD:SetScale(Options.Scale)
+end
+
+function Addon:UpdateHUDSettings()
+    -- Turned off: OnEnable applies the settings when it is turned on again. Only size and position follow
+    -- each change also now, or a later one ("Reset position") would start from an old size.
+    if not Addon:IsEnabled() then
+        placeHUD()
+        return
+    end
+    placeHUD()
     textureWidth = defaultTextureWidth * Options.HorizontalScale
     textureHeight = defaultTextureHeight * Options.VerticalScale
     iconSize = defaultTextureHeight * Options.IconScale
-    local width, height = Options.Degrees / (720 / textureWidth) + Options.BorderThickness * 2, textureHeight + Options.BorderThickness * 2
+    local width, height = compassSize()
     adjCoord = Options.Degrees / 1440
 
     HUD:EnableMouse(not Options.Lock)
@@ -670,32 +832,6 @@ function Addon:UpdateHUDSettings()
         end)
 	end
 
-    if Options.PositionX < 0 then
-        self:ResetPosition(true, true)
-    else
-        local currentScale = round(HUD:GetScale(), 2)
-        local currentWidth = round(HUD:GetWidth(), 2)
-        if  currentWidth ~= 0 then
-
-            if currentScale ~= Options.Scale then
-                local diffScale = currentScale / Options.Scale
-                local center = (Options.PositionX + currentWidth / 2) * diffScale
-                Options.PositionX = center - currentWidth / 2
-                Options.PositionY = Options.PositionY * diffScale
-            end
-
-            if currentWidth ~= width then
-                local diffWidth = (currentWidth - width) / 2
-                Options.PositionX = Options.PositionX + diffWidth
-            end
-        end
-
-        HUD:ClearAllPoints()
-        HUD:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", Options.PositionX, Options.PositionY)
-    end
-
-    HUD:SetSize(width, height)
-    HUD:SetScale(Options.Scale)
 	HUD:SetFrameStrata(Options.Strata)
 	HUD:SetFrameLevel(Options.Level)
     HUD:SetAlpha(Options.Transparency)
@@ -729,11 +865,12 @@ function Addon:UpdateHUDSettings()
     end
     updateHUD(true)
     refreshGlow()
+    updateQuestieAreas()
     updatePointerTextures()
+    setMissingPointers()
     updateGroupTexts()
     restyleAllMarkerSources()
-    UnregisterAttributeDriver(HUD, 'state-hudvisibility')
-    RegisterAttributeDriver(HUD, "state-hudvisibility", Options.Visibility)
+    updateVisibilityDriver()
     -- the driver only reports a change; HideAtNPC (or a new profile) may change visibility by itself
     if Addon:IsEnabled() then
         Addon:SetVisibility(shouldShowHUD())
@@ -742,19 +879,23 @@ end
 
 function Addon:RefreshConfig()
     Options = self.db.profile
+    newProfile = true
     migrateProfile()
-    -- a look being tried belonged to the previous profile (Looks.lua)
+    -- a look being tried belonged to the previous profile (Looks.lua), as did a color being picked
+    -- or a question waiting for its answer (OptionsControls.lua)
     dropLookTry()
+    cancelOptionDialogs()
     self:UpdateDataBroker()
     -- setGroupIcons stops early when the new profile hides party/raid markers, so hide the
     -- current ones here; it shows them again on its next pass if they are enabled
     self:HideGroupIcons()
+    self:ApplyEnabled()
     self:UpdateHUDSettings()
+    stopFindingOption() -- (OptionsWindow.lua)
+    refreshOptionsWindow()
 end
 
 function Addon:OnEnable()
-    addToLSM()
-
     Addon:InitializeDataBroker()
     player.name = UnitName("player")
     player.realm = GetRealmName()
@@ -765,8 +906,8 @@ function Addon:OnEnable()
     self:SetVisibility(shouldShowHUD())
 
     registerEditMode()
-    applyQuestieAreas()
     checkLookSettings() -- (Debug) settings not sorted as look or not look (Looks.lua)
+    checkOptionsLayout() -- (Debug) settings without a place in the options (OptionsLayout.lua)
     self:RegisterEvent("PLAYER_ENTERING_WORLD", OnZoneChange)
     self:RegisterEvent("PLAYER_MAP_CHANGED", OnZoneChange)
     self:RegisterEvent("ZONE_CHANGED_NEW_AREA", OnZoneChange)
@@ -787,35 +928,66 @@ function Addon:OnEnable()
         self:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", onInteractionHide)
     end
 
-
-    -- Shortest Path Forever's stand-in for a missing TomTom has no GetKey, HideWaypoint or crazy
-    -- arrow (hooking a missing function is an error): its waypoint is shown as a marker only.
-    if TomTom and TomTom.GetKey then
-        for method, handler in pairs({ SetCrazyArrow = tomtomSetCrazyArrow,
-                ClearWaypoint = tomtomClearWaypoint, HideWaypoint = tomtomClearWaypoint }) do
-            if TomTom[method] then self:SecureHook(TomTom, method, handler) end
-        end
-    end
+    -- (a stand-in for TomTom may only come at login; what the arrow pointed at before this)
+    hookTomTom()
+    reapplyTomTomTarget()
 
     LSM.RegisterCallback(self, "LibSharedMedia_Registered", onMediaRegistered)
-    self.db.RegisterCallback(self, "OnProfileChanged", "RefreshConfig")
-    self.db.RegisterCallback(self, "OnProfileCopied", "RefreshConfig")
-    self.db.RegisterCallback(self, "OnProfileReset", "RefreshConfig")
+    self:RegisterProfileCallbacks()
 end
 
 -- AceEvent and AceHook drop their own registrations on disable; this cleans up what the addon owns.
 function Addon:OnDisable()
     -- stop the visibility driver first, or its next change would show the HUD again
-    UnregisterAttributeDriver(HUD, 'state-hudvisibility')
+    updateVisibilityDriver()
     -- hiding the HUD also stops the OnUpdate scripts of all marker frames (they are its children)
     self:SetVisibility(false)
-    -- hand the SuperTracker icon back to the game
+    leaveEditMode() -- (EditMode.lua)
+    forgetInteractions()
+    -- the looks' preview background and sample markers (Looks.lua)
+    dropLookPreview()
+    -- planned routes, and answers still to come (Markers/Route.lua)
+    resetRoute("game")
+    resetRoute("tomtom")
+    activeGameTarget, gameTargetPointerType = nil, nil
+    if supertrackTargets[tomTom] then supertrackTargets[tomTom].track = false end
+    -- hand the SuperTracker icon back to the game (and WaypointUI's to WaypointUI)
     updateSuperTrackedTexture(nil)
+    resetGlow()
+    -- and the quest areas back to Questie (Glow.lua)
+    updateQuestieAreas()
 end
 
 function Addon:OnInitialize()
+    addToLSM() -- (also while turned off: the options list them)
     Addon:ConstructDefaultsAndOptions()
     Options = self.db.profile
     migrateProfile()
     createHUD()
+    hookTomTom()
+    listenToWaypointUI() -- (Markers/WaypointUI.lua)
+    if not Options.Enabled then
+        self:SetEnabledState(false) -- (AceAddon then doesn't call OnEnable at login)
+        -- what is needed to turn it on again: the minimap button and a change of the profile
+        self:InitializeDataBroker()
+        self:RegisterProfileCallbacks()
+    end
+end
+
+function Addon:RegisterProfileCallbacks()
+    self.db.RegisterCallback(self, "OnProfileChanged", "RefreshConfig")
+    self.db.RegisterCallback(self, "OnProfileCopied", "RefreshConfig")
+    self.db.RegisterCallback(self, "OnProfileReset", "RefreshConfig")
+end
+
+-- Turns the addon on or off as the profile says (Overview's switch, or another profile)
+function Addon:ApplyEnabled()
+    if Options.Enabled == self:IsEnabled() then return end
+    if Options.Enabled then
+        self:Enable()
+        -- the zone, group and tracked target may have changed meanwhile, and no event tells
+        OnZoneChange("PLAYER_ENTERING_WORLD")
+    else
+        self:Disable()
+    end
 end

@@ -1181,7 +1181,7 @@ end
 -- otherwise. Asked on every HUD update, read again every 0.25 s.
 function polestarPinLook()
     local settings = Options.Pointers[questPointerIdent .. polestar]
-    if not (settings and settings.stRetexture) then
+    if not (settings and settings.stRetexture and Addon:IsEnabled()) then
         pinTexture, pinLookAt = nil, nil
         return
     end
@@ -1194,51 +1194,77 @@ function polestarPinLook()
     return pinTexture, pinHasColor and pinColor or nil, settings.stTintWaypoint and pinHasColor
 end
 
--- The Polestar page under Tracking: the Arrow tab (the pointer: General with on/off, and the
+-- The Polestar page under Tracking: the Arrow tab (the pointer: its on/off, General, and the
 -- pointer type's own Textures and Texts tabs, 'pointerOptions', built with the other pointer types
 -- in Options.lua; they read and write Options.Pointers[pointerKey] themselves), then the pages of
 -- the marker sources of Markers/PolestarIcons.lua: Leg end ('legPage'), Destination
--- ('destinationPage') and Minimap icons ('iconsPage').
+-- ('destinationPage') and Minimap icons ('iconsPage'); before the icons, the Map pin tab.
 function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPage, iconsPage)
     local textures = pointerOptions.args.Textures
     local texts = pointerOptions.args.Texts
-    -- (on the General tab here)
-    textures.args.enabled = nil
-    -- the game's diamond (and WaypointUI's icon) in Polestar's look while it marks Polestar's pin
-    -- (polestarPinLook); the other three only with it on
-    local function noRetexture() return not Options.Pointers[pointerKey].stRetexture end
-    textures.args.stRetexture.desc = "While the game tracks a map pin Polestar set (Polestar's setting \"Blizzard waypoint\", also when WaypointUI sets it for Polestar), the SuperTracker diamond shows Polestar's look: its target icon at the destination, in its arrow color. With WaypointUI (Tracking → WaypointUI), so does WaypointUI's icon. This pointer's own texture isn't used: Polestar's arrow can't be shown there."
-    textures.args.stLegIcons = {
-        type = "toggle",
-        order = 16,
-        name = "Travel icons at stops",
-        desc = "At a stop of Polestar's route (a flight master, a dock, a portal, ...), the icon of the way of travel that starts there, as Polestar's arrow shows it (flight, boat, zeppelin, portal, tram, lift, ...). Off: Polestar's target icon at every pin.",
-        width = "full",
-        disabled = noRetexture,
-    }
-    textures.args.stStopColor = {
-        type = "toggle",
-        order = 17,
-        name = "Arrival color at stops",
-        desc = "At a stop of Polestar's route, Polestar's arrival color (the one its arrow shows travel icons in); the destination keeps the arrow color. Both are set in Polestar's settings (arrow colors). Off: the arrow color at every pin.",
-        width = "full",
-        disabled = noRetexture,
-    }
-    textures.args.stTintWaypoint = {
-        type = "toggle",
-        order = 18,
-        name = "Color WaypointUI's whole waypoint",
-        desc = "The color goes on all of WaypointUI's waypoint, not only its icon: the beam, the distance and arrival texts, the label's arrow and the arrow at the screen edge. Off: only the icon.",
-        width = "full",
-        disabled = function()
-            return noRetexture() or not (waypointUILoaded() and Options.WaypointUIEnabled)
+    -- (other addons are mentioned only while they are loaded: they are before CompassHUD, OptionalDeps)
+    local withWaypointUI, withShortestPath = waypointUILoaded(), shortestPathLoaded()
+    -- the Map pin tab: the game's diamond (and WaypointUI's icon) in Polestar's look while it marks
+    -- Polestar's pin (polestarPinLook). A tab of its own, as it works without the pointer; its settings
+    -- are the pointer's.
+    textures.args.stRetexture = nil
+    local pinPage = {
+        type = "group",
+        order = 27,
+        name = "Map pin",
+        arg = { switch = "stRetexture", pointer = pointerKey },
+        get = function(info) return Options.Pointers[pointerKey][info[#info]] end,
+        set = function(info, value)
+            Options.Pointers[pointerKey][info[#info]] = value
+            Addon:UpdateHUDSettings()
         end,
+        args = {
+            PinDescription = {
+                type = "description",
+                order = 0,
+                name = "|cnACCOUNT_WIDE_FONT_COLOR:Polestar can set the game's map pin (its setting \"Blizzard waypoint\"). While the game tracks that pin, the waypoint diamond shows Polestar's target icon in Polestar's arrow color."
+                    .. (withWaypointUI and " This includes pins WaypointUI sets for Polestar. WaypointUI's own icon changes too while the WaypointUI page is turned on." or "")
+                    .. " This works even with the Arrow tab turned off.|r\n",
+                fontSize = "medium",
+            },
+            stRetexture = {
+                type = "toggle",
+                order = 5,
+                name = "Enabled",
+                desc = "Use Polestar's pin icon on the waypoint diamond.",
+                width = "full",
+            },
+            stLegIcons = {
+                type = "toggle",
+                order = 16,
+                name = "Travel icons at stops",
+                desc = "At each stop, show how to travel next, such as by boat, flight or portal. Turn this off to use Polestar's target icon at every pin.",
+                width = "full",
+            },
+            stStopColor = {
+                type = "toggle",
+                order = 17,
+                name = "Arrival color at stops",
+                desc = "Use Polestar's arrival color at stops and its arrow color at the destination. Turn this off to use the arrow color everywhere. Choose both colors in Polestar.",
+                width = "full",
+            },
+            stTintWaypoint = withWaypointUI and {
+                type = "toggle",
+                order = 18,
+                name = "Color WaypointUI's whole waypoint",
+                desc = "Apply the icon color to WaypointUI's beam, distance, arrival time and arrows as well. Turn this off to color only the icon.",
+                arg = { needs = { "Addons", "WaypointUI", "WaypointUIEnabled" } },
+                width = "full",
+                disabled = function() return not Options.WaypointUIEnabled end,
+            } or nil,
+        },
     }
     -- Polestar's target has no turn-in: only the progress pointer's texture
     for _, key in ipairs({ "headerTurnIn", "atlasAltIDPreview", "atlasAltID", "textureAltScale",
             "textureAltRotate", "atlasAltCustom" }) do
         textures.args[key] = nil
     end
+    textures.args.headerCombined.name = "Position"
     textures.args.headerProgress.name = "Pointer"
     -- the style Polestar paints its arrow in (texture "Polestar's arrow"): the style names are
     -- Polestar's (Nav.arrow.StyleFor)
@@ -1246,9 +1272,9 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
         type = "select",
         order = 125, -- after the texture
         name = "Arrow style",
-        desc = "How Polestar draws its arrow on the pointer. \"As Polestar's arrow\" follows Polestar's own arrow (its arrow settings' \"Style\", by default the one of its look). Only for the texture \"Polestar's arrow\".",
+        desc = "\"Match Polestar\" follows the Style setting of Polestar's arrow. Choose another style to use it on the compass instead.",
         values = {
-            polestar = "As Polestar's arrow",
+            polestar = "Match Polestar",
             ["3d"] = "3D",
             flat = "Flat",
             halo = "Halo dart",
@@ -1264,7 +1290,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
         type = "toggle",
         order = 125.5,
         name = "Free rotation",
-        desc = "The arrow turns to point where the target is, as Polestar's arrow does. Off: it points at the compass like the other pointers, and turns sideways at the compass edge with \"Edge rotation\". Only for the texture \"Polestar's arrow\".",
+        desc = "Point the arrow toward the target. Turn this off to point it toward the compass instead. Edge rotation can then turn it sideways at the edge.",
         width = "full",
         disabled = function()
             local info = getPointerTextureByAtlasID(Options.Pointers[pointerKey].atlasID)
@@ -1276,7 +1302,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
         type = "toggle",
         order = 126,
         name = "Travel icons at stops",
-        desc = "At the flight master, dock, portal or inn where you travel on, the pointer turns into an icon of how you travel on (fly, boat, zeppelin, portal, hearth, ...) instead of the arrow, as Polestar's arrow does.",
+        desc = "When you reach a stop, replace the pointer icon with Polestar's icon for the next leg, such as a flight, boat or portal.",
         width = "full",
     }
     -- a background behind each text (updateTextBacking), in Polestar's own looks; one row
@@ -1289,7 +1315,7 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
         type = "select",
         order = 11,
         name = "Text background",
-        desc = "A background behind each of the pointer's texts, so they stay readable over the game's target's pointer and the texts of other markers. \"Soft veil\" is the soft-edged shade of Polestar's windows, \"Plate\" the plate Polestar can put behind its own arrow's text.",
+        desc = "Give each line its own background so it's easier to read over other markers. Soft veil uses Polestar's soft shading. Plate matches the background behind Polestar's arrow text.",
         values = { none = "None", veil = "Soft veil", plate = "Plate" },
         sorting = { "none", "veil", "plate" },
     }
@@ -1313,8 +1339,8 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
     texts.args.textBackingOverlap = {
         type = "toggle",
         order = 13,
-        name = "Only over other texts",
-        desc = "The backgrounds fade in only while one of the texts overlaps another text on the compass (the tracked quest's pointer, a marker's texts, a party or raid member's name); then every text gets its own. Off: always.",
+        name = "Only when text overlaps",
+        desc = "If any line overlaps another marker's text, a background fades in behind each line. Turn this off to keep the backgrounds visible.",
         width = 1.2,
         disabled = noBacking,
     }
@@ -1327,16 +1353,15 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
             ModuleDescription = {
                 type = "description",
                 order = 0,
-                name = "|cnACCOUNT_WIDE_FONT_COLOR:Where Polestar's arrow points, as a pointer on the compass: along the walking path, to the flight master, dock or portal of the trip under way, and to the guide's goal. It hides when Polestar's arrow does (on a flight, in an instance, while Polestar lets Shortest Path Forever guide, while Polestar is hidden from its minimap button or the addon compartment). While a trip has more legs, the arrival time is followed by the whole trip's time, when Polestar's own arrival time is on.|r\n",
+                name = "|cnACCOUNT_WIDE_FONT_COLOR:Follow Polestar's walking path, next travel stop or final destination on the compass. The pointer hides during flights, in instances and when you hide Polestar" .. (withShortestPath and ", or when Polestar hands guidance to Shortest Path Forever" or "") .. ". On trips with more stops, turn on Polestar's arrival time to see the time for the whole trip after the current leg's time.|r\n",
                 fontSize = "medium",
             },
-            enabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 },
             -- Polestar's own setting, read and written through Polestar (not a CompassHUD setting)
             hidePolestarArrow = {
                 type = "toggle",
                 order = 20,
                 name = "Hide Polestar's arrow",
-                desc = "Hide Polestar's own arrow while this pointer shows the way. This is Polestar's setting \"Let a following addon show the way\" (Polestar settings: Guide, Arrow & routes): changing it here changes it there too.",
+                desc = "Hide Polestar's own arrow while this pointer shows the way. This changes Polestar's setting \"Let a following addon show the way\" (Guide -> Arrow & routes), which stays that way until you change it back.",
                 width = "full",
                 disabled = function() return not polestarSetter() end,
                 get = function() return polestarSetting("nav.arrowToFollower") and true or false end,
@@ -1348,8 +1373,10 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
             PolestarHidePin = {
                 type = "toggle",
                 order = 25,
-                name = "Hide the map pin pointer of Polestar's pin |cnRED_FONT_COLOR:(experimental)|r",
-                desc = "When Polestar sets the game's map pin (its \"Blizzard waypoint\" setting, or the pin of its ground trail), the Map Pin pointer is hidden, as this pointer already shows the same way. Map pins you set yourself keep their pointer. With WaypointUI, the pin is also recognized by the Polestar mark WaypointUI keeps on it. Otherwise, after a reload, the pin counts as Polestar's when it lies right at Polestar's destination or at the end of the leg under way.\n\n|cnRED_FONT_COLOR:Not together with WaypointUI's \"Track Polestar Waypoints\" (WaypointUI settings → Extensions → Polestar):|r WaypointUI then sets its own map pin at Polestar's target, which this option doesn't recognize as Polestar's, so you may see two pointers to the same place.",
+                name = "Hide the map pin's pointer",
+                arg = { warning = true },
+                desc = WARNING_COLOR .. "Experimental.|r Hide the User map pin pointer when Polestar sets a pin through \"Blizzard waypoint\" or its ground trail. After a reload, a pin at Polestar's destination or next stop may also count as Polestar's."
+                    .. (withWaypointUI and " CompassHUD recognizes pins WaypointUI marks as Polestar's.\n\n" .. WARNING_COLOR .. "If you also use \"Track Polestar Waypoints\" under WaypointUI -> Extensions -> Polestar, you may still see duplicate pointers.|r" or ""),
                 width = "full",
                 get = function() return Options.PolestarHidePin end,
                 set = function(_, value)
@@ -1358,18 +1385,20 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 end,
             },
             -- (steadied)
+            headerDirection = { type = "header", order = 25.5, name = "Direction" },
             steady = {
                 type = "toggle",
                 order = 26,
-                name = "Steadier direction |cnRED_FONT_COLOR:(experimental)|r",
-                desc = "Polestar's arrow aims at single points ahead on the path, and when that point jumps, the arrow sways, sometimes even on a straight road. With this on, the pointer points where the walking path leads over the next yards (see Look ahead), as the Shortest Path pointer does. Where there is no path to follow, small wobbles of Polestar's direction are smoothed out instead. Polestar's own arrow is not changed.",
+                name = "Steadier direction",
+                arg = { warning = true },
+                desc = WARNING_COLOR .. "Experimental.|r Smooth out sudden changes in direction by looking farther along the walking path. Without a path, smooth out small movements of the pointer. Polestar's own arrow is unchanged.",
                 width = "full",
             },
             lookAhead = {
                 type = "range",
                 order = 27,
-                name = "Look ahead",
-                desc = "How far along the path (in yards) the pointer looks to find the way: farther turns earlier into bends and ignores more small wiggles, nearer follows the path more closely. Before a sharp turn it points at the corner. 0: only the smoothing.",
+                name = "Look ahead (yards)",
+                desc = "Higher values anticipate bends and smooth out small turns. Lower values follow the path more closely. At sharp turns the pointer aims at the corner. Set to 0 for smoothing alone.",
                 min = 0, max = 100, step = 5,
                 width = "full",
                 disabled = function() return not Options.Pointers[pointerKey].steady end,
@@ -1380,43 +1409,51 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 type = "toggle",
                 order = 41,
                 name = "Floor hint",
-                desc = "When the target is on another floor (in a building, a cave, a city's levels), an arrow up or down in front of the distance, as on Polestar's arrow.",
+                desc = "Show an up or down arrow before the distance when the target is on another floor.",
                 width = "full",
             },
             roamHint = {
                 type = "toggle",
                 order = 42,
                 name = "Gathering areas",
-                desc = "Inside the area where the guide's step has you mine, gather herbs, skin or fish: the pointer shows the profession's icon, and what to do there (\"Roam Red Cloud Mesa for Copper Ore\") in place of the arrival time, as Polestar's arrow does.",
+                desc = "In a gathering area, show the profession icon and replace Arrival time with Polestar's instructions, such as \"Roam Red Cloud Mesa for Copper Ore\".",
                 width = "full",
             },
             escortHint = {
                 type = "toggle",
                 order = 43,
                 name = "Escorts",
-                desc = "While the character you escort is in sight: the pointer shows Polestar's escort icon and \"Stay with her\" (or him) in place of the arrival time, and stops turning, as Polestar's arrow does (the game doesn't tell where that character is).",
+                desc = "While the character you're escorting is in sight, hold the pointer steady, show the escort icon and replace Arrival time with Polestar's reminder to stay close.",
                 width = "full",
             },
-            -- the same setting as on the Speech tab
+            headerSpeech = {
+                type = "header",
+                order = 49,
+                name = "Speech",
+                hidden = function() return not speechOn() end,
+            },
             SpeechPolestar = {
                 type = "toggle",
-                order = 30,
+                order = 50,
                 name = "Use text to speech",
-                desc = "Read out where the pointer leads when it is in front of you, and again when it leads somewhere else (the same setting as on the Speech tab). Text to speech itself is turned on on the Speech tab.",
+                desc = "Read the destination aloud when you face the pointer. Read it again if the destination changes.",
                 width = "full",
-                disabled = function() return not Options.SpeechEnabled end,
+                disabled = function() return not speechOn() end,
                 get = function() return Options.SpeechPolestar end,
                 set = function(_, value) Options.SpeechPolestar = value end,
             },
         },
     }
     -- the marker sources' pages (Markers/PolestarIcons.lua) as tabs of their own
-    legPage.order, legPage.name = 20, "Leg end"
-    destinationPage.order, destinationPage.name = 25, "Destination"
+    local function asTab(page, order, name)
+        page.order, page.name = order, name
+    end
+    asTab(legPage, 20, "Leg end")
+    asTab(destinationPage, 25, "Destination")
     -- the leg end and the destination are shown at any distance: no scanning radius (they still
     -- fade with the distance)
     local function anyDistance(page, prefix, what)
-        local settings = page.args.Settings.args
+        local settings = page.args.Markers.args.Settings.args
         settings[prefix .. "Radius"] = nil
         if settings[prefix .. "OpacityDescription"] then
             settings[prefix .. "OpacityDescription"].name = "The " .. what .. " is shown at any distance; it fades from the maximum to the minimum opacity as it gets farther away."
@@ -1424,7 +1461,25 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
     end
     anyDistance(legPage, "PolestarLegEnd", "leg end")
     anyDistance(destinationPage, "PolestarDestination", "destination")
-    iconsPage.order, iconsPage.name = 30, "Minimap icons"
+    asTab(iconsPage, 30, "Minimap icons")
+    local arrowPage = {
+        type = "group",
+        order = 10,
+        name = "Arrow",
+        childGroups = "tab",
+        get = function(info) return Options.Pointers[pointerKey][info[#info]] end,
+        set = function(info, value)
+            Options.Pointers[pointerKey][info[#info]] = value
+            Addon:UpdateHUDSettings()
+        end,
+        args = {
+            Settings = general,
+            Textures = textures,
+            Texts = texts,
+            copyFrom = pointerOptions.args.copyFrom,
+        },
+    }
+    addPageSwitch(arrowPage, "enabled", nil, pointerKey)
     return {
         type = "group",
         order = 1100, -- with the marker sources (alphabetically)
@@ -1433,24 +1488,10 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
         hidden = function() return not polestarLoaded() end,
         -- (the sources' tabs keep the Tracking page's get and set)
         args = {
-            Arrow = {
-                type = "group",
-                order = 10,
-                name = "Arrow",
-                childGroups = "tab",
-                get = function(info) return Options.Pointers[pointerKey][info[#info]] end,
-                set = function(info, value)
-                    Options.Pointers[pointerKey][info[#info]] = value
-                    Addon:UpdateHUDSettings()
-                end,
-                args = {
-                    Settings = general,
-                    Textures = textures,
-                    Texts = texts,
-                },
-            },
+            Arrow = arrowPage,
             LegEnd = legPage,
             Destination = destinationPage,
+            MapPin = pinPage,
             Icons = iconsPage,
         },
     }

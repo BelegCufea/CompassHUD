@@ -5,7 +5,6 @@ local ADDON_NAME, Addon = ...
 -- shared environment of the addon's files (see Init.lua)
 setfenv(1, Addon.env)
 
-local AceConfigDialog = LibStub("AceConfigDialog-3.0")
 local EventRegistry = EventRegistry
 
 local overlay
@@ -15,12 +14,6 @@ local COLOR_HOVER = { r = 0.45, g = 0.75, b = 1, fill = 0.45 }
 local function setOverlayColor(color)
     overlay:SetBackdropColor(color.r, color.g, color.b, color.fill)
     overlay:SetBackdropBorderColor(color.r, color.g, color.b, 1)
-end
-
-local function openOptions()
-    local name = Addon.CONST.METADATA.NAME
-    AceConfigDialog:Open(name)
-    AceConfigDialog:SelectGroup(name, "Tabs", "Settings")
 end
 
 local function createOverlay()
@@ -43,7 +36,7 @@ local function createOverlay()
         setOverlayColor(COLOR_HOVER)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(Addon.CONST.METADATA.NAME)
-        GameTooltip:AddLine("Drag to move, click to open the options.", 1, 1, 1)
+        GameTooltip:AddLine("Drag to move. Click to open Size & visibility.", 1, 1, 1)
         GameTooltip:Show()
     end)
     overlay:SetScript("OnLeave", function()
@@ -64,7 +57,7 @@ local function createOverlay()
         if self.dragged then
             self.dragged = false
         elseif button == "LeftButton" then
-            openOptions()
+            Addon:OpenOptions("position")
         end
     end)
     overlay:Hide()
@@ -96,12 +89,19 @@ local function onEditModeExit()
     Addon:SetVisibility(shouldShowHUD())
 end
 
+-- The addon is turned off (OnDisable)
+leaveEditMode = onEditModeExit
+
 local registered = false
 
 -- Called from OnEnable; clients without Edit Mode keep the addon's own unlock/drag only.
 function registerEditMode()
-    if registered or not (EventRegistry and EditModeManagerFrame) then return end
-    EventRegistry:RegisterCallback("EditMode.Enter", onEditModeEnter, Addon)
-    EventRegistry:RegisterCallback("EditMode.Exit", onEditModeExit, Addon)
-    registered = true
+    if not (EventRegistry and EditModeManagerFrame) then return end
+    if not registered then
+        EventRegistry:RegisterCallback("EditMode.Enter", onEditModeEnter, Addon)
+        EventRegistry:RegisterCallback("EditMode.Exit", onEditModeExit, Addon)
+        registered = true
+    end
+    -- turned on while Edit Mode is open
+    if EditModeManagerFrame:IsShown() then onEditModeEnter() end
 end

@@ -106,7 +106,7 @@ local function call(source, fn, ...)
     geterrorhandler()(result)
     if source.errors >= MAX_ERRORS and not source.failed then
         source.failed = true
-        Addon:Print(string.format("The marker source \"%s\" kept failing and is turned off until the next /reload.", source.publicName))
+        Addon:Print(string.format("CompassHUD turned off \"%s\" after repeated errors. Reload the UI to try again.", source.publicName))
         restyleMarkerSource(source)
     end
     return false
@@ -222,8 +222,8 @@ end
 
 local OPTION_TYPES = { toggle = true, select = true, multiselect = true, range = true }
 
--- AceConfig options for a source's own settings ('options' list), on the General tab after the
--- shared toggles. Their defaults go into 'defaults'. An option with 'look' (not a multiselect) is part
+-- AceConfig options for a source's own settings ('options' list), on the General tab after
+-- "Enabled". Their defaults go into 'defaults'. An option with 'look' (not a multiselect) is part
 -- of the looks (Looks.lua: shared, reset by a ready-made look): source.optionKeys[key] = "look", else
 -- "other".
 local function sourceOptionArgs(source, handle, options, defaults)
@@ -236,6 +236,10 @@ local function sourceOptionArgs(source, handle, options, defaults)
         end
         source.optionKeys[key] = (option.look and kind ~= "multiselect") and "look" or "other"
         local name = source.prefix .. key
+        -- a heading above it; the options after it stay under it until the next one
+        if type(option.section) == "string" then
+            args["Header" .. name] = { type = "header", order = 13.995 + index / 100, name = option.section }
+        end
         local onChange = protect(source, option.onChange)
         local function changed()
             handle:Rescan()
@@ -243,7 +247,14 @@ local function sourceOptionArgs(source, handle, options, defaults)
             Addon:UpdateHUDSettings()
         end
         local values = option.values
-        if type(values) == "function" then values = protect(source, values) end
+        if type(values) == "function" then
+            local counted = protect(source, values)
+            values = function(...)
+                -- (only a question, maybe while the list is hidden: like 'disabled' below)
+                if optionProbe and not source.failed then return option.values(...) end
+                return counted(...)
+            end
+        end
         local arg = {
             type = kind,
             order = 14 + index / 100,
@@ -252,10 +263,22 @@ local function sourceOptionArgs(source, handle, options, defaults)
             width = "full",
             values = values,
         }
+        -- marked like CompassHUD's own experimental options (docs/OPTIONS.md)
+        if option.experimental == true then
+            arg.arg = { warning = true }
+            arg.desc = WARNING_COLOR .. "Experimental.|r" .. (type(option.desc) == "string" and " " .. option.desc or "")
+        end
         -- hidden while it returns true (e.g. a setting that only matters when another is on;
         -- hideUnusableOptions turns 'disabled' into 'hidden')
         local disabled = protect(source, option.disabled)
-        if disabled then arg.disabled = function() return disabled(handle) and true or false end end
+        if disabled then
+            arg.disabled = function()
+                -- asked with a setting changed only for the question (withValue, OptionsSearch.lua): an
+                -- error says nothing about the source as it is, so it isn't counted
+                if optionProbe and not source.failed then return option.disabled(handle) and true or false end
+                return disabled(handle) and true or false
+            end
+        end
         if kind == "range" then
             local min = type(option.min) == "number" and option.min or 0
             local max = type(option.max) == "number" and option.max or 1
@@ -354,45 +377,38 @@ function API.RegisterMarkerSource(def)
     end
     source.defaults = defaults
     local speech = type(def.speech) == "table" and def.speech or {}
-    -- the same order for all: the Speech tab and Tracking list them alphabetically
-    source.speech = {
-        order = 100,
-        default = speech.default and true or false,
-        name = speech.name or name,
-        desc = speech.desc or ("The markers shown by Tracking -> " .. name .. " (turn them on there)."),
-    }
+    -- (no name here: its toggles are made below)
+    source.speech = { default = speech.default and true or false }
 
     registerMarkerSource(source)
     source.throttle = math.huge -- scan on the first update
 
+    -- (not hidden when the source failed: its page may hold more, e.g. TomTom's crazy arrow tab)
+    local function unavailable()
+        if not def.isAvailable then return false end
+        local ok, available = pcall(def.isAvailable)
+        return ok and not available
+    end
+    local speechName = type(speech.name) == "string" and speech.name or nil
+    local speechDesc = type(speech.desc) == "string" and speech.desc or nil
     source.optionsPage = markerModuleOptions(id, {
         name = name,
         order = 1100,
         description = type(def.description) == "string" and def.description or "",
-        -- (not hidden when the source failed: its page may hold more, e.g. TomTom's crazy arrow tab)
-        hidden = function()
-            if not def.isAvailable then return false end
-            local ok, available = pcall(def.isAvailable)
-            return ok and not available
-        end,
+        hidden = unavailable,
         enabledDesc = def.enabledDesc,
         what = type(def.what) == "string" and def.what or "marker",
         titleHeader = type(def.titleHeader) == "string" and def.titleHeader or "Name",
         extraArgs = extraArgs,
+        speechName = speechName,
+        speechDesc = speechDesc,
     })
-    -- its "Use supertracker keybinding" also on Tracking -> Shared settings -> Supertrack keybind (Options.lua)
-    supertrackSourceArgs[id .. "Supertrack"] = {
-        type = "toggle",
-        order = 100, -- alphabetically, like the Speech tab
-        name = name,
-        desc = "The markers shown by Tracking -> " .. name .. " (the same setting as on its page).",
-        width = 1,
-        hidden = source.optionsPage.hidden,
-    }
+    addAddonSpeech(markerSpeechOption(source), name .. (speechName and " (" .. speechName .. ")" or ""), speechDesc or "Read out these markers when you face them.", unavailable)
 
     -- registered after CompassHUD set up its settings (another addon): add them now
     if Addon.db then
         Addon.db:RegisterDefaults(Addon.Defaults)
+        source.optionsPage.order = ADDON_PAGE_ORDER -- (OptionsLayout.lua: among the others, A to Z)
         TrackingOption.args[id] = source.optionsPage
         hideUnusableOptions(source.optionsPage) -- (Options.lua; the others got it at setup)
         AceConfigRegistry:NotifyChange(Addon.CONST.METADATA.NAME)

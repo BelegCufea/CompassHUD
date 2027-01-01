@@ -270,14 +270,19 @@ function getPointerCategory(questID, questType)
         local questIndex = GetLogIndexForQuestID(questID)
         if not questIndex then return questUnknown end
         local questInfo = GetQuestInfo(questIndex)
-        category = (questInfo and questInfo.frequency + 100) or category
+        category = (questInfo and questInfo.frequency and questInfo.frequency + 100) or category
+        -- (repeatable without a fixed time: no pointer type of its own, shown as a quest)
+        if not questPointers[category] then category = Enum.QuestClassification.Normal end
     end
     return category
 end
 
+function pointerTypeOfCategory(category)
+    return questPointerIdent .. (questPointers[category] and category or questUnknown)
+end
+
 function getPointerType(questID, questType)
-    local questClassification = getPointerCategory(questID, questType)
-    return questPointerIdent .. (questPointers[questClassification] and questClassification or questUnknown)
+    return pointerTypeOfCategory(getPointerCategory(questID, questType))
 end
 
 function isTask(questID)
@@ -309,6 +314,8 @@ function updateSuperTrackedTexture(activeID)
     local questPoint = activeID and supertrackTargets[activeID]
     local frame = questPoint and questPoint.frame
     local options = frame and Options.Pointers[frame.pointerType]
+    -- (a pointer type turned off keeps the frame it had, but changes nothing)
+    if options and not options.enabled then options = nil end
     local moreArgs = questPoint and questPoint.moreArgs
     local icon = SuperTrackedFrame.Icon
     -- Polestar's map pin in Polestar's look (Markers/Polestar.lua): before the pointer's own
@@ -445,6 +452,9 @@ function updateSuperTrackedTexture(activeID)
     STtexture.applied = true
 end
 
+-- A marker's size can be 0, and the game refuses a font of height 0 with an error
+local MIN_FONT_HEIGHT = 0.1
+
 -- Applies font to a pointer text: its own custom font if enabled, else the global pointer font if enabled, else GameFontNormal.
 -- Pass color = false to leave the text color untouched (caller sets it).
 function setPointerFont(fontString, scale, custom, font, size, flags, color)
@@ -453,14 +463,14 @@ function setPointerFont(fontString, scale, custom, font, size, flags, color)
             font, size, flags, color = Options.PointerFont, Options.PointerFontSize, Options.PointerFontFlags, (color ~= false) and Options.PointerFontColor
         else
             local gameFont, gameSize, gameFlags = GameFontNormal:GetFont()
-            fontString:SetFont(gameFont, gameSize * scale, gameFlags)
+            fontString:SetFont(gameFont, math.max(gameSize * scale, MIN_FONT_HEIGHT), gameFlags)
             if color ~= false then
                 fontString:SetTextColor(GameFontNormal:GetTextColor())
             end
             return
         end
     end
-    fontString:SetFont(LSM:Fetch("font", font), size * scale, flags)
+    fontString:SetFont(LSM:Fetch("font", font), math.max(size * scale, MIN_FONT_HEIGHT), flags)
     if color then
         fontString:SetTextColor(color.r, color.g, color.b, color.a)
     end
@@ -983,8 +993,9 @@ end
 --                coordinates), radius: the scanning radius in yards (markerRadius)
 --   defaults     the source's setting defaults that differ from markerSourceDefaults, or that only
 --                it has, by name without the prefix (e.g. { Radius = 150, Supertrack = false })
---   speech       { name, desc, order, default }: its toggle on the Speech tab (What to read out),
---                setting Speech<prefix> or speechOption (optional)
+--   speech       { default, name, desc, order }: whether it can be read out, setting Speech<prefix>
+--                or speechOption (optional). With a name its toggle is on the Speech page (What to
+--                read out); those of other addons get it from API.lua, there and on their own page.
 --   supertrack   function(node) -> true when it tracked the node its own way (optional; else the
 --                supertrack keybinding uses the game's tracking, see supertrackPOITrack)
 --   title, bypassesRadius, staysOnHUD  optional, see markerTitle and drawMarkerNodes
@@ -1002,15 +1013,15 @@ function registerMarkerSource(source)
     if speech then
         local key = markerSpeechOption(source)
         Addon.Defaults.profile[key] = speech.default
-        local isAvailable = source.isAvailable
-        speechSourceArgs[key] = {
-            type = "toggle",
-            order = speech.order,
-            name = speech.name,
-            desc = speech.desc,
-            width = 1,
-            hidden = isAvailable and function() return not isAvailable() end,
-        }
+        if speech.name then
+            speechSourceArgs[key] = {
+                type = "toggle",
+                order = speech.order,
+                name = speech.name,
+                desc = speech.desc,
+                width = 1,
+            }
+        end
     end
     source.nodes = source.nodes or {}
     source.framePool = source.framePool or {}
@@ -1022,6 +1033,14 @@ end
 
 local function markerSourceOn(source)
     return Options[source.prefix .. "Enabled"] and not source.failed and (not source.isAvailable or source.isAvailable())
+end
+
+-- Is a marker source on whose markers can stay at the HUD's edge (staysOnHUD)?
+function markersCanStay()
+    for _, source in ipairs(markerModules) do
+        if source.staysOnHUD and markerSourceOn(source) then return true end
+    end
+    return false
 end
 
 -- The node a scan reports under 'key', if it already has one; it is kept by this scan.
@@ -1092,7 +1111,10 @@ end
 -- Scans the source when its interval has passed (nodes not reported again give their frame back),
 -- then places its nodes on the HUD.
 function setMarkerSourceNodes(source)
-    if not markerSourceOn(source) then return end
+    if not markerSourceOn(source) then
+        source.heading = nil -- (nothing of it can be faced)
+        return
+    end
     if source.throttle >= markerSetting(source, "Interval") then
         source.throttle = 0
         local x, y

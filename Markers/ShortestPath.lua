@@ -319,14 +319,13 @@ function updateShortestPathTarget()
     if target.frame then target.frame.pathRest = walk.rest[aim] end
 end
 
--- The Shortest Path page under Tracking, laid out like the other addons' pages: General
--- (on/off), and the pointer type's own Textures and Texts tabs ('pointerOptions', built with the
+-- The Shortest Path page under Tracking, laid out like the other addons' pages: its on/off,
+-- the General tab, and the pointer type's own Textures and Texts tabs ('pointerOptions', built with the
 -- other pointer types in Options.lua; they read and write Options.Pointers[pointerKey] themselves).
 function shortestPathOptionsPage(pointerKey, pointerOptions)
     local textures = pointerOptions.args.Textures
     local texts = pointerOptions.args.Texts
-    -- (on the General tab here; the SuperTracker diamond is the game's target's, not this one's)
-    textures.args.enabled = nil
+    -- (the SuperTracker diamond is the game's target's, not this one's)
     textures.args.stRetexture = nil
     -- a journey has no turn-in: only the progress pointer's texture
     for _, key in ipairs({ "headerTurnIn", "atlasAltIDPreview", "atlasAltID", "textureAltScale",
@@ -347,13 +346,13 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
         end,
     }
     textures.order, texts.order = 20, 30
-    return {
+    local page = {
         type = "group",
         order = 1100, -- with the marker sources (alphabetically)
         name = "Shortest Path",
         childGroups = "tab",
         hidden = function() return not shortestPathLoaded() end,
-        get = function(info) return Options.Pointers[pointerKey][info[#info]] end,
+        get =function(info) return Options.Pointers[pointerKey][info[#info]] end,
         set = function(info, value)
             Options.Pointers[pointerKey][info[#info]] = value
             Addon:UpdateHUDSettings()
@@ -367,15 +366,14 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
                     ModuleDescription = {
                         type = "description",
                         order = 0,
-                        name = "|cnACCOUNT_WIDE_FONT_COLOR:Shortest Path Forever's journey as a pointer that follows the walking path bend by bend, like its direction arrow.|r\n",
+                        name = "|cnACCOUNT_WIDE_FONT_COLOR:Follow your Shortest Path Forever journey on the compass. The pointer follows the walking path around bends.|r\n",
                         fontSize = "medium",
                     },
-                    enabled = { type = "toggle", order = 10, name = "Enabled", width = 1.2 },
                     lookAhead = {
                         type = "range",
                         order = 20,
-                        name = "Look ahead",
-                        desc = "How far along the path (in yards) the pointer looks to find the way: farther turns earlier into bends and ignores more small wiggles, nearer follows the path more closely. Before a sharp turn it points at the corner. 0: it points at the next bend.",
+                        name = "Look ahead (yards)",
+                        desc = "Higher values anticipate bends and smooth out small turns. Lower values follow the path more closely. At sharp turns the pointer aims at the corner. Set to 0 to point at the next bend.",
                         min = 0, max = 100, step = 5,
                         width = "full",
                     },
@@ -383,6 +381,9 @@ function shortestPathOptionsPage(pointerKey, pointerOptions)
             },
             Textures = textures,
             Texts = texts,
+            copyFrom = pointerOptions.args.copyFrom,
         },
     }
+    addPageSwitch(page, "enabled", nil, pointerKey)
+    return page
 end

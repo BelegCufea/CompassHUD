@@ -55,7 +55,7 @@ poiNodes = registerMarkerSource({
         order = 20,
         default = true,
         name = "Minimap icons",
-        desc = "The icons shown by Tracking -> Minimap icons (turn them on there).",
+        desc = "Read out minimap icons you face. Enable them on the Minimap icons page.",
     },
     -- tracked = the icon the supertrack keybinding set a user waypoint for (supertrackPOITrack)
 })
@@ -334,13 +334,31 @@ local function faceTrackedIcon()
             best, bestModule = node, module
         end
     end
+    -- in front of the player and on the part of the way around the compass shows, not beside or behind
+    -- (the edge of the field of view itself is outside, as where the markers are drawn)
+    local angle = best and math.abs(best.angle)
+    if best and (angle > math.rad(Options.SupertrackDegrees) or angle >= math.rad(Options.Degrees / 2)) then
+        return nil
+    end
     return best, bestModule
 end
 
 function supertrackPOITrack()
-    if not player.uiMapID then return end
+    if not hudReady() then return end
 
-    local poi, module = faceTrackedIcon()
+    -- while the compass is hidden nothing is updated: where the player and the markers are now
+    -- (in an instance without a facing there is nothing to face)
+    if not HUD:IsShown() then
+        updatePlayerCoords()
+        for _, source in ipairs(markerModules) do source.throttle = math.huge end
+        setAllMarkerSources()
+    end
+    local poi, module
+    if player.uiMapID and not player.inInstance then poi, module = faceTrackedIcon() end
+    if not poi then
+        UIErrorsFrame:AddMessage("CompassHUD couldn't find a marker to track in front of you.", 1, 0.82, 0)
+        return
+    end
     -- a source with its own way of tracking (TomTom: the crazy arrow)
     if poi and module.supertrack and module.supertrack(poi) then
         return

@@ -1,3 +1,29 @@
+# Unreleased
+
+## New
+
+- **A new options window**: redesigned to make settings easier to find, with a search, a Back button and pictures in the icon lists. It opens on `Overview`, where you can turn the main features, or all of CompassHUD, on and off. Each supported addon you have loaded has its own page under `Addons`. Your settings carry over.
+
+## Changed
+
+- **Tracking key** (`Tracking key`, formerly the supertrack keybinding): picks the marker closest to the direction you're facing, within `Facing angle`.
+- **Polestar's map pin** (`Addons → Polestar → Map pin`): its look also works with the Polestar arrow off.
+- *For addon authors*: a marker source's options can have headings (`section`) and a warning mark (`experimental`) ([docs/API.md](docs/API.md)).
+
+## Removed
+
+- **The old compass picture** (`Use Custom compass` turned off): you get the default letters, degree numbers and ticks instead. Customize them under `Appearance → Directions`.
+
+## Fixed
+
+- **Profiles**: switching to a profile with another compass size no longer moves the compass.
+- **TomTom's crazy arrow** (`Addons → TomTom → Crazy arrow`): turning the pointer on shows the current waypoint right away, and the pointer no longer disappears while TomTom's arrow is still there.
+- **Pointers turned off** (`Tracked target → Pointers`): no longer change the icon on the waypoint diamond.
+- **WaypointUI** (`Addons → WaypointUI`): its own icon comes back right away when CompassHUD stops replacing it.
+- **Tracking key**: also works from your current position while the compass is hidden.
+- **Changing settings in combat**: no longer causes a "blocked action" message. A change to `When the compass shows` takes effect after the fight.
+- **Marker size 0**: no longer causes an error.
+
 # v2.6.3 (31.12.2026)
 
 ## New

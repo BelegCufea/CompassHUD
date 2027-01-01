@@ -86,12 +86,14 @@ local function scanGatherLite(scan)
     end
 end
 
+-- The page is named after the one that is used (both are loaded before CompassHUD, OptionalDeps)
+local USED_ADDON = C_AddOns.IsAddOnLoaded("GatherMate2") and "GatherMate2" or "GatherLite"
+
 CompassHUD.RegisterMarkerSource({
     id = "GatherMate",
-    name = "GatherMate2 / GatherLite",
-    description = "Shows gathering nodes from GatherMate2, or from GatherLite when GatherMate2 is not loaded. Which node types is decided by the addon's own settings.",
+    name = USED_ADDON,
+    description = "Show gathering nodes from " .. USED_ADDON .. ". Choose which types to show in " .. USED_ADDON .. "'s settings.",
     what = "node",
-    titleHeader = "Node name",
     -- GatherMate2 if loaded, else GatherLite
     isAvailable = function() return (GatherMate2 or GatherLite) and true or false end,
     -- full opacity (1/1, no fading) keeps the look from before the option existed; texts only on
@@ -110,11 +112,7 @@ CompassHUD.RegisterMarkerSource({
         ShowTTA            = false,
         ShowTitle          = false,
     },
-    speech = {
-        default = false,
-        name = "Gathering nodes",
-        desc = "The herbs, ores and other nodes shown by Tracking -> GatherMate2 / GatherLite (turn them on there).",
-    },
+    speech = { default = false },
 
     -- scan.radius: the minimap icons' "whole zone" (0) is taken as their fading distance
     scan = function(scan)

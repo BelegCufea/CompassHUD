@@ -187,6 +187,13 @@ local function ready()
     return true
 end
 
+-- Listens to what WaypointUI sets from login on, also while CompassHUD or the setting is off: what was
+-- set before our first change is what has to come back after it (OnInitialize, CompassHUD.lua).
+function listenToWaypointUI()
+    -- (frames not there yet: looked for again when they are needed)
+    if not ready() then state = nil end
+end
+
 local function sameColor(a, b)
     if a == nil or b == nil then return a == b end
     return a.r == b.r and a.g == b.g and a.b == b.b
@@ -235,19 +242,21 @@ WaypointUIOptions = {
     type = "group",
     order = 1100, -- with the marker sources (alphabetically)
     name = "WaypointUI",
+    arg = { switch = "WaypointUIEnabled" },
     hidden = function() return not waypointUILoaded() end,
     args = {
         ModuleDescription = {
             type = "description",
             order = 0,
-            name = "|cnACCOUNT_WIDE_FONT_COLOR:WaypointUI replaces the game's diamond for your tracked target with its own marker in the world, a label above it and an arrow at the screen edge. With this on, their icon shows the same texture CompassHUD puts on the game's diamond: the pointer's texture, or the target's own icon (a world quest's reward, round with a ring; a map pin's icon). Only for pointer types with \"Re-texture SuperTracker\" on (Supertracker → Pointers → the pointer type → Textures; by default the map pin and world quest pointers, and the supertrack keybind's waypoints). WaypointUI keeps its own frame around the icon. A map pin Polestar set gets Polestar's look instead: its icons and colors (Tracking → Polestar → Arrow → Textures).|r\n",
+            name = "|cnACCOUNT_WIDE_FONT_COLOR:WaypointUI shows your tracked target in the world, on a label above it and at the screen edge. Use the icon CompassHUD puts on the waypoint diamond there too; WaypointUI's frame stays. Turn on \"Use this icon on the waypoint diamond\" for each kind of target under Tracked target -> Pointers -> Icon. Pins placed with the tracking key have their own settings under Tracking key."
+                .. (polestarLoaded() and " For Polestar's pins, see Polestar -> Map pin." or "") .. "|r\n",
             fontSize = "medium",
         },
         WaypointUIEnabled = {
             type = "toggle",
             order = 1,
-            name = "Enable",
-            desc = "WaypointUI's icon for your tracked target (in the world, above it and at the screen edge) shows the pointer's texture instead of WaypointUI's own icon. Only for pointer types with \"Re-texture SuperTracker\" on (Supertracker → Pointers → the pointer type → Textures).",
+            name = "Enabled",
+            desc = "Use CompassHUD's waypoint diamond icon in WaypointUI whenever CompassHUD replaces the game's icon.",
             width = "full",
         },
     },

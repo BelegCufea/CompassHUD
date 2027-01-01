@@ -41,8 +41,6 @@ local LOOK_SETTINGS = {
     -- fade toward the edges
     "EdgeFade", "EdgeFadeStart", "EdgeFadeInner", "EdgeFadeOuter", "EdgeFadeCurve", "EdgeFadeFrame", "EdgeFadeCompass",
     "EdgeFadeLines", "EdgeFadeMarkers", "EdgeFadeGroup", "EdgeFadePointers", "EdgeFadeHeld",
-    -- compass strip: texture, or custom letters (CompassCustom*)
-    "UseCustomCompass", "CompassTextureTexture",
     -- heading box
     "HeadingTransparency", "HeadingBorder", "HeadingBorderThickness", "HeadingBorderColor",
     "HeadingBackground", "HeadingBackgroundColor", "HeadingCornerRadius", "HeadingFont", "HeadingFontSize",
@@ -106,7 +104,7 @@ local OTHER_SETTINGS = {
     "GroupShowAllZones", "GroupOffset", "GroupStay", "GroupScale", "GroupZoneOffset", "GroupZoneScale",
     "GroupPartyNameShow", "GroupPartyNameOffset", "GroupRaidNameShow", "GroupRaidNameOffset",
     "POITrackFilter", "POITrackQuestWhich", "POITrackQuestCurrentZone", "POITrackQuestIcon",
-    "POITrackWholeZone", "POITrackWQFilter", "POITrackWQWholeZone", "POITrackSTRetexture",
+    "POITrackWholeZone", "POITrackWQFilter", "POITrackWQWholeZone", "POITrackSTRetexture", "SupertrackDegrees",
     "POITrackWorldmapTexture",
 }
 
@@ -256,6 +254,7 @@ local function takeSnapshot()
 end
 
 local function restoreSnapshot(snapshot)
+    FlatUI.closeColorPicker() -- (its Cancel would put an old color back)
     for key, value in pairs(snapshot.keys) do
         Options[key] = copy(value)
     end
@@ -311,7 +310,6 @@ end
 -- The custom letters: main (N, E, S, W), secondary (NE, ...) and degrees, each { font, size,
 -- flags, color } or false (not shown).
 local function letterSettings(settings, main, secondary, degrees)
-    settings.UseCustomCompass = true
     for part, style in pairs({ Main = main, Secondary = secondary, Degrees = degrees }) do
         if style then
             settings["CompassCustom" .. part .. "Font"] = style.font
@@ -648,35 +646,35 @@ looks = {
     {
         id = "Clean",
         name = "Clean",
-        desc = "Flat and dark with a thin border, white and grey letters, no degree numbers. Fits modern and minimal interfaces.",
+        desc = "Flat and dark with a thin border, white and gray letters, no degree numbers. Fits modern and minimal interfaces.",
         settings = cleanSettings,
         text = WHITE_TEXT,
     },
     {
         id = "Fade",
         name = "Fade",
-        desc = "No frame: a dark band behind the letters that fades out to both sides, white letters.",
+        desc = "White letters on a dark band that fades at both edges. No frame.",
         settings = fadeSettings,
         text = WHITE_TEXT,
     },
     {
         id = "Horizon",
         name = "Horizon",
-        desc = "No frame: letters between two thin lines on a faint dark band, no degree numbers; everything on the compass fades away toward the sides.",
+        desc = "Two thin lines frame the letters on a faint dark band. The compass fades at both edges. No degree numbers.",
         settings = horizonSettings,
         text = WHITE_TEXT,
     },
     {
         id = "Glass",
         name = "Glass",
-        desc = "A dark band with a thin border, white and grey letters; the whole compass fades out toward the sides.",
+        desc = "A dark band with a thin border, white and gray letters. The whole compass fades out toward the sides.",
         settings = glassSettings,
         text = WHITE_TEXT,
     },
     {
         id = "Soft",
         name = "Soft",
-        desc = "A dark panel with rounded corners and a soft shadow instead of a border, white and grey letters.",
+        desc = "White and gray letters on a dark panel with rounded corners and a soft shadow. No border.",
         settings = softSettings,
         text = WHITE_TEXT,
     },
@@ -690,7 +688,7 @@ looks = {
     {
         id = "Night",
         name = "Night",
-        desc = "Dark glass with a cyan line below, cyan main letters.",
+        desc = "Dark glass with cyan cardinal directions and a cyan line along the bottom.",
         settings = nightSettings,
         text = { font = "Arial Narrow", size = 12, flags = "OUTLINE", color = rgb(0.80, 0.92, 0.96) },
     },
@@ -718,7 +716,7 @@ looks = {
     {
         id = "Forever",
         name = "Forever",
-        desc = "In the style of WoW: Forever: dark leather, copper trim and antique gold lettering.",
+        desc = "Dark leather, copper trim and antique gold lettering in the style of WoW: Forever.",
         settings = foreverSettings,
         text = FOREVER_TEXT,
     },
@@ -732,7 +730,7 @@ looks = {
     {
         id = "ElvUI",
         name = "ElvUI",
-        desc = "Matches your ElvUI: its pixel border and transparent backdrop, its font and accent color. Read from ElvUI when you apply it, so try it again after changing ElvUI's colors.",
+        desc = "Use ElvUI's pixel border, transparent backdrop, font and accent color. Try this look again after changing ElvUI's settings.",
         available = function() return elvUI() ~= nil end,
         settings = elvUISettings,
         text = elvUIText,
@@ -740,7 +738,7 @@ looks = {
     {
         id = "EllesmereUI",
         name = "EllesmereUI",
-        desc = "Matches EllesmereUI's default Clean theme: its dark, square panel with a thin border, its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its font or accent color.",
+        desc = "Use the dark square panel, thin border, font and accent color of EllesmereUI's default Clean theme. Try this look again after changing its font or accent color.",
         available = function() return ellesmere() ~= nil end,
         settings = function() return ellesmereSettings() end,
         text = ellesmereText,
@@ -748,7 +746,7 @@ looks = {
     {
         id = "EllesmereUISoft",
         name = "EllesmereUI Soft",
-        desc = "Matches EllesmereUI's Soft theme: its dark panel with rounded corners and a soft shadow, its font and accent color. Read from EllesmereUI when you apply it, so try it again after changing its theme.",
+        desc = "Use the rounded dark panel, soft shadow, font and accent color of EllesmereUI's Soft theme. Try this look again after changing its font or accent color.",
         available = function() return ellesmere() ~= nil end,
         settings = function() return ellesmereSettings("soft") end,
         text = ellesmereText,
@@ -756,7 +754,7 @@ looks = {
     {
         id = "EllesmereUIClass",
         name = "EllesmereUI Class",
-        desc = "Matches EllesmereUI's Class theme: its dark panel with a thin border in your class color, its font and accent color. The class color is the one of the character you apply it on.",
+        desc = "Use EllesmereUI's Class theme with its dark panel, font and accent color. The thin border uses the class color of the character applying the look.",
         available = function() return ellesmere() ~= nil end,
         settings = function() return ellesmereSettings("class") end,
         text = ellesmereText,
@@ -770,6 +768,7 @@ looks = {
 
 -- Puts a look into the current profile: every look setting to its default, then the look's own.
 function applyLook(look)
+    FlatUI.closeColorPicker() -- (its Cancel would put an old color back)
     local defaults = Addon.Defaults.profile
     for _, key in ipairs(lookKeys()) do
         Options[key] = copy(defaults[key])
@@ -795,7 +794,7 @@ function applyLook(look)
         Options.PointerFontColor = copy(text.color or Options.PointerFontColor)
     end
     if look.pointers then
-        applyTexturePreset(look.pointers)
+        applyTexturePreset(look.pointers, true)
     end
     -- single pointer type fields (an imported look)
     for typeKey, fields in pairs(look.pointerSettings or {}) do
@@ -829,6 +828,25 @@ local function serialize(value)
     return "{" .. table.concat(parts, ",") .. "}"
 end
 
+-- The strip could be a picture instead of letters (UseCustomCompass off, up to 2.6.3): a profile that used
+-- it gets the default letters, and so does its own look kept for "Restore" (migrateProfile).
+function dropCompassPicture()
+    local function toLetters(settings)
+        if settings.UseCustomCompass == false then
+            for key, value in pairs(Addon.Defaults.profile) do
+                if key:find("^CompassCustom") then settings[key] = copy(value) end
+            end
+        end
+        settings.UseCustomCompass, settings.CompassTextureTexture = nil, nil
+    end
+    toLetters(Options)
+    if Options.LookBackup then toLetters(Options.LookBackup.keys) end
+    -- without the two settings, or a kept look would count as changed and replace the player's own one
+    if Options.LookKept then
+        Options.LookKept = Options.LookKept:gsub(",UseCustomCompass=%a+", ""):gsub(",CompassTextureTexture=[^,}]*", "")
+    end
+end
+
 local function tryLook(look)
     if not lookTry then
         local snapshot = takeSnapshot()
@@ -846,6 +864,7 @@ local function tryLook(look)
 end
 
 local function keepLook()
+    FlatUI.closeColorPicker() -- (its Cancel would put an old color back)
     lookTry = nil
     Options.LookKept = serialize(takeSnapshot())
     refreshOptions()
@@ -887,11 +906,21 @@ local LibDeflate = LibStub("LibDeflate")
 -- The format's version: raised only when a look setting is renamed, removed or changes its meaning,
 -- with a conversion from the version before in LOOK_CONVERSIONS. A setting added to the look needs
 -- neither: an older look text lacks it (the default is used), an older CompassHUD skips it.
-local LOOK_FORMAT = 1
+local LOOK_FORMAT = 2
 local SHARE_PREFIX = "CompassHUD-Look:" .. LOOK_FORMAT .. ":"
 -- [version] = function(data) turning a look text's data { s = settings, p = pointer fields } of that
 -- version into the next one's
-local LOOK_CONVERSIONS = {}
+local LOOK_CONVERSIONS = {
+    -- the strip was a picture (UseCustomCompass off) or letters; now always letters
+    [1] = function(data)
+        if data.s.UseCustomCompass == false then
+            for key in pairs(data.s) do
+                if type(key) == "string" and key:find("^CompassCustom") then data.s[key] = nil end
+            end
+        end
+        data.s.UseCustomCompass, data.s.CompassTextureTexture = nil, nil
+    end,
+}
 local MAX_SHARE_LENGTH = 20000 -- characters of pasted text
 local MAX_STRING_SETTING = 300 -- characters of one text setting (font names, texture paths)
 
@@ -957,17 +986,20 @@ local function importLook(text)
     local version, body = text:match("^CompassHUD%-Look:(%d+):(.*)$")
     version = tonumber(version)
     if not version then
-        return nil, "That is not a CompassHUD look: it should start with " .. SHARE_PREFIX
+        return nil, "This doesn't look like a CompassHUD export. Paste the entire text, starting with CompassHUD-Look:"
+    end
+    if version < 1 then
+        return nil, "The look is incomplete or damaged. Copy the entire text and try again."
     end
     if version > LOOK_FORMAT then
-        return nil, "That look was made with a newer CompassHUD: update CompassHUD to import it."
+        return nil, "Update CompassHUD to import this look. It was created with a newer version."
     end
     local decoded = LibDeflate:DecodeForPrint(body)
     local inflated = decoded and LibDeflate:DecompressDeflate(decoded)
     local ok, data
     if inflated then ok, data = AceSerializer:Deserialize(inflated) end
     if not (ok and type(data) == "table") then
-        return nil, "The look text is damaged or incomplete: copy it again, all of it."
+        return nil, "The look is incomplete or damaged. Copy the entire text and try again."
     end
     -- an older look text: its settings as they are named and meant now
     for from = version, LOOK_FORMAT - 1 do
@@ -1009,67 +1041,28 @@ end
 
 local importedLook -- the look imported last ("Your own look" shows Keep/Revert while it is tried)
 
--- The export and import windows: a movable window with a large text box (AceGUI).
-local AceGUI = LibStub("AceGUI-3.0")
-local shareWindow
-
-local function closeShareWindow()
-    if shareWindow then
-        -- (OnClose releases it)
-        shareWindow:Hide()
-    end
-end
-
-local function openShareWindow(title, status)
-    closeShareWindow()
-    local window = AceGUI:Create("Frame")
-    window:SetTitle(title)
-    window:SetStatusText(status)
-    window:SetLayout("Fill")
-    window:SetWidth(520)
-    window:SetHeight(300)
-    window:EnableResize(false)
-    local box = AceGUI:Create("MultiLineEditBox")
-    box:SetLabel("")
-    window:AddChild(box)
-    window:SetCallback("OnClose", function(widget)
-        if shareWindow == widget then shareWindow = nil end
-        -- AceGUI reuses its widgets (also for other addons): give the button its own label back
-        box.button:SetText(ACCEPT)
-        AceGUI:Release(widget)
-    end)
-    shareWindow = window
-    return window, box
-end
-
--- Your current look as text, selected for copying.
+-- Your current look as text, selected for copying (FlatUI.textDialog, OptionsControls.lua).
 local function showExportWindow()
-    local text = exportLook()
-    local _, box = openShareWindow("CompassHUD: your look", "Ctrl+C to copy, then share or keep it. Only the look, never size, position or what the compass shows.")
-    box:DisableButton(true)
-    box:SetText(text)
-    -- whatever is typed into it, the box keeps showing the look
-    box:SetCallback("OnTextChanged", function(widget) widget:SetText(text); widget:HighlightText() end)
-    box:SetFocus()
-    box:HighlightText()
+    FlatUI.textDialog({
+        title = "Your look",
+        note = "Press Ctrl+C to copy your look. Compass size, position and tracking choices aren't included.",
+        text = exportLook(),
+    })
 end
 
 -- A box to paste a shared look into; Try tries it like the other looks.
 local function showImportWindow()
-    local window, box = openShareWindow("CompassHUD: use a shared look", "Paste a look (Ctrl+V), then Try.")
-    box.button:SetText("Try")
-    box:DisableButton(false)
-    box:SetCallback("OnEnterPressed", function(_, _, text)
-        local look, result = importLook(text)
-        if not look then
-            window:SetStatusText("|cnRED_FONT_COLOR:" .. result .. "|r")
-            return
-        end
-        importedLook = look
-        closeShareWindow()
-        tryLook(look)
-    end)
-    box:SetFocus()
+    FlatUI.textDialog({
+        title = "Use a shared look",
+        note = "Press Ctrl+V to paste a look, then select Try.",
+        button = "Try",
+        done = function(text)
+            local look, result = importLook(text)
+            if not look then return result end
+            importedLook = look
+            tryLook(look)
+        end,
+    })
 end
 
 ------------------------------------------------------------------------------------------------
@@ -1083,7 +1076,7 @@ local PREVIEW_BACKGROUNDS = {
     Sand   = { name = "Sand", color = { 0.80, 0.68, 0.45 } },
     Sky    = { name = "Sky", color = { 0.45, 0.65, 0.85 } },
     Grass  = { name = "Grass", color = { 0.30, 0.45, 0.20 } },
-    Stone  = { name = "Stone (mid grey)", color = { 0.45, 0.45, 0.45 } },
+    Stone  = { name = "Stone (medium gray)", color = { 0.45, 0.45, 0.45 } },
     Night  = { name = "Night (dark)", color = { 0.04, 0.05, 0.08 } },
     Marble = { name = "Marble (light texture)", texture = [[Interface\FrameGeneral\UI-Background-Marble]] },
     Rock   = { name = "Rock (dark texture)", texture = [[Interface\FrameGeneral\UI-Background-Rock]] },
@@ -1298,6 +1291,15 @@ local function setLookSamples(on)
     updateHUD(true)
 end
 
+-- The addon is turned off (OnDisable): nothing of it stays on the screen
+function dropLookPreview()
+    setPreviewBackground("Off")
+    if lookSamples then setLookSamples(false) end
+end
+
+-- (both controls need the compass on the screen)
+local function noPreview() return not Addon:IsEnabled() end
+
 ------------------------------------------------------------------------------------------------
 -- The Looks tab: a row per look with Try; while it is being tried, Keep and Revert in its row.
 ------------------------------------------------------------------------------------------------
@@ -1310,20 +1312,21 @@ local looksArgs = {
     LooksDesc = {
         type = "description",
         order = 1,
-        name = "|cnACCOUNT_WIDE_FONT_COLOR:Ready-made looks for the whole compass: frame, letters, fonts, colors and pointer textures. They don't change its size, position or what it shows. Try one: it is shown on the compass right away, then Keep it or Revert to the look you had. Tweak it further in the other tabs.|r\n",
+        name = "|cnACCOUNT_WIDE_FONT_COLOR:Looks change the frame, directions, fonts, colors and pointer icons. Your compass size, position and tracking choices stay the same. Select Try to preview a look, then Keep or Revert. Customize it further on the other pages.|r\n",
         fontSize = "medium",
     },
     PreviewBackground = {
         type = "select",
         order = 2,
         name = "Preview background",
-        desc = "A plain background behind the compass and its texts, to see how a look reads on light, dark or busy surroundings. Only while you choose looks: it is not saved and goes away with Off or /reload.",
+        desc = "Preview the compass against a light, dark or textured background. The background stays until you select Off, turn off CompassHUD or reload the UI.",
         values = function()
             local values = {}
             for key, background in pairs(PREVIEW_BACKGROUNDS) do values[key] = background.name end
             return values
         end,
         sorting = PREVIEW_ORDER,
+        hidden = noPreview,
         get = function() return previewChoice end,
         set = function(_, key) setPreviewBackground(key) end,
     },
@@ -1332,8 +1335,8 @@ local looksArgs = {
         type = "toggle",
         order = 3,
         name = "Sample markers",
-        desc = "(Debug) The compass faces north and shows a fixed sample pointer and markers instead of the real ones, styled with the current look. For pictures of the looks; not saved, Off or /reload brings the real ones back.",
-        hidden = function() return not Options.Debug end,
+        desc = "(Debug) Fix the heading at 22° and show sample markers for screenshots. Turn this off or reload the UI to return to live markers.",
+        hidden = function() return not Options.Debug or noPreview() end,
         get = function() return lookSamples end,
         set = function(_, value) setLookSamples(value) end,
     },
@@ -1346,17 +1349,20 @@ local looksArgs = {
         name = function()
             return trying(importedLook) and "Your own look  |cnGREEN_FONT_COLOR:(trying a shared look)|r" or "Your own look"
         end,
+        arg = { center = true },
         args = {
             Desc = {
                 type = "description",
                 order = 1,
-                name = "Restore brings back the look you had before you first tried one here, also after you kept another. Export shows your current look as text to share or keep; Import tries a look someone shared.",
+                name = "Restore brings back your saved look, even after you keep a preset. Export shows your current look as shareable text. Import lets you try a shared look.",
                 fontSize = "medium",
             },
             Restore = {
                 type = "execute",
                 order = 2,
                 name = "Restore",
+                confirm = true,
+                confirmText = "Bring back your saved look? This replaces the look the compass has now.",
                 func = restoreOwnLook,
                 hidden = function() return not Options.LookBackup or trying(importedLook) end,
             },
@@ -1364,7 +1370,6 @@ local looksArgs = {
                 type = "execute",
                 order = 3,
                 name = "Keep",
-                desc = "Keep the shared look.",
                 func = keepLook,
                 hidden = function() return not trying(importedLook) end,
             },
@@ -1401,6 +1406,7 @@ for index, look in ipairs(looks) do
         inline = true,
         name = function() return trying(look) and (look.name .. "  |cnGREEN_FONT_COLOR:(trying)|r") or look.name end,
         hidden = look.available and function() return not look.available() end,
+        arg = { center = true },
         args = {
             -- Media\Looks\<id>.tga: the compass with sample markers on the Sky preview background
             -- (made from docs/looks/<id>.png, see TODO.md); a look without one sets picture = false
@@ -1409,8 +1415,8 @@ for index, look in ipairs(looks) do
                 order = 0.5,
                 name = "",
                 image = [[Interface\AddOns\]] .. ADDON_NAME .. [[\Media\Looks\]] .. look.id,
-                imageWidth = 384,
-                imageHeight = 96,
+                imageWidth = 512, -- (the file's own size: any other looks blurred)
+                imageHeight = 128,
                 width = "full",
             } or nil,
             Desc = {
@@ -1431,7 +1437,6 @@ for index, look in ipairs(looks) do
                 type = "execute",
                 order = 3,
                 name = "Keep",
-                desc = "Keep this look.",
                 func = keepLook,
                 hidden = function() return not trying(look) end,
             },
