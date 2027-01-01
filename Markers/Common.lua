@@ -452,6 +452,9 @@ function updateSuperTrackedTexture(activeID)
     STtexture.applied = true
 end
 
+-- A marker's size can be 0, and the game refuses a font of height 0 with an error
+local MIN_FONT_HEIGHT = 0.1
+
 -- Applies font to a pointer text: its own custom font if enabled, else the global pointer font if enabled, else GameFontNormal.
 -- Pass color = false to leave the text color untouched (caller sets it).
 function setPointerFont(fontString, scale, custom, font, size, flags, color)
@@ -460,14 +463,14 @@ function setPointerFont(fontString, scale, custom, font, size, flags, color)
             font, size, flags, color = Options.PointerFont, Options.PointerFontSize, Options.PointerFontFlags, (color ~= false) and Options.PointerFontColor
         else
             local gameFont, gameSize, gameFlags = GameFontNormal:GetFont()
-            fontString:SetFont(gameFont, gameSize * scale, gameFlags)
+            fontString:SetFont(gameFont, math.max(gameSize * scale, MIN_FONT_HEIGHT), gameFlags)
             if color ~= false then
                 fontString:SetTextColor(GameFontNormal:GetTextColor())
             end
             return
         end
     end
-    fontString:SetFont(LSM:Fetch("font", font), size * scale, flags)
+    fontString:SetFont(LSM:Fetch("font", font), math.max(size * scale, MIN_FONT_HEIGHT), flags)
     if color then
         fontString:SetTextColor(color.r, color.g, color.b, color.a)
     end

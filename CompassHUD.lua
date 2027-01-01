@@ -651,20 +651,27 @@ function Addon:SetVisibility(visible)
     end
 end
 
--- The game's visibility driver gets the Visibility condition (none while the addon is off), only when it
--- changed. In combat the game blocks that: it is done once the fight is over.
-local driverCondition
+-- What the game blocks in combat is done once the fight is over
 local afterCombat = CreateFrame("Frame")
 afterCombat:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_REGEN_ENABLED")
     updateVisibilityDriver()
+    updateQuestieAreas() -- (Glow.lua)
 end)
+
+function waitForCombatEnd()
+    afterCombat:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
+
+-- The game's visibility driver gets the Visibility condition (none while the addon is off), only when it
+-- changed.
+local driverCondition
 
 function updateVisibilityDriver()
     local condition = Addon:IsEnabled() and Options.Visibility or nil
     if condition == driverCondition then return end
     if InCombatLockdown() then
-        afterCombat:RegisterEvent("PLAYER_REGEN_ENABLED")
+        waitForCombatEnd()
         return
     end
     if driverCondition then UnregisterAttributeDriver(HUD, "state-hudvisibility") end

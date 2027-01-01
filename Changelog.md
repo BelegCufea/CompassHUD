@@ -22,6 +22,7 @@
 - **WaypointUI** (`Addons → WaypointUI`): its own icon comes back right away when CompassHUD stops replacing it.
 - **Tracking key**: also works from your current position while the compass is hidden.
 - **Changing settings in combat**: no longer causes a "blocked action" message. A change to `When the compass shows` takes effect after the fight.
+- **Marker size 0**: no longer causes an error.
 
 # v2.6.3 (31.12.2026)
 

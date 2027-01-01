@@ -183,6 +183,7 @@ end
 -- or the glow off puts back what
 -- Questie itself would have: on for its "Blizzard" theme (objectives off), off otherwise.
 local questieThemeHooked
+local questieAreasOn = false
 
 function glowQuestieAvailable()
     return C_AddOns.IsAddOnLoaded("Questie") and true or false
@@ -207,7 +208,8 @@ local function applyQuestieAreas(restore)
         if ok and type(utils) == "table" and type(utils.ExecuteTheme) == "function" then
             questieThemeHooked = true
             hooksecurefunc(utils, "ExecuteTheme", function()
-                if questieAreasWanted() then applyQuestieAreas() end
+                questieAreasOn = false -- (so they are switched on again)
+                updateQuestieAreas()
             end)
         end
     end
@@ -215,10 +217,14 @@ end
 
 -- Switches the areas on or back when that changed: this option, the glow or the profile (called with
 -- every change of a setting, Addon:UpdateHUDSettings, so also at login)
-local questieAreasOn = false
 function updateQuestieAreas()
     local wanted = questieAreasWanted()
     if wanted == questieAreasOn or not glowQuestieAvailable() then return end
+    -- quest trackers redraw at once when the game's setting changes, item buttons included: blocked in combat
+    if InCombatLockdown() then
+        waitForCombatEnd()
+        return
+    end
     questieAreasOn = wanted
     applyQuestieAreas(not wanted)
 end
