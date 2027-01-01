@@ -1,0 +1,10 @@
+package-as: CompassHUD
+
+# Read on GitHub or used only for development: not part of the addon
+ignore:
+    - docs
+    - tools
+    - .github
+    - .vscode
+    - .luacheckrc
+    - .gitignore
