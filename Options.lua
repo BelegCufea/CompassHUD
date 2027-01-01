@@ -1396,7 +1396,8 @@ Addon.Options = {
                             type = "execute",
                             order = 75,
                             name = "Test",
-                            func = function() speakText(Const.METADATA.NAME .. " text to speech") end,
+                            -- (everyday words only: the voices spell out "HUD")
+                            func = function() speakText("Your compass can talk now. Turn left at the next dragon.") end,
                             disabled = function() return not speechAvailable() end,
                         },
                         BlankRate = { type = "description", order = 79, fontSize = "small",name = "",width = "full", },
@@ -2241,6 +2242,7 @@ GroupOptions = {
                     type = "select",
                     order = 120,
                     name = "Icon",
+                    arg = { icons = true },
                     values = function() return getPointerAtlasIDs(Options.GroupTexture) end,
                     sorting = function() return getSortedPointerAtlasIDKeys(Options.GroupTexture) end,
                     set = function(info, value)
@@ -2361,6 +2363,7 @@ GroupOptions = {
                     type = "select",
                     order = 220,
                     name = "Icon",
+                    arg = { icons = true },
                     values = function() return getPointerAtlasIDs(Options.GroupZoneTexture) end,
                     sorting = function() return getSortedPointerAtlasIDKeys(Options.GroupZoneTexture) end,
                     set = function(info, value)
@@ -3695,6 +3698,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "select",
             order = 120,
             name = "Icon",
+            arg = { icons = true },
             values = function() return getPointerAtlasIDs(Options.Pointers[pointerKey].atlasID, k) end,
             sorting = function() return getSortedPointerAtlasIDKeys(Options.Pointers[pointerKey].atlasID, k) end,
             set = function(info, value)
@@ -3771,6 +3775,7 @@ function Addon:ConstructDefaultsAndOptions()
             type = "select",
             order = 220,
             name = "Icon",
+            arg = { icons = true },
             values = function() return getPointerAtlasIDs(Options.Pointers[pointerKey].atlasAltID, k) end,
             sorting = function() return getSortedPointerAtlasIDKeys(Options.Pointers[pointerKey].atlasAltID, k) end,
             set = function(info, value)

@@ -218,6 +218,14 @@ function drawList()
             if item.border then
                 row.border:SetBackdrop({ edgeFile = item.border, edgeSize = 8 })
             end
+            -- (an icon this game version doesn't have: no picture)
+            local icon = item.icon and getAtlasTexture(item.icon)
+            row.icon:SetShown(icon ~= nil)
+            if icon then
+                row.icon:SetTexture(icon)
+                row.icon:SetTexCoord(unpack(getAtlasCoords(item.icon)))
+            end
+            row.text:SetPoint("RIGHT", item.icon and -40 or -8, 0)
         end
     end
     local room = #shown - list.count
@@ -318,6 +326,9 @@ local function createList()
         row.border = CreateFrame("Frame", nil, row, "BackdropTemplate")
         row.border:SetSize(70, LIST_ROW - 4)
         row.border:SetPoint("RIGHT", -10, 0)
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(LIST_ROW - 2, LIST_ROW - 2)
+        row.icon:SetPoint("RIGHT", -10, 0)
         row:SetScript("OnClick", function()
             local pick, value = list.pick, row.item.value
             closeList()
@@ -341,7 +352,7 @@ local function createList()
     end)
 end
 
--- Opens the list under a field. items = { { value, text, font / texture / border = a preview } }
+-- Opens the list under a field. items = { { value, text, font / texture / border / icon = a preview } }
 local function openList(field, items, value, pick)
     if not list then createList() end
     if list:IsShown() then
@@ -365,7 +376,8 @@ local function openList(field, items, value, pick)
         if item.value == value then list.first, list.marked = i - math.floor(list.count / 2), i end
     end
     local wide = items[1] and (items[1].texture or items[1].border or items[1].font)
-    list:SetSize(math.max(field:GetWidth(), wide and 300 or 0), list.top + math.max(1, list.count) * LIST_ROW + 3)
+    local minWidth = wide and 300 or items[1] and items[1].icon and 240 or 0
+    list:SetSize(math.max(field:GetWidth(), minWidth), list.top + math.max(1, list.count) * LIST_ROW + 3)
     list:ClearAllPoints()
     list:SetPoint("TOPRIGHT", field, "BOTTOMRIGHT", 0, -2)
     local level = FlatUI.root:GetFrameLevel()
@@ -1103,12 +1115,13 @@ function controls.picture(parent)
 end
 
 -- The choices of a select option as list items, in its order. Media lists (fonts, textures,
--- borders) show each choice as it looks.
+-- borders) show each choice as it looks; with 'icons' (arg.icons) the values are pointer textures,
+-- shown too.
 local MEDIA_PREVIEW = {
     LSM30_Font = "font", LSM30_Background = "texture", LSM30_Statusbar = "texture", LSM30_Border = "border",
 }
 
-function FlatUI.listItems(values, sorting, dialogControl)
+function FlatUI.listItems(values, sorting, dialogControl, icons)
     local items = {}
     local preview = MEDIA_PREVIEW[dialogControl]
     local function add(value)
@@ -1116,6 +1129,7 @@ function FlatUI.listItems(values, sorting, dialogControl)
         if text == nil then return end
         local item = { value = value, text = preview and tostring(value) or tostring(text) }
         if preview then item[preview] = text end
+        if icons then item.icon = value end
         items[#items + 1] = item
     end
     if type(sorting) == "table" then

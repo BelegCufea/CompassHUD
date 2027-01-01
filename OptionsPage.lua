@@ -459,7 +459,7 @@ local function newSetting(item)
     if option.type == "select" then
         local values = readOption("values", option, path)
         setting.items = FlatUI.listItems(type(values) == "table" and values or {},
-            readOption("sorting", option, path), option.dialogControl)
+            readOption("sorting", option, path), option.dialogControl, type(option.arg) == "table" and option.arg.icons)
     elseif option.type == "color" then
         setting.hasAlpha = readOption("hasAlpha", option, path)
     end
