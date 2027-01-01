@@ -74,7 +74,8 @@ Within a page or box, the same kinds of settings always come in the same order:
 
 - the on/off
 - what is shown, or how it behaves
-- position (`Vertical adjustment`), then size
+- position (`Vertical adjustment`; of an icon: a positive number is up, above the compass, with
+  `VERTICAL_SIDE_DESC` as its description), then size
 - texts: `Use custom font`, `Font`, `Size`, `Outline`, `Color`
 - `Background` with its color, then `Border` with its thickness and color, then `Rounded corners`
 - `Performance` (update rates), then links to related pages (header `Related`), last

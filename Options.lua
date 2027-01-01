@@ -10,6 +10,9 @@ local AceDBOptions      = LibStub("AceDBOptions-3.0")
 local AceConfig         = LibStub("AceConfig-3.0")
 local AceConfigRegistry = LibStub("AceConfigRegistry-3.0")
 
+-- The "Vertical adjustment" of everything that stands above or below the compass: up is positive everywhere
+local VERTICAL_SIDE_DESC = "A positive number moves it up, above the compass. A negative number moves it down, below the compass. Its texts go to the same side."
+
 -- Speech page -> What to read out: the compass's own things (the minimap icons add theirs in
 -- registerMarkerSource, Markers/Common.lua) and those of the loaded addons (addAddonSpeech)
 speechSourceArgs = {
@@ -2212,6 +2215,7 @@ GroupOptions = {
                     type = "range",
                     order = 100,
                     name = "Vertical adjustment",
+                    desc = VERTICAL_SIDE_DESC,
                     width = "full",
                     min = -64,
                     max = 64,
@@ -2319,6 +2323,7 @@ GroupOptions = {
                     type = "range",
                     order = 203,
                     name = "Vertical adjustment",
+                    desc = VERTICAL_SIDE_DESC,
                     min = -64,
                     max = 64,
                     step = 1,
@@ -2830,7 +2835,7 @@ local function markerSettingsArgs(prefix, what, hideKey, titleHeader)
         },
         ["Header" .. prefix .. "Node"] = { type = "header", order = 50, name = "Icon" },
         [prefix .. "Offset"] = {
-            type = "range", order = 60, name = "Vertical adjustment",
+            type = "range", order = 60, name = "Vertical adjustment", desc = VERTICAL_SIDE_DESC,
             min = -64, max = 64, step = 0.5,
         },
         [prefix .. "Scale"] = {
@@ -3662,11 +3667,21 @@ function Addon:ConstructDefaultsAndOptions()
             type = "range",
             order = 30,
             name = "Vertical adjustment",
+            desc = VERTICAL_SIDE_DESC,
             min = -5,
             max = 5,
             step = 0.01,
             isPercent = true,
             width = "full",
+            -- stored the other way round (negative = above), shown like every other vertical adjustment
+            -- (0 - value, as -value would make 0 a "-0")
+            get = function(info)
+                return 0 - Addon.db.profile.Pointers[pointerKey][info[#info]]
+            end,
+            set = function(info, value)
+                Addon.db.profile.Pointers[pointerKey][info[#info]] = 0 - value
+                Addon:UpdateHUDSettings()
+            end,
         }
         pointersOptionsArgs[questPointerIdent .. k].args.Textures.args.headerProgress = {
             type = "header",

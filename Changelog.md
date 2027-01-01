@@ -1,3 +1,9 @@
+# Unreleased
+
+## Changed
+
+- **Vertical adjustment of pointers** (`Tracked target → Pointers → Icon`): a positive number now means above the compass, as it does for all other icons. Only the number shown changes, your pointers stay where they are.
+
 # v3.0.0 (1.1.2027)
 
 ## New
