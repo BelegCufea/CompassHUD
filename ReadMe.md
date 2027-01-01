@@ -71,4 +71,8 @@ All of these are optional. An addon's settings appear under `Addons` once it is 
 - **Problems and ideas**: [open an issue on GitHub](https://github.com/BelegCufea/CompassHUD/issues)
 - **Addon authors**: [show your own markers on the compass](https://github.com/BelegCufea/CompassHUD/blob/master/docs/API.md)
 
+## How it's made
+
+CompassHUD is my addon. I started it in 2023 and wrote it by hand up to version 1.6. Since 1.7, most of the code has been written with an AI assistant (Claude). I decide what it does and how it looks, and I play with it every day. If something is broken, that's on me: please [open an issue](https://github.com/BelegCufea/CompassHUD/issues).
+
 Inspired by [Compass](https://www.wowinterface.com/downloads/info14051-Compass.html) and [GoWCompass](https://www.curseforge.com/wow/addons/gowcompass).
