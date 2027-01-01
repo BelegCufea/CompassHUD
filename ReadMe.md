@@ -10,7 +10,7 @@ A compass at the top of your screen that shows which way you are facing, and whe
 
 Fonts, colors, borders, backgrounds, letters, ticks, icons, fades, shadows, even the glow: if you can see it, you can change it. Make it a bold golden banner, a thin line you barely notice, or a perfect match for your interface.
 
-![Eight of the ready-made looks](https://raw.githubusercontent.com/BelegCufea/CompassHUD/master/docs/images/looks.png)
+![Seven of the ready-made looks, and room for yours](https://raw.githubusercontent.com/BelegCufea/CompassHUD/master/docs/images/looks.png)
 
 - **Try before you keep**: see any look on your own compass with one click, and go back with another.
 - **Make it yours**: start from a look you like and change whatever you want.
