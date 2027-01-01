@@ -651,6 +651,27 @@ function Addon:SetVisibility(visible)
     end
 end
 
+-- The game's visibility driver gets the Visibility condition (none while the addon is off), only when it
+-- changed. In combat the game blocks that: it is done once the fight is over.
+local driverCondition
+local afterCombat = CreateFrame("Frame")
+afterCombat:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    updateVisibilityDriver()
+end)
+
+function updateVisibilityDriver()
+    local condition = Addon:IsEnabled() and Options.Visibility or nil
+    if condition == driverCondition then return end
+    if InCombatLockdown() then
+        afterCombat:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
+    if driverCondition then UnregisterAttributeDriver(HUD, "state-hudvisibility") end
+    if condition then RegisterAttributeDriver(HUD, "state-hudvisibility", condition) end
+    driverCondition = condition
+end
+
 -- Saves where the HUD is now. GetLeft/GetBottom are nil while the frame has no resolved
 -- position yet; saving nil would bring back the default (-1), which centres the HUD on the
 -- next load. A HUD at the left or bottom edge can report a tiny negative value (float noise),
@@ -842,8 +863,7 @@ function Addon:UpdateHUDSettings()
     setMissingPointers()
     updateGroupTexts()
     restyleAllMarkerSources()
-    UnregisterAttributeDriver(HUD, 'state-hudvisibility')
-    RegisterAttributeDriver(HUD, "state-hudvisibility", Options.Visibility)
+    updateVisibilityDriver()
     -- the driver only reports a change; HideAtNPC (or a new profile) may change visibility by itself
     if Addon:IsEnabled() then
         Addon:SetVisibility(shouldShowHUD())
@@ -912,7 +932,7 @@ end
 -- AceEvent and AceHook drop their own registrations on disable; this cleans up what the addon owns.
 function Addon:OnDisable()
     -- stop the visibility driver first, or its next change would show the HUD again
-    UnregisterAttributeDriver(HUD, 'state-hudvisibility')
+    updateVisibilityDriver()
     -- hiding the HUD also stops the OnUpdate scripts of all marker frames (they are its children)
     self:SetVisibility(false)
     leaveEditMode() -- (EditMode.lua)
