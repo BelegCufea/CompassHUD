@@ -1349,6 +1349,7 @@ local looksArgs = {
         name = function()
             return trying(importedLook) and "Your own look  |cnGREEN_FONT_COLOR:(trying a shared look)|r" or "Your own look"
         end,
+        arg = { center = true },
         args = {
             Desc = {
                 type = "description",
@@ -1405,6 +1406,7 @@ for index, look in ipairs(looks) do
         inline = true,
         name = function() return trying(look) and (look.name .. "  |cnGREEN_FONT_COLOR:(trying)|r") or look.name end,
         hidden = look.available and function() return not look.available() end,
+        arg = { center = true },
         args = {
             -- Media\Looks\<id>.tga: the compass with sample markers on the Sky preview background
             -- (made from docs/looks/<id>.png, see TODO.md); a look without one sets picture = false
@@ -1415,7 +1417,6 @@ for index, look in ipairs(looks) do
                 image = [[Interface\AddOns\]] .. ADDON_NAME .. [[\Media\Looks\]] .. look.id,
                 imageWidth = 512, -- (the file's own size: any other looks blurred)
                 imageHeight = 128,
-                arg = { center = true },
                 width = "full",
             } or nil,
             Desc = {

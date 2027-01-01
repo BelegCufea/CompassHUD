@@ -73,7 +73,6 @@ local function readPicture(option, path)
         coords = readOption("imageCoords", option, path),
         width = width or option.imageWidth or 32,
         height = height or option.imageHeight or 32,
-        center = type(option.arg) == "table" and option.arg.center,
     }
 end
 
@@ -164,6 +163,7 @@ local function addItems(items, group, path, boxes, inBox)
                             kind = boxes > 0 and "subtitle" or "title", text = name,
                             switch = titleSwitch(option, option.args, optionPath, name),
                             wide = type(option.arg) == "table" and option.arg.wide or nil,
+                            center = type(option.arg) == "table" and option.arg.center or nil,
                         }
                     end
                     addItems(items, option, optionPath, boxes + (titled and 1 or 0), true)
@@ -663,7 +663,7 @@ local function readBlocks(items)
         local kind = item.kind
         if kind == "title" then
             finish()
-            card = { title = item.text ~= "" and item.text or nil, switch = item.switch, size = item.size, wide = item.wide, items = {} }
+            card = { title = item.text ~= "" and item.text or nil, switch = item.switch, size = item.size, wide = item.wide, center = item.center, items = {} }
         elseif kind == "endCard" then
             finish()
         elseif kind == "tabs" then
@@ -691,9 +691,10 @@ local function makeRows(item, isChild)
     return needed
 end
 
-local function placeText(text, left, top, width)
+local function placeText(text, left, top, width, center)
     local frame = acquire("text", content)
     frame:SetFrameLevel(content:GetFrameLevel() + 2)
+    frame.text:SetJustifyH(center and "CENTER" or "LEFT")
     frame.text:SetWidth(width)
     frame.text:SetText(text)
     local height = frame.text:GetStringHeight()
@@ -754,7 +755,17 @@ local function placeCard(card, cardLeft, cardTop, width, columns)
     local lineAbove = false         -- the last thing in the card is a line of settings
     local pendingSubtitle           -- a subtitle whose settings are all hidden isn't shown
 
+    local buttons = {}              -- the buttons in the current line: { row, x, y }
+
     local function endLine()
+        if card.center and buttonLeft then
+            -- (known only now: how wide the line of buttons is; 8 = the gap after the last one)
+            local indent = math.floor((innerWidth - (buttonLeft - 8)) / 2)
+            for _, button in ipairs(buttons) do
+                button.row:SetPoint("TOPLEFT", button.x + indent, button.y)
+            end
+        end
+        buttons = {}
         if column > 0 or buttonLeft then
             top = top + (buttonLeft and ROW_HEIGHT + 4 or lineHeight)
             column, lineHeight, buttonLeft = 0, 0, nil
@@ -777,6 +788,7 @@ local function placeCard(card, cardLeft, cardTop, width, columns)
     elseif card.title then
         local title = acquire("title", content)
         title.text:SetText(card.title)
+        title.text:SetJustifyH(card.center and "CENTER" or "LEFT")
         title:SetPoint("TOPLEFT", left, -top)
         title:SetSize(innerWidth, 26)
         title:SetFrameLevel(content:GetFrameLevel() + 2)
@@ -798,7 +810,7 @@ local function placeCard(card, cardLeft, cardTop, width, columns)
         elseif kind == "text" then
             endLine()
             placeSubtitle()
-            top = top + placeText(item.text, left, top + 4, innerWidth) + 12
+            top = top + placeText(item.text, left, top + 4, innerWidth, card.center) + 12
             lineAbove = false
         elseif kind == "image" then
             endLine()
@@ -818,7 +830,7 @@ local function placeCard(card, cardLeft, cardTop, width, columns)
             local pictureWidth = picture.width * pictureScale
             frame:SetSize(pictureWidth, pictureHeight)
             -- (whole pixels, or a centered picture looks blurred)
-            local indent = picture.center and math.floor((innerWidth - pictureWidth) / 2) or 0
+            local indent = card.center and math.floor((innerWidth - pictureWidth) / 2) or 0
             frame:SetPoint("TOPLEFT", left + indent, -top - 2)
             top = top + pictureHeight + 10
             lineAbove = false
@@ -828,6 +840,7 @@ local function placeCard(card, cardLeft, cardTop, width, columns)
             local buttonWidth = item.row:GetWidth()
             if buttonLeft and buttonLeft + buttonWidth > innerWidth then endLine() end
             item.row:SetPoint("TOPLEFT", left + (buttonLeft or 0), -top - 4)
+            buttons[#buttons + 1] = { row = item.row, x = left + (buttonLeft or 0), y = -top - 4 }
             buttonLeft = (buttonLeft or 0) + buttonWidth + 8
             lineAbove = false
         else

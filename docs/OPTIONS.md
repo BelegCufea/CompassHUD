@@ -344,7 +344,7 @@ what players may look for belongs in the name, or in a tooltip that is plain tex
 | `needs = "<key>"` or `{ path }` | setting, box (only `{ path }`) | what has to be on (or not 0) for it to show |
 | `shared = "<key>"` | tab | shows its tabs while that toggle is **off** |
 | `icons = true` | select | its values are pointer textures (atlas or file): the list shows each one |
-| `center = true` | description with a picture | the picture is in the middle of its box |
+| `center = true` | box | its title, texts, pictures and buttons are centered (not its settings) |
 | `findChoices = true` | select | the search also reads choices that a function gives |
 | `noSearch = true` | setting, button | left out of the search |
 | `store`, `storeKey` | setting | its value is in `Options[store][storeKey]` |
