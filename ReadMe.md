@@ -1,8 +1,21 @@
 # CompassHUD
 
-A compass at the top of your screen that shows which way you are facing, and where your quest, your party and the places around you are.
+A compass at the top of your screen that shows which way you are facing, and where your quest, your party and the places around you are. And it looks exactly the way you want.
 
 ![The compass with a tracked quest, minimap icons and a party member](https://raw.githubusercontent.com/BelegCufea/CompassHUD/master/docs/images/compass.png)
+
+## Your compass, your look
+
+**Seventeen ready-made looks are only the start. The ways to make your own are nearly endless.**
+
+Fonts, colors, borders, backgrounds, letters, ticks, icons, fades, shadows, even the glow: if you can see it, you can change it. Make it a bold golden banner, a thin line you barely notice, or a perfect match for your interface.
+
+![Eight of the ready-made looks](https://raw.githubusercontent.com/BelegCufea/CompassHUD/master/docs/images/looks.png)
+
+- **Try before you keep**: see any look on your own compass with one click, and go back with another.
+- **Make it yours**: start from a look you like and change whatever you want.
+- **Fits right in**: looks for ElvUI and EllesmereUI take over your interface's own fonts and colors.
+- **Show it off**: share your look with friends as text. They paste it, and it's theirs.
 
 ## What it shows
 
@@ -10,10 +23,12 @@ A compass at the top of your screen that shows which way you are facing, and whe
 - **The way there**: with a route addon, the pointer leads you to the flight master, boat or portal you need next.
 - **Quest areas**: the compass glows while you are inside one.
 - **Minimap icons**: flight masters, rares, treasures, dungeons, world quests and more.
-- **Your party and raid**, with names in class colors.
+- **Your party and raid**\*, with names in class colors.
 - **Markers from other addons** you use, such as TomTom, Questie or HandyNotes.
 
 It can also read out the marker you face, and track it at the press of a key.
+
+*\* Out in the world, that is. In dungeons and raids the game keeps your direction to itself, so the compass takes a break.*
 
 ## Quick start
 
@@ -27,12 +42,6 @@ The compass works right after you install it: track a quest and follow the point
 ![The options window, open on the Overview page](https://raw.githubusercontent.com/BelegCufea/CompassHUD/master/docs/images/options.png)
 
 Looking for a setting? Type it into the search box of the options window.
-
-## Looks
-
-Seventeen ready-made looks, including ones that match ElvUI and EllesmereUI. Change any of them as you like, and share yours as text.
-
-![Eight of the ready-made looks](https://raw.githubusercontent.com/BelegCufea/CompassHUD/master/docs/images/looks.png)
 
 ## Works with your addons
 

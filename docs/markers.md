@@ -70,6 +70,8 @@ Two of them explain most questions:
 
 Party members show from the start, raid members once you turn them on. Members on another map have a paler marker, and its direction may be wrong. Names can have a background, a border and class colors.
 
+This is for the open world: in dungeons and raids the compass [is hidden](compass.md#when-it-shows).
+
 ## Speech
 
 Reads out the name of the marker you face, with the game's text to speech. Off at first.
