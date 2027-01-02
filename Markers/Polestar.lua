@@ -268,8 +268,7 @@ local function splitAfter(text, questTitle)
     return objective and (questTitle .. "\n" .. objective)
 end
 
--- (also for the names of Polestar's markers, PolestarIcons.lua)
-function splitQuestTitle(text, questID)
+local function splitQuest(text, questID)
     local split = questID and splitAfter(text, C_QuestLog.GetTitleForQuestID(questID))
     if split then return split end
     if not (text:find(":", 1, true) or text:find("\239\188\154", 1, true)) then return text end
@@ -279,6 +278,14 @@ function splitQuestTitle(text, questID)
         if split then return split end
     end
     return text
+end
+
+-- The same, and a new line at each of Polestar's " · ", which joins what to do with what to do on
+-- the way ("Collect X · kill Y as you meet them") or with the zone. The dot stays at the line's end:
+-- it isn't shown there, and the name on one line gets it back (setTextLines, oneLineName).
+-- (also for the names of Polestar's markers, PolestarIcons.lua)
+function splitQuestTitle(text, questID)
+    return (splitQuest(text, questID):gsub(" \194\183 ", " \194\183\n"))
 end
 
 -- How wide and in how many lines the pointer's name may run: as the label of Polestar's own arrow

@@ -492,9 +492,10 @@ local function addTextLine(first, last)
 end
 
 -- Sets a text with line breaks, a font string per line (its font already set: setPointerFont).
+-- A " ·" before a line break is not shown, it is for oneLineName.
 function setTextLines(first, text)
     local line
-    for part in text:gmatch("[^\n]+") do
+    for part in text:gsub(" \194\183\n", "\n"):gmatch("[^\n]+") do
         if line then
             line = line.nextLine or addTextLine(first, line)
             line:SetFont(first:GetFont())
@@ -534,10 +535,11 @@ function longNames(above)
     return Options.PointerLongNames
 end
 
--- A name with line breaks as one line ("Quest: what to do"), for "ONE" and for speech.
+-- A name with line breaks as one line ("Quest: what to do"), for "ONE" and for speech. A line that
+-- ends with " ·" is joined by that dot instead of a colon (splitQuestTitle, Polestar.lua).
 function oneLineName(name)
     if not name:find("\n", 1, true) then return name end
-    return (name:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s*\n%s*", ": "))
+    return (name:gsub("^%s+", ""):gsub("%s+$", ""):gsub(" \194\183\n", " \194\183 "):gsub("%s*\n%s*", ": "))
 end
 
 -- Limits each line of a title to Options.PointerTitleMaxWidth (0 = no limit): cut off by the game

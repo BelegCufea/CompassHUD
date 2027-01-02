@@ -63,7 +63,7 @@ Everything here is off at first, except `Map pin`.
 
 **Arrow**
 
-- The name has the destination and the next stop, for example "Thelsamar" and "Fly to Ironforge". While more legs follow, the time of the whole trip comes after the arrival time, if Polestar's arrival time is on.
+- The name has the destination and the next stop, for example "Thelsamar" and "Fly to Ironforge". What to kill on the way ("kill ... as you meet them") has a line of its own too, unless long names are set to one line. While more legs follow, the time of the whole trip comes after the arrival time, if Polestar's arrival time is on.
 - At a stop, the arrow becomes the icon of how you travel on: a flight, boat or portal.
 - It hides when Polestar's arrow hides: on flights, in instances, and while Polestar lets Shortest Path Forever guide you.
 - `Hide Polestar's arrow` leaves only the one on the compass. This changes Polestar's own setting, so you find it changed there too.
