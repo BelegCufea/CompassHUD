@@ -44,8 +44,8 @@ For a new setting, all in the same commit:
 
 Three rules, on every level (pages, tabs, boxes, single settings):
 
-1. **Where a player looks for it**, not where the code is. "Long names" is about texts, so it is on
-   `Marker settings → Text`, although the pointers' code uses it.
+1. **Where a player looks for it**, not where the code is. "Long names" is about all markers, so it is
+   a tab of `Marker settings`, although the pointers' code uses it.
 2. **What is more general, or changes more, stands above the specific.** Icon presets change every kind of
    target, so they come before the settings of one kind.
 3. **Everything about another addon is on that addon's page.** See
@@ -56,7 +56,7 @@ Three rules, on every level (pages, tabs, boxes, single settings):
 | the whole appearance at once | `Looks` |
 | the compass's own frame, letters, heading box, fading | `Appearance` |
 | size, position, when the compass shows | `Size & visibility` |
-| all markers, or all their texts | `Marker settings` (`Text`, `Size & edges`) |
+| all markers, or all their texts | `Marker settings` (`Text`, `Long names`, `Size & edges`) |
 | the icons that share their settings | `Marker settings → Shared icons` |
 | the target the game tracks | `Tracked target` |
 | being inside a quest's area | `Quest areas & glow` |
@@ -81,8 +81,10 @@ Within a page or box, the same kinds of settings always come in the same order:
 - `Performance` (update rates), then links to related pages (header `Related`), last
 
 If a setting could be on two pages, put it on one and add a link on the other (`linkTo` in
-`OptionsLayout.lua`). Never show the same setting twice. The only exceptions are the on/offs on `Overview`
-and the speech switches, which are both on `Speech` and on the page of what they read out.
+`OptionsLayout.lua`). Never show the same setting twice. The only exceptions are the on/offs on `Overview`,
+the speech switches, which are both on `Speech` and on the page of what they read out, and the name rules
+(`addNameRules`: which part of a name gets its own line), which are all together in
+`Marker settings → Long names` and also on the page of the addon they belong to.
 
 ## A new setting, step by step
 
@@ -233,7 +235,7 @@ window's navy.
 - Its pointer type goes into `addonPointers` (`Data.lua`), which keeps it out of the presets and copy lists.
   A texture of its own gets `addonPointer`.
 - Only these are elsewhere, and only while the addon is loaded: its line in `Speech → What to read out`
-  (`addAddonSpeech`), the choices of `Route provider`, World Quest Tracker's choice in the world quest
+  (`addAddonSpeech`), its name rules on the `Long names` tab (`addNameRules`), the choices of `Route provider`, World Quest Tracker's choice in the world quest
   filter, and the ElvUI and EllesmereUI looks.
 - A setting that belongs to the other addon is read and written through that addon, and the tooltip says
   that it changes the setting there (`Hide Polestar's arrow`). It has no default of ours and no place in the
@@ -344,7 +346,8 @@ what players may look for belongs in the name, or in a tooltip that is plain tex
 | `wide = true` | box | never beside another card |
 | `flat = true` | setting | stays beside its switch, not under it |
 | `section = "<text>"` | setting | what it belongs to, for the search |
-| `needs = "<key>"` or `{ path }` | setting, box (only `{ path }`) | what has to be on (a slider: not 0, a list: not its "none" choice stored as `""`) for it to show |
+| `needs = "<key>"` or `{ path }` | setting, box (only `{ path }`) | what has to be on (a slider: not 0, a list: not its "none" choice: the one stored as `""`, or its `offChoice`) for it to show |
+| `offChoice = "<choice>"` | select | the choice that hides what `needs` this list |
 | `shared = "<key>"` | tab | shows its tabs while that toggle is **off** |
 | `icons = true` | select | its values are pointer textures (atlas or file): the list shows each one |
 | `center = true` | box | its title, texts, pictures and buttons are centered (not its settings) |

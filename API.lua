@@ -20,6 +20,9 @@ _G.CompassHUD = API
 
 -- Raised only when something promised changes in a way that is not an addition.
 API.API_VERSION = 1
+-- Raised with every addition (docs/API.md lists them). Addons check API_VERSION == 1, so raising that
+-- one for an addition would turn them off.
+API.API_MINOR = 1
 
 -- Keybinding "Toggle Supertracking for Minimap icon" (Bindings.xml, binding COMPASSHUD_SUPERTRACK):
 -- supertracks the minimap icon (or other marker) the player faces, or stops tracking it.
@@ -316,6 +319,35 @@ local function sourceOptionArgs(source, handle, options, defaults)
     return args
 end
 
+-- A source's 'nameRules' as addNameRules (Options.lua) wants them, and [key] = setting for its parts.
+local function sourceNameRules(id, list, options)
+    if type(list) ~= "table" or #list == 0 then return end
+    local toggles = {}
+    for _, option in ipairs(options) do
+        if option.type == "toggle" then toggles[option.key] = true end
+    end
+    local rules, settings = {}, {}
+    for index, def in ipairs(list) do
+        if type(def) ~= "table" or type(def.key) ~= "string" then
+            error("CompassHUD: nameRules[" .. index .. "] needs a key", 3)
+        end
+        if def.needs ~= nil and not toggles[def.needs] then
+            error("CompassHUD: nameRules[" .. index .. "]: needs must be the key of a toggle in options", 3)
+        end
+        local setting = id .. "NameRule" .. def.key
+        settings[def.key] = setting
+        rules[index] = {
+            setting = setting,
+            name = type(def.name) == "string" and def.name or def.key,
+            desc = type(def.desc) == "string" and def.desc or nil,
+            default = def.default ~= false,
+            needs = def.needs and id .. def.needs or nil,
+            needsPath = def.needs and { "Addons", id, "Settings", id .. def.needs } or nil,
+        }
+    end
+    return rules, settings
+end
+
 -- Registers a marker source; see docs/API.md. Returns a handle (GetSetting, Rescan).
 function API.RegisterMarkerSource(def)
     if type(def) ~= "table" then
@@ -356,6 +388,7 @@ function API.RegisterMarkerSource(def)
         end
     end
     local extraArgs = sourceOptionArgs(source, handle, options, defaults)
+    source.nameRuleList, source.nameRules = sourceNameRules(id, def.nameRules, options)
 
     local isAvailable = protect(source, def.isAvailable)
     source.isAvailable = function()
@@ -400,10 +433,12 @@ function API.RegisterMarkerSource(def)
         what = type(def.what) == "string" and def.what or "marker",
         titleHeader = type(def.titleHeader) == "string" and def.titleHeader or "Name",
         extraArgs = extraArgs,
+        nameRules = source.nameRuleList,
         speechName = speechName,
         speechDesc = speechDesc,
     })
     addAddonSpeech(markerSpeechOption(source), name .. (speechName and " (" .. speechName .. ")" or ""), speechDesc or "Read out these markers when you face them.", unavailable)
+    if source.nameRuleList then addNameRules(id, name, 100, source.nameRuleList, unavailable) end
 
     -- registered after CompassHUD set up its settings (another addon): add them now
     if Addon.db then
@@ -411,6 +446,7 @@ function API.RegisterMarkerSource(def)
         source.optionsPage.order = ADDON_PAGE_ORDER -- (OptionsLayout.lua: among the others, A to Z)
         TrackingOption.args[id] = source.optionsPage
         hideUnusableOptions(source.optionsPage) -- (Options.lua; the others got it at setup)
+        if nameRuleArgs[id] then hideUnusableOptions(nameRuleArgs[id]) end
         AceConfigRegistry:NotifyChange(Addon.CONST.METADATA.NAME)
     end
     return handle

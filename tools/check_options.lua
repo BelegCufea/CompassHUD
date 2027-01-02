@@ -67,7 +67,7 @@ local ARG_FIELDS = {
     switch = true, beside = true, whileOff = true, warning = true, wide = true, needs = true, shared = true,
     noSearch = true, findChoices = true, store = true, storeKey = true, section = true, flat = true,
     chooser = true, firstTab = true, pointer = true, opens = true, detail = true, caption = true,
-    icons = true, center = true,
+    icons = true, center = true, offChoice = true,
 }
 local OPTION_TYPES = {
     toggle = true, range = true, select = true, multiselect = true, color = true, input = true,

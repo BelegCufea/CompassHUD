@@ -1,13 +1,20 @@
 # Unreleased
 
+## New
+
+- **Choose what gets its own line** (`Marker settings → Long names`, a new tab): a toggle for each part of a name, such as the next stop, Polestar's objectives or Questie's type of icon. An addon's toggles are on its own page too.
+- **Split names your way** (`Marker settings → Long names → Also split names at`): with long names on separate lines, names also start a new line at the signs you enter, for example `- :`.
+
 ## Changed
 
 - **Vertical adjustment of pointers** (`Tracked target → Pointers → Icon`): a positive number now means above the compass, as it does for all other icons. Only the number shown changes, your pointers stay where they are.
 - **Settings without an effect** are now hidden, such as the icon choices while `Use TomTom's arrow` is on, or the `Ready to turn in` icon of map pins and world quests.
-- **Long names from Polestar** (`Appearance → Pointer font → Long names below` / `Long names above`): with separate lines, what to kill on the way to an objective has a line of its own.
+- **Long names from Polestar** (`Marker settings → Long names`): with separate lines, what to kill on the way to an objective has a line of its own.
+- *For addon authors*: a marker's name can be a list of parts with a toggle for each kind, and `CompassHUD.API_MINOR` tells which additions are there ([docs/API.md](docs/API.md#names-in-parts)).
 
 ## Fixed
 
+- **Shortest Path Forever's pointer**: with long names on separate lines, the next step has a line of its own.
 - **Compass position**: the compass could move at login when another addon changes the UI scale. Logging in no longer changes the saved position.
 
 # v3.0.0 (1.1.2027)

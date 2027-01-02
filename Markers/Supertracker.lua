@@ -46,7 +46,7 @@ function layoutPointerTexts(questPointer)
     local above = questPointer.position > 0
     local names = longNames(above)
     if target then
-        setTextLines(questPointer.QuestText, names == "ONE" and target.text and oneLineName(target.text) or target.shownTitle or "")
+        setTextLines(questPointer.QuestText, composeName(target.name, names == "ONE"))
     end
     -- the name wraps in the width set for all, else Polestar's pointer as Polestar's own arrow
     local width, lines
@@ -681,10 +681,10 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     if type(supertrackTargets[questID]) ~= "table" then
         supertrackTargets[questID] = {}
     end
+    -- (a text, or parts from a provider that has them: composeName, Common.lua)
     title = title or GetTitleForQuestID(questID) or ""
-    -- what the pointer aims at on the way to the target (a route's step, the game's exit, the stop
-    -- of Polestar's leg: moreArgs.step)
-    local step = moreArgs and moreArgs.step
+    -- what the pointer aims at on the way to the target (a route's step, the game's exit)
+    local step
     local HBDuiMapID = uiMapID
 
     -- The game leads to a target on another map through a waypoint (an exit, a portal) and measures
@@ -703,7 +703,8 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     if routeName and playerUiMapId and not (moreArgs and moreArgs.exactPlace) then
         local rx, ry, rMap, stepText
         -- (the title finds Shortest Path's journey to the same quest: Route.lua)
-        rx, ry, rMap, stepText = routeStep(routeName, uiMapID, x, y, playerUiMapId, title)
+        rx, ry, rMap, stepText = routeStep(routeName, uiMapID, x, y, playerUiMapId,
+            type(title) == "table" and composeName(title, true) or title)
         if stepText or rx then
             routed = true
             if rx and ry and rMap then
@@ -738,13 +739,8 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
             gameRoutesElsewhere = mx ~= nil and my ~= nil
         end
     end
-    -- the step on a line of its own on the compass, in brackets where the name is read out (Speech.lua)
-    -- (moreArgs.shownTitle: the name with line breaks of its own, Polestar's quest and objective)
-    local shownTitle = moreArgs and moreArgs.shownTitle or title
-    if step and step ~= "" then
-        shownTitle = shownTitle:match("%S") and (shownTitle .. "\n" .. step) or step
-        title = title .. " (" .. step .. ")"
-    end
+    local name = nameParts(title)
+    if step and step ~= "" then name[#name + 1] = stepPart(step) end
 
     local lx, ly, instance = HBD:GetWorldCoordinatesFromZone(x, y, HBDuiMapID)
     local old = supertrackTargets[questID]
@@ -762,8 +758,8 @@ function setSupertrackTarget(questID, x, y, uiMapID, questType, title, completed
     supertrackTargets[questID].destInstance = destInstance
     supertrackTargets[questID].uiMapID = uiMapID
     supertrackTargets[questID].instance = instance
-    supertrackTargets[questID].text = title
-    supertrackTargets[questID].shownTitle = shownTitle -- the same with a line per part (layoutPointerTexts)
+    supertrackTargets[questID].name = name -- its parts (layoutPointerTexts)
+    supertrackTargets[questID].text = composeName(name, true) -- the same on one line (Speech.lua)
     supertrackTargets[questID].completed = completed
     supertrackTargets[questID].atlasName = atlasName
     supertrackTargets[questID].texture = texture

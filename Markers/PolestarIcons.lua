@@ -112,10 +112,10 @@ local function pinText(pin)
     end
 end
 
--- The same with the quest and what to do on a line each, like the Polestar pointer's name.
+-- The same in parts, like the Polestar pointer's name.
 local function pinName(pin)
     local text = pinText(pin)
-    return text and splitQuestTitle(text)
+    return text and polestarName(text)
 end
 
 -- A pin's icon and color as Polestar draws it: its icon file (a map mark's glyph), or the
@@ -352,12 +352,12 @@ legSource = CompassHUD.RegisterMarkerSource({
         else
             texture, color = stopLook(Pins)
         end
-        local name = type(aim.title) == "string" and aim.title ~= "" and splitQuestTitle(aim.title, aim.quest)
+        local name = type(aim.title) == "string" and aim.title ~= "" and polestarName(aim.title, aim.quest)
             or (icon or pin) and pinName(icon or pin) or nil
         local size, showRing = legSource:GetSetting("Size") or 1, legSource:GetSetting("Ring") and true or false
         local ring = showRing and arrowColor() or nil
         -- added again only when something of it changed
-        local look = concat({ aim.map, aim.x, aim.y, tostring(name), tostring(texture), size, tostring(showRing),
+        local look = concat({ aim.map, aim.x, aim.y, name and #name or 0, composeName(name, true), tostring(texture), size, tostring(showRing),
             color and (color.r .. "," .. color.g .. "," .. color.b) or "-",
             ring and (ring.r .. "," .. ring.g .. "," .. ring.b) or "-" }, ":")
         local node = scan:Get(LEG_END_KEY)

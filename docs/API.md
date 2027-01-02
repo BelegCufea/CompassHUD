@@ -66,7 +66,13 @@ source = compass.RegisterMarkerSource({
 version is 1: later CompassHUD versions only **add** things (new functions, new optional fields,
 new option types). The number goes up only if something documented has to change in a way that
 is not an addition. So check `CompassHUD.API_VERSION == 1`, and check for a newer addition by its
-presence (`if scan.SomethingNew then ...`).
+presence (`if scan.SomethingNew then ...`) or by `CompassHUD.API_MINOR`, which goes up with every
+addition:
+
+| `API_MINOR` | Added |
+|---|---|
+| nil | CompassHUD 3.0.0 and older |
+| 1 | [Names in parts](#names-in-parts) and their toggles (`nameRules`) |
 
 Anything not on this page (other fields of `CompassHUD`, the marker tables' other fields, the
 frames) is CompassHUD's own and may change in any version.
@@ -86,12 +92,13 @@ Registers a marker source and returns its [handle](#the-handle). Errors in `def`
 | `what` | string | What one marker is, in the options' texts, e.g. `"waypoint"` ("Scanning radius: only waypoints within this distance ..."). Default `"marker"`. |
 | `titleHeader` | string | Heading of the name text's settings on the Texts tab. Default `"Name"`. |
 | `isAvailable` | function() → boolean | Whether the data your markers come from is there right now. While false, no scans, no markers and no options page. |
-| `title` | function(marker) → string | The name text shown and read out. Default: the marker's `name`. Called when a marker is added and when settings change. |
+| `title` | function(marker) → string or [parts](#names-in-parts) | The name text shown and read out. Default: the marker's `name`. Called when a marker is added and when settings change. |
 | `supertrack` | function(marker) → boolean | The [tracking key](#the-tracking-key) pressed on one of your markers: return true when you handled it yourself. |
 | `bypassesRadius` | function(marker) → boolean | True: the marker is drawn (and can be the faced one) beyond the scanning radius. |
 | `staysOnHUD` | function(marker) → boolean | True: when the marker is outside the compass's field of view, it stays at the compass's edge on its side, as the pointers can (with the small arrow while the player has `Arrow at the edge` on). For one marker that leads somewhere, e.g. CompassHUD's Polestar leg end. Added in CompassHUD 2.5.0. |
 | `defaults` | table | Your defaults for [shared settings](#shared-settings), e.g. `{ Radius = 0 }`. Unknown names are ignored. |
 | `options` | list | [Your own settings](#your-own-settings) on the options page. |
+| `nameRules` | list | Toggles for the [parts of your names](#names-in-parts). |
 | `speech` | table | `{ name, desc, default }`: the source's text to speech option, `Use text to speech` on its own options page and under the source's name on the Speech page (`What to read out`). `name` is added to both labels in brackets, `desc` replaces the description; it starts off unless `default = true`. |
 
 A new source is **off** until the player turns it on (`Enabled` on its options page). Scans
@@ -141,10 +148,55 @@ The table given to `scan:Add` becomes the marker. Its fields:
 | `scale` | Size of this icon relative to the source's `Scale` setting (default 1). |
 | `circle` | true: a round icon with a border. |
 | `ring` | `{ r, g, b, a }` (0-1): a ring of that color behind the icon, to make one marker stand out (e.g. CompassHUD's Polestar leg end). Added in CompassHUD 2.5.0. |
-| `name` | The name text (unless `title` says otherwise) and what speech reads out. A line break (`"\n"`) in it, or in what `title` returns, starts a new line, e.g. `"Quest\nWhat to do"`; where the player shows long names on one line, and in speech, it becomes `": "`. Line breaks work since CompassHUD 2.6.3; before, only the first line is shown. |
+| `name` | The name text (unless `title` says otherwise) and what speech reads out. A line break (`"\n"`) in it, or in what `title` returns, starts a new line, e.g. `"Quest\nWhat to do"`; where the player shows long names on one line, and in speech, it becomes `": "`. Line breaks work since CompassHUD 2.6.3; before, only the first line is shown. Or a list of [parts](#names-in-parts). |
 | `hidden` | true: not drawn, but it can still be the faced marker for the tracking key (e.g. CompassHUD's TomTom source hides the crazy arrow's waypoint, which is shown as a pointer, and the key then clears the arrow). Unlike the other fields, it can be changed at any time on the marker `Get` returns. |
 | `questID`, `areaPoiID`, `vignetteGUID` | What the tracking key tracks, see below. |
 | `data` | Anything of yours (the marker table is passed to `title`, `supertrack`, `bypassesRadius` and `staysOnHUD`). Keep your own values here: other field names may get a meaning in a later version. |
+
+### Names in parts
+
+Added with `API_MINOR` 1. A name made of several things can be a list of parts instead of a string, in
+`name` or as what `title` returns:
+
+```lua
+name = {
+    { text = "Lost Supplies" },
+    { text = "Collect 5 crates", prefix = ": " },
+    { text = "Fly to Ironforge", prefix = " (", suffix = ")" },
+}
+```
+
+On separate lines, each `text` gets a line of its own, without its `prefix` and `suffix`. On one line, and in
+speech, they are joined: "Lost Supplies: Collect 5 crates (Fly to Ironforge)". The player chooses which.
+
+- A part can also be just a string. Without a `prefix`, a part is joined with `": "`.
+- The first part's `prefix` and `suffix` are never used, and a part without text is left out.
+- What belongs on one line is one part: `"Farley (Innkeeper)"`.
+- Older versions can't show a list. Send a string there:
+  `name = (CompassHUD.API_MINOR or 0) >= 1 and parts or "Lost Supplies: Collect 5 crates"`.
+
+**Toggles for the parts.** List your kinds of parts in `nameRules` and name them in the parts with `rule`. The player
+then gets a toggle for each, on your options page and under `Marker settings → Long names`. Turned off, the
+part stays on the line before it, joined with its `prefix` and `suffix`.
+
+```lua
+nameRules = {
+    { key = "Type", name = "Type of icon", desc = "For example, \"Innkeeper\" below \"Farley\".", default = false },
+},
+title = function(marker)
+    return { { text = marker.name }, { text = marker.data.type, prefix = " (", suffix = ")", rule = "Type" } }
+end,
+```
+
+| Field | |
+|---|---|
+| `key` | Required. What the parts name in `rule`; keep it the same between versions. |
+| `name`, `desc` | The toggle's name and tooltip. |
+| `default` | On unless `false`. |
+| `needs` | The `key` of a toggle in your [`options`](#your-own-settings): while that one is off, this one is hidden. |
+
+A next stop on the way can use `rule = "Step"` without listing it: it follows CompassHUD's own toggle for that.
+A part without a rule always gets its own line.
 
 ### The tracking key
 

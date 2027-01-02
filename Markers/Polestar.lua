@@ -258,34 +258,68 @@ local function polestarSetting(path)
     if ok then return value end
 end
 
--- "Quest: what to do" of a target's name on two lines, when it starts with the name of its quest or
--- of one in the quest log (a colon alone is no sign: quest names have them too); else unchanged.
-local function splitAfter(text, questTitle)
+-- Polestar sends a target's name as one text: these find its parts (composeName, Common.lua).
+-- "Quest: what to do", when it starts with the name of its quest or of one in the quest log (a colon
+-- alone is no sign: quest names have them too). Returns the quest, the colon as written, what to do.
+local function cutAfter(text, questTitle)
     if type(questTitle) ~= "string" or questTitle == "" or text:sub(1, #questTitle) ~= questTitle then return end
     local rest = text:sub(#questTitle + 1)
     -- (the colon as the languages write it: ":", " :", the wide one)
-    local objective = rest:match("^%s*:%s*(%S.*)$") or rest:match("^%s*\239\188\154%s*(%S.*)$")
-    return objective and (questTitle .. "\n" .. objective)
+    local colon, objective = rest:match("^(%s*:%s*)(%S.*)$")
+    if not colon then colon, objective = rest:match("^(%s*\239\188\154%s*)(%S.*)$") end
+    if colon then return questTitle, colon, objective end
 end
 
-local function splitQuest(text, questID)
-    local split = questID and splitAfter(text, C_QuestLog.GetTitleForQuestID(questID))
-    if split then return split end
-    if not (text:find(":", 1, true) or text:find("\239\188\154", 1, true)) then return text end
+local function cutQuest(text, questID)
+    local quest, colon, objective
+    if questID then quest, colon, objective = cutAfter(text, C_QuestLog.GetTitleForQuestID(questID)) end
+    if quest then return quest, colon, objective end
+    if not (text:find(":", 1, true) or text:find("\239\188\154", 1, true)) then return end
     for i = 1, C_QuestLog.GetNumQuestLogEntries() or 0 do
         local info = C_QuestLog.GetInfo(i)
-        split = info and not info.isHeader and splitAfter(text, info.title)
-        if split then return split end
+        if info and not info.isHeader then quest, colon, objective = cutAfter(text, info.title) end
+        if quest then return quest, colon, objective end
     end
-    return text
 end
 
--- The same, and a new line at each of Polestar's " · ", which joins what to do with what to do on
--- the way ("Collect X · kill Y as you meet them") or with the zone. The dot stays at the line's end:
--- it isn't shown there, and the name on one line gets it back (setTextLines, oneLineName).
+-- The parts of a name: the quest, what to do, and what follows Polestar's " · ": what to do on the
+-- way ("Collect X · kill Y as you meet them") or the zone. (Which of them it is, Polestar's text
+-- doesn't tell in every language: one rule for both.)
 -- (also for the names of Polestar's markers, PolestarIcons.lua)
-function splitQuestTitle(text, questID)
-    return (splitQuest(text, questID):gsub(" \194\183 ", " \194\183\n"))
+local DOT = " \194\183 "
+nameRules.PolestarQuest = "NameRulePolestarQuest"
+nameRules.PolestarDot = "NameRulePolestarDot"
+local NAME_RULES = {
+    {
+        setting = nameRules.PolestarQuest,
+        name = "What to do for a quest",
+        desc = "For example, \"Collect 5 crates\" below \"Lost Supplies\". Turned off: \"Lost Supplies: Collect 5 crates\".",
+        default = true,
+    },
+    {
+        setting = nameRules.PolestarDot,
+        name = "What to do on the way, or the zone",
+        desc = "What Polestar writes after a dot. For example, \"kill Saltstone Basilisk as you meet them\" below \"Collect Hardened Tortoise Shell\".",
+        default = true,
+    },
+}
+addNameRules("Polestar", "Polestar", 100, NAME_RULES, function() return not polestarLoaded() end)
+
+function polestarName(text, questID)
+    local parts = {}
+    local quest, prefix, objective = cutQuest(text, questID)
+    local rule
+    if quest then
+        parts[1] = { text = quest }
+        text, rule = objective, "PolestarQuest"
+    end
+    local from = 1
+    while true do
+        local dot = text:find(DOT, from, true)
+        parts[#parts + 1] = { text = text:sub(from, dot and dot - 1), prefix = prefix, rule = rule }
+        if not dot then return parts end
+        from, prefix, rule = dot + #DOT, DOT, "PolestarDot"
+    end
 end
 
 -- How wide and in how many lines the pointer's name may run: as the label of Polestar's own arrow
@@ -654,12 +688,16 @@ function updatePolestarTarget()
     local title = type(current.title) == "string" and current.title ~= "" and current.title or "Polestar"
     local stop = aim == current.next and type(aim.title) == "string" and aim.title ~= "" and aim.title or nil
     -- (once per answer of API.Target)
-    current.shownTitle = current.shownTitle or splitQuestTitle(title, current.quest)
-    local shownTitle = current.shownTitle
-    local key = aim.map .. ":" .. aim.x .. ":" .. aim.y .. ":" .. shownTitle .. ":" .. (stop or "")
+    if not current.nameParts then
+        current.nameParts = polestarName(title, current.quest)
+        if stop then current.nameParts[#current.nameParts + 1] = stepPart(stop) end
+        -- (how many parts: the quest can be recognized later, once its name is known)
+        current.nameKey = #current.nameParts .. ":" .. composeName(current.nameParts, true)
+    end
+    local key = aim.map .. ":" .. aim.x .. ":" .. aim.y .. ":" .. current.nameKey
     if not (target and target.frame and target.track and last.key == key) then
         last.key = key
-        setSupertrackTarget(polestar, aim.x, aim.y, aim.map, polestar, title, false, nil, nil, { exactPlace = true, step = stop, shownTitle = shownTitle })
+        setSupertrackTarget(polestar, aim.x, aim.y, aim.map, polestar, current.nameParts, false, nil, nil, { exactPlace = true })
         target = supertrackTargets[polestar]
         target.track = true
     end
@@ -1432,6 +1470,8 @@ function polestarOptionsPage(pointerKey, pointerOptions, legPage, destinationPag
                 desc = "While the character you're escorting is in sight, hold the pointer steady, show the escort icon and replace Arrival time with Polestar's reminder to stay close.",
                 width = "full",
             },
+            -- (also for the names of the other tabs' markers)
+            NameRules = nameRulesBox("Own line for", 45, NAME_RULES),
             headerSpeech = {
                 type = "header",
                 order = 49,

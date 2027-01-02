@@ -38,7 +38,88 @@ function addAddonSpeech(key, name, desc, hidden)
     speechSourceArgs[key] = { type = "toggle", order = 100, name = name, desc = desc, hidden = hidden, width = 1 }
 end
 
--- The choices of "Long names", below and above the compass (longNames, Markers/Common.lua)
+-- Name rules: the parts a name can have (composeName, Markers/Common.lua), each with a toggle whether it
+-- gets a line of its own. All of them are together on the "Long names" tab, grouped by who makes them;
+-- those of another addon are on its page too (nameRulesBox).
+nameRules = {}        -- [rule of a part] = its setting, for the parts our own code makes
+nameRuleSettings = {} -- [setting] = true (Looks.lua: no part of a look)
+nameRuleArgs = {
+    NameRulesDesc = {
+        type = "description",
+        order = 1,
+        name = "Anything turned off stays on the line before it.",
+        width = "full",
+    },
+}
+local LONG_NAMES_PATH = { "Markers", "LongNames", "Lines", "PointerLongNames" }
+
+-- Everything on one line: rules and signs for separate lines do nothing
+function onlyOneLineNames()
+    return Options.PointerLongNames == "ONE" and Options.PointerLongNamesAbove == "ONE"
+end
+
+-- A rule's 'needs' is the key of a toggle the part depends on; 'needsPath' = where that one is
+local function nameRuleUnused(rule)
+    return rule.needs ~= nil and not Options[rule.needs]
+end
+
+-- The toggles of the rules as a titled box; new tables each time, as a box has one place
+function nameRulesBox(name, order, rules, hidden)
+    local args = {}
+    for i, rule in ipairs(rules) do
+        args[rule.setting] = {
+            type = "toggle",
+            order = i,
+            name = rule.name,
+            desc = rule.desc,
+            width = "full",
+            arg = rule.needsPath and { needs = rule.needsPath } or nil,
+            disabled = rule.needs and function() return nameRuleUnused(rule) end or nil,
+            get = function() return Options[rule.setting] end,
+            set = function(_, value)
+                Options[rule.setting] = value
+                Addon:UpdateHUDSettings()
+            end,
+        }
+    end
+    return {
+        type = "group",
+        order = order,
+        name = name,
+        inline = true,
+        arg = { needs = LONG_NAMES_PATH },
+        hidden = function()
+            if onlyOneLineNames() or hidden and hidden() then return true end
+            for _, rule in ipairs(rules) do
+                if not nameRuleUnused(rule) then return false end
+            end
+            return true
+        end,
+        args = args,
+    }
+end
+
+-- Registers the rules of a provider: { { setting, name, desc, default, needs, needsPath }, ... }
+--   order   10 for our own, 100 for another addon (A to Z)
+--   hidden  function() -> whether the addon isn't loaded (optional)
+function addNameRules(key, name, order, rules, hidden)
+    for _, rule in ipairs(rules) do
+        nameRuleSettings[rule.setting] = true
+        Addon.Defaults.profile[rule.setting] = rule.default
+    end
+    nameRuleArgs[key] = nameRulesBox(name, order, rules, hidden)
+end
+
+nameRules.Step = "NameRuleStep"
+addNameRules("Common", "All pointers", 10, {
+    {
+        setting = nameRules.Step,
+        name = "Next stop or route step",
+        desc = "For example, \"Fly to Ironforge\" below \"Thelsamar\". Turned off: \"Thelsamar (Fly to Ironforge)\".",
+        default = true,
+    },
+})
+
 -- 'disabled' for the color, thickness, ... of the border or background (LibSharedMedia) kept in
 -- Options[textureKey]: nothing is drawn with "None". orDisabled: what else disables it.
 local function noTexture(textureKey, orDisabled)
@@ -58,6 +139,7 @@ local function noEdgeLine() return Options.Line == "" end
 local function noPartyName() return not Options.GroupPartyNameShow end
 local function noRaidName() return not Options.GroupRaidNameShow end
 
+-- The choices of "Long names", below and above the compass (longNames, Markers/Common.lua)
 local LONG_NAMES = {
     ONE = "One line",
     LINES = "Separate lines",
@@ -836,7 +918,7 @@ Addon.Options = {
                                     type = "range",
                                     order = 70,
                                     name = "Maximum name width",
-                                    desc = "Set the maximum width of each name line above and below the compass. Choose how to handle longer names under Long names. Set to 0 for no limit.",
+                                    desc = "Set the maximum width of each name line above and below the compass. Long names below and Long names above decide what happens to longer ones. Set to 0 for no limit.",
                                     width = 1.5,
                                     min = 0,
                                     max = 1000,
@@ -847,6 +929,7 @@ Addon.Options = {
                                     type = "select",
                                     order = 60,
                                     name = "Long names below",
+                                    arg = { offChoice = "ONE" }, -- (for the search: what it hides)
                                     desc = "For pointers and markers whose texts are below the compass.\n\n" .. LONG_NAMES_DESC,
                                     width = 1.5,
                                     values = LONG_NAMES,
@@ -860,6 +943,15 @@ Addon.Options = {
                                     width = 1.5,
                                     values = LONG_NAMES,
                                     sorting = LONG_NAMES_SORTING,
+                                },
+                                PointerNameSigns = {
+                                    type = "input",
+                                    order = 67,
+                                    name = "Also split names at",
+                                    desc = "Your own signs at which a name starts a new line, with spaces between them. For example, \"- :\" splits \"Wanted: Ghostmaw\" and \"Cave - Entrance\", and \"(\" puts \"(Innkeeper)\" on its own line.\n\nA sign counts only next to a space, so \"12:30\" stays together. Names shown on one line don't change.",
+                                    width = 1.5,
+                                    arg = { needs = LONG_NAMES_PATH },
+                                    disabled = onlyOneLineNames,
                                 },
                             },
                         },
@@ -3035,7 +3127,7 @@ end
 -- option names <prefix><setting> mirroring the shared marker settings' POITrack<setting>.
 --   prefix  option name prefix ("Questie", "GatherMate")
 --   info    { name, order, description, hidden, enabledDesc, what (e.g. "icon"), titleHeader,
---             extraArgs (more options on the General tab) }
+--             extraArgs (more options on the General tab), nameRules (see addNameRules) }
 function markerModuleOptions(prefix, info)
     local what = info.what
     local markers, texts = markerSettingsArgs(prefix, what, nil, info.titleHeader)
@@ -3069,6 +3161,7 @@ function markerModuleOptions(prefix, info)
     for key, option in pairs(info.extraArgs or {}) do
         general[key] = option
     end
+    if info.nameRules then general.NameRules = nameRulesBox("Own line for", 18, info.nameRules) end
 
     local page = {
         type = "group",
@@ -4233,6 +4326,10 @@ function Addon:ConstructDefaultsAndOptions()
         if source.prefix == "Questie" then
             -- its icons, and a setting for the glow (Glow.lua) that works without them: two tabs
             local icons = source.optionsPage
+            -- (its settings are one level deeper then)
+            for _, rule in ipairs(source.nameRuleList or {}) do
+                if rule.needsPath then table.insert(rule.needsPath, 3, "Icons") end
+            end
             TrackingOption.args.Questie = {
                 type = "group",
                 order = icons.order,

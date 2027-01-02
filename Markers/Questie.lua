@@ -160,6 +160,15 @@ source = CompassHUD.RegisterMarkerSource({
             default = true,
         },
     },
+    nameRules = {
+        {
+            key = "Type",
+            name = "Type of icon",
+            desc = "For example, \"Innkeeper\" below \"Innkeeper Farley\". Turned off: \"Innkeeper Farley (Innkeeper)\".",
+            default = false,
+            needs = "ShowType",
+        },
+    },
     speech = { default = true },
 
     -- icons gone, hidden by Questie or on another map are not reported and are removed
@@ -191,7 +200,7 @@ source = CompassHUD.RegisterMarkerSource({
     -- name, and the kind of icon in parentheses if enabled (also read out by Speech.lua)
     title = function(node)
         if source:GetSetting("ShowType") and node.typeLabel then
-            return (node.name or "") .. " (" .. node.typeLabel .. ")"
+            return { { text = node.name }, { text = node.typeLabel, prefix = " (", suffix = ")", rule = "Type" } }
         end
         return node.name or ""
     end,

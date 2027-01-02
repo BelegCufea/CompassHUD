@@ -131,6 +131,7 @@ Addon.Defaults = {
         PointerTitleMaxWidth   = 0,
         PointerLongNames       = "LINES", -- below the compass: ONE line, separate LINES, or lines that WRAP (longNames)
         PointerLongNamesAbove  = "ONE",   -- the same above it (often no room there: the top of the screen)
+        PointerNameSigns       = "",      -- signs at which separate lines are split too, with spaces between them (composeName)
         SpeechEnabled          = false,
         SpeechSupertracked     = true, -- the marker sources' Speech<prefix>: see registerMarkerSource
         SpeechTomTomArrow      = true,

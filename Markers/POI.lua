@@ -418,7 +418,7 @@ function supertrackPOITrack()
             -- remembered, so the supertracker pointer of the waypoint gets the icon's name and look
             -- (texCoords, color: a part of a texture sheet and its tint, e.g. HandyNotes icons)
             local poiTracked = { atlasName = poi.atlasName, texture = poi.texture, texCoords = poi.texCoords, color = poi.color,
-                name = poi.name, x = poi.x, y = poi.y, instance = waypointMap, questID = poi.questID }
+                name = poi.name and nameParts(poi.name, module.nameRules), x = poi.x, y = poi.y, instance = waypointMap, questID = poi.questID }
             poiTracked.xZone, poiTracked.yZone = xZone, yZone
             local pos = CreateVector2D(poiTracked.xZone, poiTracked.yZone)
             local mapPoint = UiMapPoint.CreateFromVector2D(poiTracked.instance, pos)

@@ -10,7 +10,7 @@ Most markers can show a name, a distance and an arrival time. What applies to al
 
 - **Distance** is in yards, or in meters with `Use meters`. For the tracked target it is the game's own distance where the game gives one, the same as at the waypoint in the world.
 - **Arrival time** counts in detours: it compares how much closer you got with how far you moved over the last 45 seconds. `Arrival time for a straight path` simply divides the distance by your speed.
-- **Long names** show the quest, what to do and the next stop on a line each below the compass, and on one line above it. You can change both, and limit the width.
+- **Long names** show the quest, what to do and the next stop on a line each below the compass, and on one line above it. You can change both on the `Long names` tab, and limit the width. `What gets its own line` has a toggle for each part of a name, such as the next stop or, with Questie, the type of icon; the rest stays on the line before it. `Also split names at` takes your own signs: `- :` splits "Wanted: Ghostmaw" and "Cave - Entrance", and `(` puts "(Innkeeper)" on its own line. A sign counts only next to a space.
 - **At the compass's edge**: a pointer whose target is outside the field of view waits at the edge on its side, with a small arrow.
 
 ## Tracked target

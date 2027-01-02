@@ -294,10 +294,11 @@ function updateShortestPathTarget()
             local title = type(goal) == "table" and type(goal.title) == "string" and goal.title or "Shortest Path"
             local legs = type(journey) == "table" and journey.legs
             local leg = type(legs) == "table" and legs[1]
+            last.name = { { text = title } }
             if type(leg) == "table" and type(leg.text) == "string" and leg.text ~= "" then
-                title = title .. " (" .. leg.text .. ")"
+                last.name[2] = stepPart(leg.text)
             end
-            last.title = title
+            last.title = composeName(last.name, true) -- to notice a change
         end
     end
     if not walk or not player.x then return end
@@ -311,7 +312,7 @@ function updateShortestPathTarget()
         local place = walk.places[aim]
         last.aim, last.aimKey, last.shownTitle = aim, walk.key, last.title
         -- (the texture is the pointer type's: by default Shortest Path's pin, Data.lua)
-        setSupertrackTarget(shortestPath, place.x, place.y, place.map, shortestPath, last.title, false, nil, nil, { exactPlace = true })
+        setSupertrackTarget(shortestPath, place.x, place.y, place.map, shortestPath, last.name, false, nil, nil, { exactPlace = true })
         target = supertrackTargets[shortestPath]
         target.track = true
     end

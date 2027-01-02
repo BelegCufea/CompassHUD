@@ -94,7 +94,7 @@ local OTHER_SETTINGS = {
     "HereShow", "HereYards", "HereText", "HereAreaText",
     "HideTomTomAtTarget", "HidePOIAtTarget", "OtherZonePointer", "TomTomRoute", "RouteProvider",
     "WaypointUIEnabled", "PolestarHidePin", "UseMeters", "RoundDistance", "StraightArrivalTime", "PointerTitleMaxWidth",
-    "PointerLongNames", "PointerLongNamesAbove",
+    "PointerLongNames", "PointerLongNamesAbove", "PointerNameSigns",
     "HeadingEnabled", "HeadingDecimals", "HeadingTrueNorth", "HeadingScale", "HeadingWidth",
     "HeadingPosition", "HeadingStrataLevel",
     "SpeechEnabled", "SpeechTomTomArrow", "SpeechPolestar", "SpeechDistance", "SpeechOnlyShownNames",
@@ -126,6 +126,7 @@ for _, name in ipairs(SOURCE_LOOK_SETTINGS) do SOURCE_LOOK[name] = true end
 -- Whether a profile setting belongs to a marker source: "look" (its texts' fonts, an option with
 -- 'look'), "other" (its other settings, its speech toggle) or nil (not a source's).
 local function sourceSettingKind(key)
+    if nameRuleSettings[key] then return "other" end -- (addNameRules, Options.lua)
     for _, module in ipairs(markerModules) do
         if key == markerSpeechOption(module) then return "other" end
         -- its settings, and its own ones under another prefix (the minimap icons' MinimapIcon...)

@@ -492,10 +492,9 @@ local function addTextLine(first, last)
 end
 
 -- Sets a text with line breaks, a font string per line (its font already set: setPointerFont).
--- A " ·" before a line break is not shown, it is for oneLineName.
 function setTextLines(first, text)
     local line
-    for part in text:gsub(" \194\183\n", "\n"):gmatch("[^\n]+") do
+    for part in text:gmatch("[^\n]+") do
         if line then
             line = line.nextLine or addTextLine(first, line)
             line:SetFont(first:GetFont())
@@ -535,11 +534,95 @@ function longNames(above)
     return Options.PointerLongNames
 end
 
--- A name with line breaks as one line ("Quest: what to do"), for "ONE" and for speech. A line that
--- ends with " ·" is joined by that dot instead of a colon (splitQuestTitle, Polestar.lua).
-function oneLineName(name)
-    if not name:find("\n", 1, true) then return name end
-    return (name:gsub("^%s+", ""):gsub("%s+$", ""):gsub(" \194\183\n", " \194\183 "):gsub("%s*\n%s*", ": "))
+-- Names. Whoever provides a marker or a target knows what its texts mean, so it sends the name in
+-- parts, one per line: a list of { text, prefix, suffix }. composeName joins them on one line with
+-- their prefix and suffix, or puts each text on a line of its own without them. It never looks for
+-- a pattern of some addon: a name that arrives already joined is cut by its provider (polestarName).
+-- A name can also be a plain text: one part, or one per line of it.
+-- A part can name its rule (addNameRules, Options.lua): the player's toggle whether it gets a line of its
+-- own. Turned off, it is joined to the line before it.
+
+-- The part for the next stop or route step: "Thelsamar (Fly to Ironforge)".
+function stepPart(text)
+    return { text = text, prefix = " (", suffix = ")", rule = "Step" }
+end
+
+-- The name as a new list of its parts that have a text, trimmed; setting = their rule's setting.
+--   rules  the rules of a marker source, [rule] = setting (source.nameRules; optional)
+function nameParts(name, rules)
+    local parts = {}
+    local function add(text, prefix, suffix, setting)
+        text = tostring(text or ""):gsub("%s*\n%s*", " "):match("^%s*(.-)%s*$")
+        if text ~= "" then parts[#parts + 1] = { text = text, prefix = prefix, suffix = suffix, setting = setting } end
+    end
+    if type(name) == "table" then
+        for _, part in ipairs(name) do
+            if type(part) == "table" then
+                local rule = part.rule
+                add(part.text, part.prefix, part.suffix,
+                    part.setting or rule ~= nil and (rules and rules[rule] or nameRules[rule]) or nil)
+            else
+                add(part)
+            end
+        end
+    else
+        -- (another addon's name may be a number)
+        for text in tostring(name or ""):gmatch("[^\n]+") do add(text) end
+    end
+    return parts
+end
+
+-- The player's own signs (Options.PointerNameSigns, separated by spaces) as a list.
+local signs = { list = {} }
+local function nameSigns()
+    local setting = Options.PointerNameSigns or ""
+    if signs.setting ~= setting then
+        signs.setting, signs.list = setting, {}
+        for sign in setting:gmatch("%S+") do signs.list[#signs.list + 1] = sign end
+    end
+    return signs.list
+end
+
+-- Adds the text to 'lines', cut at the sign number 'index' and the ones after it. A sign with a space
+-- after it is replaced by the line break ("A - B", "A: B"); one with a space only before it starts
+-- the new line ("A (B)"). Without a space it is part of a word ("12:30") and cuts nothing.
+local function addCutText(lines, text, index)
+    local sign = nameSigns()[index]
+    if not sign then
+        if text ~= "" then lines[#lines + 1] = text end
+        return
+    end
+    local from = 1
+    while true do
+        local first, last = text:find(sign, from, true)
+        if not first then break end
+        local spaceAfter = text:find("^%s", last + 1)
+        if first > 1 and (spaceAfter or text:find("^%s", first - 1)) then
+            addCutText(lines, text:sub(1, first - 1):match("^(.-)%s*$"), index + 1)
+            text = text:sub(spaceAfter and last + 1 or first):match("^%s*(.*)$")
+            from = spaceAfter and 1 or #sign + 1
+        else
+            from = last + 1
+        end
+    end
+    addCutText(lines, text, index + 1)
+end
+
+-- The name's text: on one line (also for speech and for comparing names), or with a line break
+-- between its lines (setTextLines). The first part shown has nothing before it to be joined to.
+function composeName(name, oneLine, rules)
+    local joined = {}
+    for i, part in ipairs(nameParts(name, rules)) do
+        if i > 1 and (oneLine or part.setting and Options[part.setting] == false) then
+            joined[#joined] = joined[#joined] .. tostring(part.prefix or ": ") .. part.text .. tostring(part.suffix or "")
+        else
+            joined[#joined + 1] = part.text
+        end
+    end
+    if oneLine then return joined[1] or "" end
+    local lines = {}
+    for _, text in ipairs(joined) do addCutText(lines, text, 1) end
+    return table.concat(lines, "\n")
 end
 
 -- Limits each line of a title to Options.PointerTitleMaxWidth (0 = no limit): cut off by the game
@@ -665,8 +748,7 @@ end
 --             optional: scale (size factor), visible (false: filtered out, not drawn) }
 --   framePool frames given back by released nodes (WoW never frees frames)
 --   heading   node closest to the facing direction, set by drawMarkerNodes
---   title     optional function(node) -> the name text (default node.name); a line break in it
---             starts a new line, where names are not shown on one (longNames)
+--   title     optional function(node) -> the name (default node.name), a text or parts (composeName)
 --   bypassesRadius  optional function(node) -> whether a node is drawn beyond the scanning radius
 ------------------------------------------------------------------------------------------------
 
@@ -707,9 +789,9 @@ local function markerHideAtTarget(module)
     return Options[(module.settingsPrefix or module.prefix) .. "HideAtTarget"]
 end
 
+-- A node's name, a text or parts: for composeName.
 function markerTitle(module, node)
-    -- (another addon's name may be a number)
-    return tostring(module.title and module.title(node) or node.name or "")
+    return module.title and module.title(node) or node.name or ""
 end
 
 -- A frame for a new node: from the module's pool, or a new one.
@@ -854,8 +936,7 @@ function styleMarkerNode(module, node)
             markerSetting(module, key .. "FontSize"), markerSetting(module, key .. "FontFlags"), markerSetting(module, key .. "FontColor"))
     end
     node.flipped = markerSetting(module, "Offset") > 0
-    local title = markerTitle(module, node)
-    setTextLines(frame.Title, longNames(node.flipped) == "ONE" and oneLineName(title) or title)
+    setTextLines(frame.Title, composeName(markerTitle(module, node), longNames(node.flipped) == "ONE", module.nameRules))
     setTitleWidth(frame.Title, node.flipped)
 
     -- which texts are shown is decided on every update (texts visibility angle)
