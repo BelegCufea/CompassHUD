@@ -253,6 +253,8 @@ function createHUD()
     HUD = CreateFrame('Frame', "CompassHUDFrame", UIParent, "BackdropTemplate")
     HUD:SetPoint("CENTER")
     HUD:SetClampedToScreen(true)
+    -- its position is ours to save: not in the game's own layout file, which is applied at login
+    HUD:SetDontSavePosition(true)
     HUD:RegisterForDrag("LeftButton")
 
     HUD:SetScript("OnAttributeChanged", function(_, name)
@@ -679,10 +681,12 @@ function updateVisibilityDriver()
     driverCondition = condition
 end
 
--- Saves where the HUD is now. GetLeft/GetBottom are nil while the frame has no resolved
--- position yet; saving nil would bring back the default (-1), which centres the HUD on the
--- next load. A HUD at the left or bottom edge can report a tiny negative value (float noise),
--- which would also count as "never placed".
+-- Saves where the HUD is now, only after the player moved it. Never at login or when settings are
+-- applied: the game keeps the HUD inside the screen and reports that place, and until other addons
+-- have set the UI scale the screen can be smaller, so a good position would be overwritten.
+-- GetLeft/GetBottom are nil while the frame has no resolved position yet; saving nil would bring back
+-- the default (-1: never placed). A HUD at the left or bottom edge can report a tiny negative value
+-- (float noise), which would also count as "never placed".
 function saveHUDPosition()
     local left, bottom = HUD:GetLeft(), HUD:GetBottom()
     if not (left and bottom) then return end
@@ -699,11 +703,13 @@ end
 
 function Addon:ResetPosition(resetX, resetY)
     local width, height = compassSize()
+    -- (never placed: it has no saved position to keep the other half of)
+    if Options.PositionX < 0 then resetX, resetY = true, true end
     if resetX then
-        Options.PositionX = (UIParent:GetWidth() / Options.Scale - width) / 2
+        Options.PositionX = math.max((UIParent:GetWidth() / Options.Scale - width) / 2, 0)
     end
     if resetY then
-        Options.PositionY = (UIParent:GetHeight() - height - 64) / Options.Scale
+        Options.PositionY = math.max((UIParent:GetHeight() - height - 64) / Options.Scale, 0)
     end
     HUD:ClearAllPoints()
     HUD:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", Options.PositionX, Options.PositionY)
@@ -762,41 +768,32 @@ local function setMissingPointers()
     if tomTomArrow and shown ~= Options.Pointers[questPointerIdent .. tomTom].enabled then reapplyTomTomTarget() end
 end
 
--- True from a change of the profile until its settings are applied (turned off: when it is turned on)
-local newProfile = false
+-- The width and scale the HUD was last given; nil at login and after a change of the profile. (Not asked
+-- from the frame: at login the game can already have given it a size from its own layout file.)
+local placedWidth, placedScale
 
--- The compass's size, scale and position by the settings
+-- The compass's size, scale and position by the settings. Changes the saved position only when the size
+-- or scale was changed since the last time.
 local function placeHUD()
     if Options.SizeMode == "PIXELS" and Options.Width > 0 and Options.Height > 0 then
         applyPixelSize()
     end
     local width, height = compassSize()
+    HUD:ClearAllPoints()
     if Options.PositionX < 0 then
-        Addon:ResetPosition(true, true)
+        -- never placed: at the top centre (as ResetPosition), and nothing is saved until the player moves it
+        HUD:SetPoint("TOP", UIParent, "TOP", 0, height - (height + 64) / Options.Scale)
     else
-        local currentScale = round(HUD:GetScale(), 2)
-        local currentWidth = round(HUD:GetWidth(), 2)
-        -- a resize keeps the centre in place; a profile's own position is taken as it was saved (the
-        -- HUD still has the size of the profile before)
-        if currentWidth ~= 0 and not newProfile then
-
-            if currentScale ~= Options.Scale then
-                local diffScale = currentScale / Options.Scale
-                local center = (Options.PositionX + currentWidth / 2) * diffScale
-                Options.PositionX = center - currentWidth / 2
-                Options.PositionY = Options.PositionY * diffScale
-            end
-
-            if currentWidth ~= width then
-                local diffWidth = (currentWidth - width) / 2
-                Options.PositionX = Options.PositionX + diffWidth
-            end
+        -- a resize keeps the centre in place; at login, and of a new profile, the position is taken as saved
+        if placedWidth and (placedWidth ~= width or placedScale ~= Options.Scale) then
+            local center = (Options.PositionX + placedWidth / 2) * placedScale / Options.Scale
+            -- (below 0 would count as never placed)
+            Options.PositionX = math.max(center - width / 2, 0)
+            Options.PositionY = Options.PositionY * placedScale / Options.Scale
         end
-
-        HUD:ClearAllPoints()
         HUD:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", Options.PositionX, Options.PositionY)
     end
-    newProfile = false
+    placedWidth, placedScale = width, Options.Scale
 
     HUD:SetSize(width, height)
     HUD:SetScale(Options.Scale)
@@ -851,10 +848,6 @@ function Addon:UpdateHUDSettings()
         refreshGlow()
     end
 
-    -- the adjustments above keep the centre in place when the scale or width changes;
-    -- store the result (and any clamping to the screen) as the new position
-    saveHUDPosition()
-
     updateCompassHUD()
 
     HUD.compassCustom:SetSize(width, height)
@@ -879,7 +872,7 @@ end
 
 function Addon:RefreshConfig()
     Options = self.db.profile
-    newProfile = true
+    placedWidth, placedScale = nil, nil
     migrateProfile()
     -- a look being tried belonged to the previous profile (Looks.lua), as did a color being picked
     -- or a question waiting for its answer (OptionsControls.lua)
